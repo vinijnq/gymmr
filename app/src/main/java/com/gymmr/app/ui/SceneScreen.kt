@@ -1,6 +1,8 @@
 package com.gymmr.app.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -23,11 +25,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -71,6 +76,8 @@ fun SceneScreen(
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 key(id) {
                     val scroll = rememberScrollState()
+                    val arrival = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) { arrival.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val room = constraints.maxHeight
                         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -84,7 +91,12 @@ fun SceneScreen(
                                             content = bar,
                                         )
                                     }
-                                    Column(Modifier.column()) {
+                                    Column(
+                                        Modifier.column().graphicsLayer {
+                                            alpha = arrival.value
+                                            translationY = (1 - arrival.value) * 28.dp.toPx()
+                                        },
+                                    ) {
                                         Text(title, Modifier.semantics { heading() }, Headline)
                                         if (subtitle != null) {
                                             Spacer(Modifier.height(6.dp))

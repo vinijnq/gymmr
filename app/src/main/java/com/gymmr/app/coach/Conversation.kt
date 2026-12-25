@@ -9,9 +9,12 @@ import kotlinx.serialization.json.JsonElement
 @Serializable
 enum class Speaker { Athlete, Coach, /** The fixed advice to see a doctor. The AI never writes it. */ Care }
 
-/** @param learned the ids of the fields that came out of this line. */
+/**
+ * @param learned the ids of the fields that came out of this line.
+ * @param spoken the same words with how to say them (see [Feeling]), for the coach to keep its manner.
+ */
 @Serializable
-data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList())
+data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList(), val spoken: String? = null)
 
 /**
  * @param asking the id of the field the last question is about, which decides the control shown for it.
@@ -19,6 +22,8 @@ data class Line(val speaker: Speaker, val text: String, val learned: List<String
  * @param accepted whether the person agreed to what they say going to the AI.
  * @param offline whether the AI was out of reach the last time.
  * @param finished whether there is nothing left worth asking right now.
+ * @param asked the ids of the fields that came up in this round, so that none does twice.
+ * @param from the line this round of questions started at. Coming back another day starts a new one.
  */
 @Serializable
 data class Conversation(
@@ -28,8 +33,17 @@ data class Conversation(
     val accepted: Boolean = false,
     val offline: Boolean = false,
     val finished: Boolean = false,
+    val asked: Set<String> = emptySet(),
+    val from: Int = 0,
 ) {
     val question: Field<*>? get() = Fields[asking]
+
+    /** How many more questions this round is worth, since nobody wants to be interviewed forever. */
+    val questionsLeft get() = (QUESTIONS - lines.drop(from).count { it.speaker == Speaker.Athlete }).coerceAtLeast(0)
+
+    companion object {
+        const val QUESTIONS = 6
+    }
 }
 
 /** Something the AI understood, before the app has checked it. */
@@ -44,6 +58,7 @@ class Turn(
     val replies: List<String> = emptyList(),
     val urgent: Boolean = false,
     val finished: Boolean = false,
+    val spoken: String? = null,
 )
 
 /** Signs that call for a doctor whether or not the AI is there to notice them. */

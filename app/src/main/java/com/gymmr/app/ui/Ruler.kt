@@ -44,9 +44,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/** A ruler that slides under a needle. The buttons are for the last bit. */
+/**
+ * A ruler that slides under a needle. The buttons are for the last bit.
+ *
+ * @param compact smaller and with its [label] on it, for screens with several.
+ */
 @Composable
-fun Ruler(label: String, kind: Number, value: Double, accent: Color, onChange: (Double) -> Unit, modifier: Modifier = Modifier) {
+fun Ruler(label: String, kind: Number, value: Double, accent: Color, onChange: (Double) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     val spacing = 11.dp
     val pixels = with(LocalDensity.current) { spacing.toPx() }
     val last = ((kind.range.endInclusive - kind.range.start) / kind.step).toFloat()
@@ -70,8 +74,7 @@ fun Ruler(label: String, kind: Number, value: Double, accent: Color, onChange: (
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconButton(Icons.Minus, "Diminuir $label", { step(-1) })
-            Text(
-                kind.say(valueAt(position.value)),
+            Column(
                 Modifier.weight(1f).clearAndSetSemantics {
                     contentDescription = label
                     stateDescription = kind.say(valueAt(position.value))
@@ -81,12 +84,15 @@ fun Ruler(label: String, kind: Number, value: Double, accent: Color, onChange: (
                         true
                     }
                 },
-                Type.Display.copy(textAlign = TextAlign.Center),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (compact) Text(label, style = Type.Small)
+                Text(kind.say(valueAt(position.value)), style = (if (compact) Type.Title else Type.Display).copy(textAlign = TextAlign.Center))
+            }
             IconButton(Icons.Plus, "Aumentar $label", { step(1) })
         }
         Canvas(
-            Modifier.fillMaxWidth().height(56.dp).draggable(
+            Modifier.fillMaxWidth().height(if (compact) 34.dp else 56.dp).draggable(
                 rememberDraggableState { delta -> scope.launch { position.snapTo((position.value - delta / pixels).coerceIn(0f, last)) } },
                 Orientation.Horizontal,
                 onDragStopped = { velocity ->

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,7 +25,10 @@ import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Availability
 import com.gymmr.app.athlete.Clearance
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.BigLift
 import com.gymmr.app.athlete.Goal
+import com.gymmr.app.athlete.Lift
+import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
 import com.gymmr.app.athlete.Tone
@@ -34,9 +39,10 @@ import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.Brain
 import com.gymmr.app.coach.Learned
-import com.gymmr.app.coach.Line
+import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.Turn
 import com.gymmr.app.coach.Voice
+import com.gymmr.app.coach.isBareNo
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Has
 import com.gymmr.app.onboarding.Stage
@@ -45,6 +51,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,8 +88,8 @@ class OnboardingTest {
     private class ScriptedBrain : Brain {
         val turns = ArrayDeque<Turn>()
         val heard = mutableListOf<String?>()
-        override suspend fun turn(profile: Profile, lines: List<Line>, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
-            heard += lines.lastOrNull()?.text
+        override suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
+            heard += conversation.lines.lastOrNull()?.text
             val turn = turns.removeFirstOrNull() ?: throw IOException("Offline")
             onSaid(turn.say)
             return turn
@@ -119,6 +126,9 @@ class OnboardingTest {
 
     private fun snap(name: String) = compose.onNode(isRoot()).captureRoboImage("src/test/screenshots/$name.png")
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    /** Some muscles show from both sides, and either will do. */
+    private fun tapBody(part: String) = compose.onAllNodesWithContentDescription(part).onFirst().performClick()
     private fun tapLabel(label: String) = compose.onNodeWithContentDescription(label).performClick()
 
     /** A page that fits must not give way under the finger, not even a little. */
@@ -134,45 +144,61 @@ class OnboardingTest {
         compose.onNodeWithText("Continuar").assertIsNotEnabled()
         tap("Ganhar massa")
         tap("Ficar mais forte")
-        snap("$prefix-goal")
-        assertNothingScrolls("goal")
+        fun shot(name: String) {
+            snap("$prefix-$name")
+            assertNothingScrolls(name)
+        }
+        shot("goal")
         tap("Continuar")
-        compose.onNodeWithContentDescription("Idade").performSemanticsAction(SemanticsActions.SetProgress) { it(28f) }
-        compose.onNodeWithText("Homem").performScrollTo().performClick()
-        snap("$prefix-you")
-        assertNothingScrolls("you")
+        tap("Homem")
+        listOf("Idade" to 28f, "Altura" to 178f, "Peso" to 82.5f).forEach { (label, value) ->
+            compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        }
+        shot("you")
         tap("Continuar")
-        compose.onNodeWithContentDescription("Peso").performSemanticsAction(SemanticsActions.SetProgress) { it(82.5f) }
-        compose.onNodeWithContentDescription("Altura").performSemanticsAction(SemanticsActions.SetProgress) { it(178f) }
-        snap("$prefix-measures")
-        assertNothingScrolls("measures")
+        compose.onNodeWithContentDescription("Peso que quer").performSemanticsAction(SemanticsActions.SetProgress) { it(88f) }
+        shot("target")
         tap("Continuar")
-        compose.onNodeWithContentDescription("Sábado").performScrollTo().performClick()
-        repeat(2) { tapLabel("Domingo") }
-        compose.onNodeWithText("4").performScrollTo().performClick()
-        snap("$prefix-week")
-        assertNothingScrolls("week")
+        compose.onNodeWithText("Treinar tudo igual").assertIsDisplayed()
+        tapBody("Peito")
+        tapBody("Costas")
+        tapBody("Quadríceps")
+        shot("focus")
         tap("Continuar")
-        snap("$prefix-experience")
-        assertNothingScrolls("experience")
+        compose.onNodeWithContentDescription("Tempo de treino").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        shot("experience")
         tap("Continuar")
-        tapLabel("Ombro direito")
-        snap("$prefix-pain")
-        assertNothingScrolls("pain")
+        compose.onNodeWithText("Não sei minhas cargas").assertIsDisplayed()
+        tap("Agachamento")
+        tap("Supino")
+        compose.onNodeWithContentDescription("Supino reto").performSemanticsAction(SemanticsActions.SetProgress) { it(70f) }
+        shot("strength")
         tap("Continuar")
         snap("$prefix-exercises")
         tapLabel("Amo")
         tapLabel("Odeio")
         tap("Pular")
-        snap("$prefix-routine")
-        assertNothingScrolls("routine")
+        compose.onNodeWithText("Nada dói").assertIsDisplayed()
+        tapBody("Joelho direito")
+        tap("Incomoda")
+        tapBody("Ombro direito")
+        shot("pain")
+        tap("Continuar")
+        tapLabel("Sábado")
+        repeat(2) { tapLabel("Domingo") }
+        shot("week")
+        tap("Continuar")
+        shot("routine")
+        tap("Continuar")
+        compose.onNodeWithText("Continuar").assertIsNotEnabled()
+        tap("Lactose")
+        tap("Às vezes")
+        shot("food")
         tap("Continuar")
         tap("Puxa forte")
-        snap("$prefix-tone")
-        assertNothingScrolls("tone")
+        shot("tone")
         tap("Continuar")
-        snap("$prefix-notice")
-        assertNothingScrolls("notice")
+        shot("notice")
     }
 
     @Test
@@ -185,7 +211,14 @@ class OnboardingTest {
         assertEquals(178.0, profile[Fields.Height])
         assertEquals(Availability.Maybe, profile[Fields.Days]?.get(5))
         assertEquals(Availability.No, profile[Fields.Days]?.get(6))
-        assertEquals(listOf("Ombro direito"), profile[Fields.Injuries])
+        assertEquals(88.0, profile[Fields.TargetWeight])
+        // Our own arithmetic, so it stays a guess until somebody agrees.
+        assertTrue(profile.has(Fields.TargetDate) && !profile.sure(Fields.TargetDate))
+        assertEquals(listOf(Muscle.Chest, Muscle.Back, Muscle.Quads), profile[Fields.Priority])
+        assertEquals(Lift(BigLift.BenchPress, 70.0, 8), profile[Fields.CurrentLifts]?.find { it.exercise == BigLift.BenchPress })
+        assertEquals(4.0, profile[Fields.TimesPerWeek])
+        assertEquals(listOf("Joelho direito, incomoda de leve", "Ombro direito, dói no treino"), profile[Fields.Injuries])
+        assertEquals(listOf("Lactose"), profile[Fields.Allergies])
         assertEquals(listOf("Supino reto"), profile[Fields.Loves])
         assertEquals(listOf("Agachamento livre"), profile[Fields.Hates])
         assertEquals(Tone.Hard, profile[Fields.CoachTone])
@@ -196,8 +229,34 @@ class OnboardingTest {
     @Config(qualifiers = SMALL)
     fun quickAnswersOnASmallPhone() = quickSteps("small-onboarding")
 
-    private fun chat(prefix: String) {
+    @Test
+    fun beginnersSkipWhatTheyCannotAnswer() {
+        store.profile = quickAnswers().with(Fields.Goals, listOf(Goal.FeelGood))
+        store.stage = Stage.You
+        open()
+        tap("Continuar")
+        compose.onNodeWithText("Qual teu foco?").assertIsDisplayed()
+        tap("Treinar tudo igual")
+        compose.onNodeWithContentDescription("Tempo de treino").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        tap("Continuar")
+        compose.onNodeWithText("Onde dói?").assertIsDisplayed()
+        tapLabel("Voltar")
+        compose.onNodeWithText("Quanto tu já treinou?").assertIsDisplayed()
+    }
+
+    @Test
+    fun aHurtingChestCallsForADoctorRightAway() {
         store.profile = quickAnswers()
+        store.stage = Stage.Pain
+        open()
+        tapBody("Peito")
+        compose.onNodeWithText(Alarm.ADVICE).assertExists()
+        tap("Continuar")
+        assertEquals(Clearance.NeedsDoctor, saved.profile[Fields.Clear])
+    }
+
+    private fun chat(prefix: String) {
+        store.profile = quickAnswers().with(Fields.Injuries, listOf("Ombro direito, dói no treino"))
         store.stage = Stage.Notice
         brain.turns += Turn(
             "O ombro te parou, entendi. Ele dói em algum movimento?",
@@ -206,7 +265,9 @@ class OnboardingTest {
         )
         open()
         tap("Aceito, bora conversar")
-        compose.onNodeWithText("Faltou alguma coisa? Uma dor", substring = true).assertIsDisplayed()
+        // It leads with what the answers gave away, before any AI is involved.
+        compose.onNodeWithText("Tu marcou ombro direito. Em que movimento dói mais?").assertIsDisplayed()
+        compose.onNodeWithText("No supino").assertIsDisplayed()
         snap("$prefix-start")
         compose.onNode(hasSetTextAction()).performTextInput("Treino há 2 anos mas parei por causa do ombro")
         tapLabel("Enviar")
@@ -256,6 +317,43 @@ class OnboardingTest {
     }
 
     @Test
+    fun theCoachNeverLeavesASilence() {
+        store.profile = quickAnswers()
+        store.stage = Stage.Chat
+        brain.turns += Turn("Entendi, saúde em primeiro lugar.", listOf(fact("whyNow", "\"Saúde\"")))
+        open()
+        tap("Por saúde")
+        val next = saved.profile.missing.first()
+        compose.onNodeWithText(next.question).assertIsDisplayed()
+        assertEquals(next.id, saved.conversation.asking)
+
+        // What came up once does not come up again, even without an answer.
+        brain.turns += Turn("Tranquilo.")
+        compose.onNode(hasSetTextAction()).performTextInput("sei lá")
+        tapLabel("Enviar")
+        assertNotEquals(next.id, saved.conversation.asking)
+    }
+
+    @Test
+    fun aBareNoOnlyAnswersWhatWasAsked() {
+        store.profile = quickAnswers()
+        store.stage = Stage.Chat
+        brain.turns += Turn("Que músculo tu quer priorizar?", asking = "priorityMuscles")
+        brain.turns += Turn("Fechou. Faz outro esporte?", listOf(fact("surgeries", "[]")), asking = "sports")
+        brain.turns += Turn("Fechou. E alguma cirurgia?", listOf(fact("sports", "[]")), asking = "surgeries")
+        open()
+        tap("Por saúde")
+        listOf("nada", "não").forEach {
+            compose.onNode(hasSetTextAction()).performTextInput(it)
+            tapLabel("Enviar")
+        }
+        assertFalse(saved.profile.has(Fields.Surgeries))
+        assertEquals(emptyList<String>(), saved.profile[Fields.Sports])
+        listOf("Não, nada", "nenhuma!", "não tenho").forEach { assertTrue(it, it.isBareNo()) }
+        listOf("não sei", "não, mas operei o joelho", "nada de perna").forEach { assertFalse(it, it.isBareNo()) }
+    }
+
+    @Test
     fun mutingStopsTheVoice() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
@@ -275,6 +373,7 @@ class OnboardingTest {
         tapLabel("Enviar")
         compose.onNodeWithText(Alarm.ADVICE).assertExists()
         assertEquals(Clearance.NeedsDoctor, saved.profile[Fields.Clear])
+        assertTrue(voice.said.last().startsWith("[emotion=calm]"))
         snap("chat-care")
     }
 
@@ -309,7 +408,7 @@ class OnboardingTest {
         store.profile = quickAnswers()
         store.stage = Stage.Notice
         open()
-        tap("Não faltou nada")
+        tap("Pular a conversa")
         compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
         tapLabel("Voltar")
         compose.onNodeWithText("Aceito, bora conversar").assertIsDisplayed()
@@ -330,7 +429,7 @@ class OnboardingTest {
 
     private fun summary(prefix: String) {
         store.profile = quickAnswers().with(Fields.Experience, 24.0).with(Fields.Injuries, listOf("Ombro direito, dói acima da cabeça"))
-            .with(Fields.Minutes, 60.0).learn(Fields.Sleep, Json.parseToJsonElement("6"), sure = false)!!
+            .with(Fields.Priority, listOf(Muscle.Chest, Muscle.Glutes)).with(Fields.Minutes, 60.0).learn(Fields.Sleep, Json.parseToJsonElement("6"), sure = false)!!
         store.stage = Stage.Summary
         open()
         compose.onNodeWithText("Tem um palpite meu. Confere e toca no que quiser mudar.").assertIsDisplayed()
@@ -342,6 +441,13 @@ class OnboardingTest {
         tap("7 horas")
         assertEquals(7.0, saved.profile[Fields.Sleep])
         assertTrue(saved.profile.sure(Fields.Sleep))
+
+        // The muscles are picked on the figure here too.
+        compose.onNodeWithText("Prioridade", substring = true).performScrollTo().performClick()
+        tapBody("Costas")
+        snap("$prefix-focus")
+        tap("Salvar")
+        assertEquals(listOf(Muscle.Chest, Muscle.Glutes, Muscle.Back), saved.profile[Fields.Priority])
     }
 
     @Test
@@ -440,13 +546,25 @@ class OnboardingTest {
         compose.onNodeWithText("Mulher").performScrollTo().performClick()
         snap("large-text-you")
         tap("Continuar")
+        snap("large-text-target")
         tap("Continuar")
+        compose.onNodeWithContentDescription("Glúteos").performScrollTo().performClick()
+        snap("large-text-focus")
+        tap("Continuar")
+        tap("Continuar")
+        compose.onNodeWithText("Supino").performScrollTo().performClick()
+        snap("large-text-strength")
+        tap("Continuar")
+        tap("Pular")
+        snap("large-text-pain")
+        tap("Nada dói")
         compose.onNodeWithText("3").performScrollTo().performClick()
         snap("large-text-week")
         tap("Continuar")
         tap("Continuar")
-        tap("Continuar")
-        tap("Pular")
+        compose.onNodeWithText("Como de tudo").performScrollTo().performClick()
+        compose.onNodeWithText("Nunca").performScrollTo().performClick()
+        snap("large-text-food")
         tap("Continuar")
         compose.onNodeWithText("Puxa forte").performScrollTo().performClick()
         tap("Continuar")

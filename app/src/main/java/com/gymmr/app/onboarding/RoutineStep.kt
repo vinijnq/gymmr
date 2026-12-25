@@ -36,7 +36,7 @@ internal fun RoutineStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () 
     val nights = remember { stops(Nights, store.profile[Fields.Sleep]) }
     val (scene, sun) = sky(time)
     Step(
-        Stage.Routine, "Teu dia de treino", "Arrasta. O céu muda com o horário.", onBack,
+        Stage.Routine, store.profile, "Teu dia de treino", if (sleep < 6.5) "Dormir pouco segura o resultado. Vou levar em conta." else "Arrasta. O céu muda com o horário.", onBack,
         ready = true,
         onNext = {
             store.profile = store.profile.with(Fields.Time, time).with(Fields.Minutes, minutes).with(Fields.Sleep, sleep)

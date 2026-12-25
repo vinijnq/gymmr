@@ -20,6 +20,15 @@ private val Stopped = listOf(0.0, 1.0, 3.0, 6.0, 12.0, 24.0)
 /** The stops to drag across, with what is already known among them even if it falls between two. */
 internal fun stops(usual: List<Double>, known: Double?) = (usual + listOfNotNull(known)).distinct().sorted()
 
+/** What the answer means to the training, so that dragging tells something back. */
+private fun level(months: Double, paused: Double) = when {
+    months == 0.0 -> "Do zero, então. É quando se cresce mais rápido."
+    paused >= 3 -> "O músculo tem memória. A volta é mais rápida que o começo."
+    months < 6 -> "Começando. Dá pra subir carga quase toda semana."
+    months < 24 -> "Já tem base. Agora é plano e constância."
+    else -> "Tem estrada. Aqui o detalhe faz diferença."
+}
+
 @Composable
 internal fun ExperienceStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
     var months by remember { mutableStateOf(store.profile[Fields.Experience] ?: 12.0) }
@@ -27,7 +36,7 @@ internal fun ExperienceStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: 
     val monthStops = remember { stops(Months, store.profile[Fields.Experience]) }
     val pausedStops = remember { stops(Stopped, store.profile[Fields.Paused]) }
     Step(
-        Stage.Experience, "Quanto tu já treinou?", "Somando tudo. Arrasta.", onBack,
+        Stage.Experience, store.profile, "Quanto tu já treinou?", level(months, paused), onBack,
         ready = true,
         onNext = {
             var profile = store.profile.with(Fields.Experience, months)

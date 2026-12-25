@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 val ButtonShape = RoundedCornerShape(12.dp)
 val CardShape = RoundedCornerShape(18.dp)
@@ -53,6 +55,12 @@ val CardShape = RoundedCornerShape(18.dp)
 @Composable
 fun Text(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.Body) {
     BasicText(text = text, modifier = modifier, style = style)
+}
+
+/** One line for a cell whose width is given. It shrinks instead of breaking a word in two. */
+@Composable
+fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, style.fontSize, 0.5.sp))
 }
 
 /** Our answer to the ripple: the thing you press sinks a little. */

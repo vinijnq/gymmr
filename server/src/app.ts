@@ -8,11 +8,12 @@ import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
 
-const CHAT_MODEL = "mistral-5-nano";
+const CHAT_MODEL = "mistral-5-flash";
 const SPEECH_MODEL = "voxtral-mini-tts-3-1";
 const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
 
-const MAX_REPLY_TOKENS = 3000;
+/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
+const MAX_REPLY_TOKENS = 256_000;
 const MAX_LISTEN_SECONDS = 180;
 /** 16 kHz, 16 bits, one channel. */
 const AUDIO_BYTES_PER_SECOND = 32_000;
@@ -28,11 +29,29 @@ function same(given: string, secret: string) {
 const Login = z.union([z.object({ googleIdToken: z.string() }), z.object({ dev: z.literal(true) })]);
 
 // Unknown fields are dropped, so the phone cannot pick another model or turn on paid extras.
-const Chat = z.object({
-  messages: z.array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.string().max(24_000) })).min(1).max(120),
-  response_format: z.record(z.string(), z.unknown()),
-});
-const Speech = z.object({ input: z.string().min(1).max(700), voice_id: z.string().regex(/^voice_\d+$/) });
+const Call = z.object({ id: z.string(), type: z.literal("function"), function: z.object({ name: z.string(), arguments: z.string() }) });
+const Chat = z
+  .object({
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(["system", "user", "assistant", "tool"]),
+          content: z.string(),
+          tool_calls: z.array(Call).optional(),
+          tool_call_id: z.string().optional(),
+          name: z.string().optional(),
+        }),
+      )
+      .min(1),
+    // Only functions: Mistral's own tools, like web search, cost extra.
+    tools: z.array(z.object({ type: z.literal("function"), function: z.record(z.string(), z.unknown()) })).optional(),
+    tool_choice: z.enum(["auto", "any", "none"]).optional(),
+    parallel_tool_calls: z.boolean().optional(),
+    // What the app used before tools. Phones that have not updated still send it.
+    response_format: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((chat) => chat.tools || chat.response_format);
+const Speech = z.object({ input: z.string().min(1).max(4_000), voice_id: z.string().regex(/^voice_\d+$/) });
 
 /**
  * Stands between the app and Mistral. The paths are Mistral's own, so the app speaks one protocol, and
@@ -51,7 +70,7 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     await next();
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
-  app.use(bodyLimit({ maxSize: 400 * 1024 }));
+  app.use(bodyLimit({ maxSize: 8 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));
 

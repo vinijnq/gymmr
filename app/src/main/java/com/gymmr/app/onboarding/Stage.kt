@@ -1,23 +1,56 @@
 package com.gymmr.app.onboarding
 
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Goal
+import com.gymmr.app.athlete.Profile
 import com.gymmr.app.ui.Scene
 import kotlinx.serialization.Serializable
 
-/** How far somebody got. The names are stored. */
+/**
+ * How far somebody got, in order. The names are stored.
+ *
+ * @param asks whether it is one of the quick screens, which the progress bar counts.
+ */
 @Serializable
-enum class Stage(val scene: Scene) {
+enum class Stage(val scene: Scene, val asks: Boolean = true) {
     Goal(Scene.Sunset),
     You(Scene.Sunset),
-    Measures(Scene.Dusk),
-    Week(Scene.Dusk),
+    Target(Scene.Valley),
+    Focus(Scene.Dusk),
     Experience(Scene.Sunset),
-    Pain(Scene.Dusk),
+    Strength(Scene.Sunset),
     Exercises(Scene.Sunset),
+    Pain(Scene.Dusk),
+    Week(Scene.Dusk),
     Routine(Scene.Night),
+    Food(Scene.Valley),
     Tone(Scene.Night),
-    Notice(Scene.Night),
-    Chat(Scene.Night),
-    Summary(Scene.Valley),
-    Gym(Scene.Sunset),
-    Done(Scene.Sunset),
+    Notice(Scene.Night, asks = false),
+    Chat(Scene.Night, asks = false),
+    Summary(Scene.Valley, asks = false),
+    Gym(Scene.Sunset, asks = false),
+    Done(Scene.Sunset, asks = false);
+
+    /** Whether it makes sense for this person. What was already said decides what is worth asking. */
+    fun fits(profile: Profile, hasAi: Boolean) = when (this) {
+        Target -> profile.canAimForWeight
+        // Loads and favorites mean nothing to somebody who has never been to a gym.
+        Strength -> (profile[Fields.Experience] ?: 0.0) >= 3
+        Exercises -> (profile[Fields.Experience] ?: 0.0) > 0
+        Notice, Chat -> hasAi
+        else -> true
+    }
+
+    companion object {
+        fun quick(profile: Profile) = entries.filter { it.asks && it.fits(profile, hasAi = false) }
+    }
 }
+
+/** A target weight only helps whoever wants to change theirs, is grown up and has a healthy way to go. */
+private val Profile.canAimForWeight: Boolean
+    get() {
+        val goals = get(Fields.Goals).orEmpty()
+        if (Goal.LoseFat !in goals && Goal.GainMuscle !in goals) return false
+        if ((get(Fields.Age) ?: 0.0) < 18) return false
+        return Aim.of(this) != null
+    }

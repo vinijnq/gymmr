@@ -43,6 +43,11 @@ private val Tone.sample get() = when (this) {
     Tone.Calm -> "Boa. Respira, ajeita a postura e faz mais duas no teu tempo."
 }
 
+private val Tone.manner get() = when (this) {
+    Tone.Hard -> "[emotion=determined][pace=fast]"
+    Tone.Calm -> "[emotion=calm][pace=slow]"
+}
+
 @Composable
 internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?, onNext: () -> Unit) {
     var tone by remember { mutableStateOf(store.profile[Fields.CoachTone]) }
@@ -56,7 +61,7 @@ internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?,
         if (voice == null || store.muted) return
         speech = scope.launch {
             try {
-                voice.say(option.sample)
+                voice.say(option.manner + option.sample)
             } catch (e: IOException) {
                 // The words are on the card anyway.
                 Log.w("ToneStep", "Could not speak", e)
@@ -65,7 +70,7 @@ internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?,
     }
 
     Step(
-        Stage.Tone, "Como eu falo contigo?", if (voice != null) "Toca pra ouvir os dois." else "Escolhe o teu.", onBack,
+        Stage.Tone, store.profile, "Como eu falo contigo?", if (voice != null) "Toca pra ouvir os dois." else "Escolhe o teu.", onBack,
         ready = tone != null,
         onNext = {
             speech?.cancel()
