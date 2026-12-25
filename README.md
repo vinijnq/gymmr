@@ -203,7 +203,7 @@ Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ra
 - Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
 
-A dieta ainda é de exemplo e fica em `home/Meals.kt`.
+A dieta ainda é de exemplo e fica em `home/Meals.kt`. As skills pra IA montar, contar e ajustar a dieta de verdade já estão em `server/food/`, com as ferramentas, os testes e as fontes, mas ainda não estão ligadas no servidor nem no app.
 
 ## Testes
 
