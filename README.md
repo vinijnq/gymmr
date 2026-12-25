@@ -16,6 +16,13 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
   <img src="app/src/test/screenshots/training-review.png" width="200" alt="O que cada músculo evoluiu no mês">
 </p>
 
+<p>
+  <img src="app/src/test/screenshots/weight.png" width="200" alt="Peso, com a tendência na frente">
+  <img src="app/src/test/screenshots/weight-sheet.png" width="200" alt="Anotar o peso do dia">
+  <img src="app/src/test/screenshots/food.png" width="200" alt="Comida do dia">
+  <img src="app/src/test/screenshots/diet.png" width="200" alt="Dieta montada">
+</p>
+
 Nestes prints quem faz os exercícios é um boneco de teste. No app são os desenhos do [RepDB](https://repdb.co), que a licença não deixa pôr aqui (ver [Animações](#animações)).
 
 ## Rodar
@@ -130,6 +137,8 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 Só depois do "Aceito" na tela de montar o treino. Ficam num SQLite em `/app/data/gymmr.db`, por conta: perfil, academia, planos, treinos feitos e histórico por músculo. **São dados de saúde.** Toda consulta passa pela conta da sessão, nenhum caminho recebe o id de outra pessoa, e o log só tem caminho, status e tempo. "Apagar meus dados" apaga no celular e no servidor. Sem internet, o celular termina de apagar lá assim que ela volta, antes de mandar qualquer outra coisa.
 
+Peso e comida pedem um "Aceito" separado (ver [Peso](#peso) e [Dieta](#dieta)). O "Apagar meus dados" vale pra tudo.
+
 Num celular novo, entrar com a mesma conta traz tudo de volta.
 
 O app funciona com um servidor mais antigo: o que já existe continua, e montar o treino avisa que o servidor ainda vai ser atualizado.
@@ -145,6 +154,31 @@ A licença deixa usar no app, redimensionar e recolorir, mas não republicar. Po
 - O app busca em `/v1/exercises`, só com login, guarda no celular e já deixa baixado tudo que o plano usa. Sem o desenho, mostra a foto do aparelho.
 
 Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/sprites` (precisa de `numpy`, `pillow` e `scipy`). Deixa a saída fora do repositório.
+
+## Peso
+
+`app/.../food/Weight.kt` faz as contas e `WeightScreen.kt` mostra. Um dia sozinho balança sem ter mudado nada, então o que aparece em destaque é a **tendência**, e depois a média da semana e o dia.
+
+- Um peso por dia, em qualquer dia, com correção e apagar. A régua começa no último peso.
+- **Tendência:** reta das últimas 4 semanas, a partir de 4 pesagens em 10 dias, com a folga do lado. Se a folga é maior que a mudança, o app diz "Peso parado". O servidor faz a mesma conta (`server/food/ferramentas`), e um teste confere que os dois dão o mesmo número.
+- O peso fica no celular e funciona sem internet. Só vai pro servidor depois do "Aceito", e o que ainda não foi enviado sempre ganha do que o servidor tem (`food/Pantry.kt`).
+- **O que ele muda:** o `weightKg` do perfil acompanha a média da semana. A dieta, o plano do mês, a revisão de domingo e o coach recebem a média e a tendência (`server/src/weight.ts`).
+- O lembrete é do celular, com dias e hora, como o do treino. No dia em que a pessoa já se pesou ele não toca.
+
+## Dieta
+
+A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
+
+- **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
+- **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `high`.
+- **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
+- **Saúde:** antes da primeira dieta o app pergunta de gravidez ou amamentação, doença, remédio e relação com comida (`Fields.Health`). O que a pessoa contar na conversa vai pro mesmo lugar.
+- **Sem números:** menor de 18, gravidez, amamentação, transtorno alimentar ou quem pedir não vê caloria, meta nem peso, e o lembrete de se pesar desliga. A aba vira ideia de comida. O celular decide isso sozinho pelo perfil, sem esperar o servidor.
+- **Foto:** vai reduzida e sem os dados da câmera, segue pra Mistral e não é guardada.
+- **Dados:** perfil, academia, peso, refeições e dieta ficam no mesmo SQLite do treino, com os mesmos cuidados, só depois do "Aceito".
+- Limite por pessoa por dia no `.env`: `DAILY_MEALS` e `DAILY_DIETS`.
+
+Os valores são da **TACO, Tabela Brasileira de Composição de Alimentos, 4ª edição, NEPA/UNICAMP, 2011**. O crédito também aparece no app. As fontes estão em `server/food/FONTES.md`.
 
 ## Perfil e academia
 
@@ -200,10 +234,8 @@ Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ra
 - Pixel só na arte: texto, logo, botões e barras são lisos.
 - O atleta (`ui/Stage.kt`) é parte da paisagem, não demonstração de exercício. No treino rodando ele sai, e quem demonstra é o desenho do exercício, na mesma grade de pixels da cena.
 - O logo são degraus subindo até o sol.
-- Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
+- Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale, e o peso e o descanso têm a praia.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
-
-A dieta ainda é de exemplo e fica em `home/Meals.kt`. As skills pra IA montar, contar e ajustar a dieta de verdade já estão em `server/food/`, com as ferramentas, os testes e as fontes, mas ainda não estão ligadas no servidor nem no app.
 
 ## Testes
 
