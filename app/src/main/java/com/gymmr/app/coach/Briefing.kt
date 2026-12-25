@@ -64,7 +64,7 @@ internal object Briefing {
         Se o app recusar algo, chama "anotar" de novo só com a correção, ou com "learned" vazio se a mensagem não tem como corrigir.
 
         CAMPOS
-        """.trimIndent() + "\n" + (Fields.Chat + Fields.Quick).joinToString("\n") { field ->
+        """.trimIndent() + "\n" + (Fields.Chat + Fields.Quick + Fields.Health).joinToString("\n") { field ->
             val options = when (val kind = field.kind) {
                 is Choice<*> -> kind.options
                 is Choices<*> -> kind.options
@@ -137,7 +137,7 @@ internal object Briefing {
     fun toNote(profile: Profile, conversation: Conversation, today: LocalDate) = buildString {
         appendLine("HOJE: $today, ${today.dayOfWeek.getDisplayName(TextStyle.FULL, Portuguese)}")
         appendLine()
-        known("JÁ SABE", profile, Fields.All.filter(profile::has))
+        known("JÁ SABE", profile, told(profile))
         appendLine()
         val question = conversation.lines.dropLast(1).lastOrNull { it.speaker == Speaker.Coach }?.text
         if (question != null) appendLine("PERGUNTA: $question" + if (conversation.asking.isEmpty()) "" else " [${conversation.asking.joinToString()}]")
@@ -148,7 +148,7 @@ internal object Briefing {
     fun toSay(conversation: Conversation, checked: Checked) = buildString {
         val profile = checked.profile
         val told = conversation.lines.flatMap { it.learned }.toSet()
-        val (chat, screens) = Fields.All.filter(profile::has).partition { it.id in told }
+        val (chat, screens) = told(profile).partition { it.id in told }
         known("JÁ SABE, DAS TELAS", profile, screens)
         known("JÁ SABE, DA CONVERSA", profile, chat)
         fun names(title: String, fields: List<Field<*>>) {
@@ -161,6 +161,8 @@ internal object Briefing {
         appendLine("MENSAGEM DA PESSOA: ${conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text}")
         append(result(checked, before = conversation.lines.lastOrNull { it.speaker == Speaker.Coach }?.text.orEmpty()))
     }
+
+    private fun told(profile: Profile) = Fields.All.filter { profile.has(it) && (profile.withoutNumbers == null || it !in Fields.Numbers) }
 
     private fun StringBuilder.known(title: String, profile: Profile, fields: List<Field<*>>) {
         if (fields.isEmpty()) return

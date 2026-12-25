@@ -5,7 +5,7 @@ import com.gymmr.app.home.kilos
 
 enum class Topic(val label: String) {
     Goal("Meta"), Body("Corpo"), Week("Semana"), Experience("Experiência"), Limits("Limites"),
-    Routine("Rotina"), Strength("Força"), Taste("Gosto"), Food("Comida"), Mind("Cabeça"),
+    Routine("Rotina"), Strength("Força"), Taste("Gosto"), Food("Comida"), Health("Saúde"), Mind("Cabeça"),
 }
 
 /**
@@ -65,6 +65,18 @@ enum class Muscle(override val label: String) : Option {
 
 enum class Cooks(override val label: String) : Option { Always("Cozinha sempre"), Sometimes("Cozinha às vezes"), Never("Não cozinha") }
 enum class Budget(override val label: String) : Option { Tight("Gastar pouco"), Medium("Gastar o normal"), Free("Pode gastar mais") }
+enum class Pregnancy(override val label: String) : Option { No("Não"), Pregnant("Gravidez"), Breastfeeding("Amamentando") }
+
+/** Only what changes a diet. [None] is an answer, and never comes with another. */
+enum class Condition(override val label: String) : Option {
+    None("Nenhuma"), Kidneys("Rins"), Diabetes("Diabetes"), Heart("Coração"), Liver("Fígado"), Gut("Intestino"), Bariatric("Bariátrica"), Gout("Gota"),
+}
+enum class Medicine(override val label: String) : Option {
+    None("Nenhum"), Insulin("Insulina"), GlucosePill("Comprimido pra diabetes"), WeightLoss("Pra emagrecer"), BloodThinner("Anticoagulante"), Lithium("Lítio"),
+}
+enum class Eating(override val label: String) : Option { Fine("Tranquila"), Guilt("Às vezes com culpa"), Disorder("Tenho ou já tive transtorno") }
+enum class DietCare(override val label: String) : Option { Cleared("Sim, liberou"), NotYet("Ainda não") }
+
 enum class Tone(override val label: String) : Option { Hard("Puxa forte"), Calm("Vai na calma") }
 
 object Fields {
@@ -145,13 +157,28 @@ object Fields {
     val QuitBefore = Field("quitBefore", Topic.Mind, "O que já fez desistir", Words("Nunca desistiu"), "O que já te fez parar outras vezes?")
     val CoachTone = Field("tone", Topic.Mind, "Tom do treinador", Choice(Tone.entries), "Tu prefere que eu puxe forte ou vá na calma?")
 
+    // Asked right before the first diet and not a moment sooner. The server reads the names, see `server/src/health.ts`.
+    val Pregnant = Field("pregnancy", Topic.Health, "Gravidez ou amamentação", Choice(Pregnancy.entries), "Tá grávida ou amamentando?", "Só se ela disse.")
+    val Conditions = Field("conditions", Topic.Health, "Doença", Choices(Condition.entries, max = Condition.entries.size), "Tem alguma destas?", "Só se ela disse. None se disse que não tem nenhuma.")
+    val Medicines = Field("medicines", Topic.Health, "Remédio", Choices(Medicine.entries, max = Medicine.entries.size), "Usa algum destes remédios?", "Só se ela disse. None se disse que não usa nenhum.")
+    val EatingField = Field("eating", Topic.Health, "Relação com comida", Choice(Eating.entries), "Como é tua relação com comida?", "Só se ela disse. Disorder pra transtorno alimentar de agora ou do passado.")
+    val HealthNote = Field("healthNote", Topic.Health, "Outra coisa de saúde", Note, "Tem outra coisa que muda o que tu come?", "Outra doença ou remédio, em uma frase curta.")
+    val DietCleared = Field("dietCleared", Topic.Health, "Liberação pra dieta", Choice(DietCare.entries), "Quem te acompanha liberou fazer dieta?", "Só se ela disse que médico ou nutricionista liberou a dieta.")
+
     val Quick: List<Field<*>> = listOf(Goals, Age, SexField, Weight, Height, Days, TimesPerWeek)
     val Chat: List<Field<*>> = listOf(
         Experience, Paused, Injuries, Avoids, Minutes, Time, CurrentLifts, CoachTone,
         Clear, Priority, TargetWeight, TargetDate, Surgeries, Loves, Hates, Work, Sleep, Sports,
         Allergies, Meals, WillNotEat, Cooking, FoodBudget, WhyNow, QuitBefore, PastSplit, Worked, DidNotWork,
     )
-    val All = Quick + Chat
+    val Health: List<Field<*>> = listOf(Pregnant, Conditions, Medicines, EatingField, HealthNote, DietCleared)
+
+    /** What somebody who is better off without numbers does not get to see, nor the AI that talks to them. */
+    val Numbers: List<Field<*>> = listOf(Weight, TargetWeight)
+
+    /** What the app asks everybody, sooner or later. */
+    val Asked = Quick + Chat
+    val All = Asked + Health
     private val byId = All.associateBy { it.id }
 
     operator fun get(id: String?): Field<*>? = byId[id]

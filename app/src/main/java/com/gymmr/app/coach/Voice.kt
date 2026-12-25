@@ -173,6 +173,7 @@ class CoachSenses(private val mistral: Mistral, private val speech: Speech?) : V
         val Jargon = listOf(
             "supino", "agachamento", "levantamento terra", "leg press", "puxada", "remada", "desenvolvimento", "crossover",
             "bíceps", "tríceps", "panturrilha", "glúteo", "ABC", "ABCDE", "full body", "whey", "creatina", "manguito", "hérnia",
+            "tapioca", "cuscuz", "requeijão", "farofa", "gramas",
         )
 
         val Setup: JsonObject = buildJsonObject {

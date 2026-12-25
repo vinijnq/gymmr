@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
+import com.gymmr.app.food.Pantry
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.training.Book
@@ -44,12 +45,15 @@ class AthleteStore(context: Context, email: String) {
     var going by Saved("going", Going.serializer()) { Going() }
     var book by Saved("book", Book.serializer(), shelf) { Book() }
 
+    /** Weight, meals and diet. */
+    var pantry by Saved("pantry", Pantry.serializer(), shelf) { Pantry() }
+
     /** The server still has to forget this account. Nothing else goes there until it has. */
     var erasing by Saved("erasing", Boolean.serializer()) { false }
 
     /** Leaves nothing here. What is on the server goes as soon as it can be reached. */
     fun eraseEverything() {
-        val alsoThere = book.agreed || erasing
+        val alsoThere = book.agreed || pantry.agreed || erasing
         prefs.edit(commit = true) { clear() }
         shelf.edit(commit = true) { clear() }
         all.forEach { it.reset() }

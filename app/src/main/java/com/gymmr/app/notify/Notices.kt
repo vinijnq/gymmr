@@ -14,6 +14,7 @@ import com.gymmr.app.R
 
 object Notices {
     const val TRAINING = "training"
+    const val WEIGHT = "weight"
 
     /** The server names this channel in what it pushes, see `server/src/push.ts`. */
     const val PUSH = "push"
@@ -26,6 +27,7 @@ object Notices {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(TRAINING, "Lembrete de treino", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(WEIGHT, "Lembrete de se pesar", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(PUSH, "Avisos", NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )

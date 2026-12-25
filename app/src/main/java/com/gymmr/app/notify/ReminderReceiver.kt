@@ -7,11 +7,9 @@ import android.content.Intent
 /** Shows the reminder when its alarm goes off, and sets alarms again after anything that drops them. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == REMIND) {
-            Notices.show(context, Notices.TRAINING, "Hora do treino", "Hoje é dia. Bora?")
-        }
+        Reminders.entries.find { it.action == intent.action }?.let { Notices.show(context, it.channel, it.title, it.body) }
         // Also covers a restart, an update of the app and a change of clock or time zone.
-        Reminders.schedule(context)
+        Reminders.scheduleAll(context)
     }
 
     companion object {

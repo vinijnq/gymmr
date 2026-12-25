@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +38,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -56,10 +54,8 @@ import com.gymmr.app.training.Workout
 import com.gymmr.app.training.gain
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Actor
-import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.ButtonShape
-import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
@@ -80,23 +76,23 @@ import com.gymmr.app.ui.pressable
 import com.gymmr.app.ui.veil
 
 /**
- * The day: what to train, what the coach has to say about it, how the week is going and what is left to eat.
+ * The day: what to train, what the coach has to say about it, how the week is going and what else there is.
  *
  * @param going the workout that was started and not put away yet.
+ * @param more the rest of the day, which is about weight and food.
  */
 @Composable
 fun TodayTab(
     today: Today,
     going: Session?,
     catalog: Catalog,
-    eaten: Eaten,
     account: Account,
     onTrain: (Workout) -> Unit,
     onMake: () -> Unit,
-    onFood: () -> Unit,
     onSignOut: () -> Unit,
     onErase: () -> Unit,
     onVoice: (() -> Unit)? = null,
+    more: @Composable () -> Unit = {},
 ) {
     val workout = today.workout
     val scene = workout.scene(catalog)
@@ -129,7 +125,7 @@ fun TodayTab(
                 verticalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 WeekStrip(today, catalog)
-                FoodBlock(eaten, onFood)
+                more()
             }
         }
         StatusBarScrim { scroll.value }
@@ -337,26 +333,6 @@ private fun ExerciseRow(exercise: Exercise, sets: Int, reps: Int, kg: Double, do
         Column(horizontalAlignment = Alignment.End) {
             Text("$sets × ${exercise.count(reps)}", style = Type.Strong)
             Text(if (exercise.load == Load.Body) "Corpo" else kilos(kg), style = Type.Small)
-        }
-    }
-}
-
-@Composable
-private fun FoodBlock(eaten: Eaten, onFood: () -> Unit) {
-    Card(Modifier.pressable(label = "Abrir dieta", shape = CardShape, onClick = onFood), Color(Scene.Valley.front)) {
-        PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(150.dp), sun = { eaten.fraction })
-        Column(Modifier.padding(20.dp)) {
-            Text("${eaten.left.formatted()} kcal", style = Type.Display)
-            Text("sobrando de ${eaten.target.formatted()} hoje", style = Type.Muted)
-            Spacer(Modifier.height(16.dp))
-            Bar(eaten.fraction, Scene.Valley.accent)
-            Spacer(Modifier.height(16.dp))
-            Macros(eaten)
-            eaten.next?.let { meal ->
-                Spacer(Modifier.height(16.dp))
-                Text("${meal.name} às ${meal.time}", style = Type.Strong)
-                Text(meal.food, style = Type.Small)
-            }
         }
     }
 }

@@ -38,6 +38,9 @@ interface Floor {
     val book: Book
     val now: Long
 
+    /** What the scale says, in words, or null when it has nothing to say or the person would rather not see it. */
+    val weight: String? get() = null
+
     /** Puts a change into effect, on the screen and in storage, before the coach says a word about it. */
     fun apply(outcome: Outcome)
 
@@ -158,7 +161,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
 
     /** Everything there is to know right now. The rules never change and go first, so Mistral can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
-        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } }
+        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
         |TREINO: ${session.title}, ${(now - session.startedAt) / 60_000} de uns ${session.minutes} minutos. ${if (session.restUntil > now) "Está no descanso." else "Está fazendo o exercício."}
         |${list(floor)}
@@ -258,6 +261,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu consegue") e nunca "você", "pra ti", "faz" (nunca "faça"), "pra", "tá".
             - Uma ou duas frases, até 160 letras. Vai ser lido em voz alta: sem emoji, sem lista, sem asterisco, sem travessão.
             - Diz o que mudou, com o número novo, e o porquê em poucas palavras. Só o que as ferramentas responderam FEITO. O que não mudou, diz que não deu e por quê.
+            - O peso do corpo é pra ti pensar, tipo carga de barra fixa ou força caindo junto com o peso. Só fala dele se a pessoa falar.
             - Não menciona ferramentas nem ids. Não supõe o gênero da pessoa. Não dá diagnóstico, nome de doença nem remédio.
             - Combina com o tom que ela pediu: puxando forte ou na calma.
             - Tua fala vira áudio. Começa sempre com uma direção curta em inglês entre colchetes, de uma a quatro palavras, que a pessoa não ouve: [confident, upbeat], [calm, reassuring], [determined]. Dor pede calm, carga nova pede confident. O resto é tudo em português.

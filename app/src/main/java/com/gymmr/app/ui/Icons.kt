@@ -33,6 +33,7 @@ object Icons {
     val Plus = lines("M12 5 V19 M5 12 H19")
     val Minus = lines("M5 12 H19")
     val Mic = lines("M12 3 A3 3 0 0 1 15 6 V11 A3 3 0 0 1 9 11 V6 A3 3 0 0 1 12 3 M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V21")
+    val Camera = lines("M4 8 H7.5 L9 5.5 H15 L16.5 8 H20 V18.5 H4 Z M12 10 A3 3 0 0 1 12 16 A3 3 0 0 1 12 10")
     val Sound = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M15.5 9 A4.2 4.2 0 0 1 15.5 15 M18 6.5 A7.8 7.8 0 0 1 18 17.5")
     val Muted = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5")
     val Unsure = lines("M8.5 9 A3.5 3.5 0 1 1 12 12.7 V14.2 M12 18 V18.1")

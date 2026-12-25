@@ -1,6 +1,7 @@
 package com.gymmr.app.training
 
 import android.util.Log as Console
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,9 +13,15 @@ import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.Talk
 import com.gymmr.app.coach.Voice
+import com.gymmr.app.food.off
+import com.gymmr.app.food.words
 import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
 import kotlinx.coroutines.launch
 
 /**
@@ -40,6 +47,7 @@ class SessionCoach(
     override val profile get() = store.profile
     override val book get() = store.book
     override val now get() = clock()
+    override val weight get() = if (store.off == null) store.pantry.scale.words(LocalDate.now()) else null
 
     val talk = Talk(voice, scope, store)
     var note by mutableStateOf<Note?>(null)

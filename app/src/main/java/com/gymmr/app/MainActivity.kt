@@ -32,6 +32,17 @@ import com.gymmr.app.auth.SignInResult
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
 import com.gymmr.app.entry.EntryScreen
+import com.gymmr.app.food.DietScreen
+import com.gymmr.app.food.FoodActions
+import com.gymmr.app.food.FoodCard
+import com.gymmr.app.food.FoodTab
+import com.gymmr.app.food.HealthScreen
+import com.gymmr.app.food.Kitchen
+import com.gymmr.app.food.WeighSheet
+import com.gymmr.app.food.WeightCard
+import com.gymmr.app.food.WeightScreen
+import com.gymmr.app.food.off
+import com.gymmr.app.food.weighIn
 import com.gymmr.app.gym.GymMode
 import com.gymmr.app.gym.GymScreen
 import com.gymmr.app.home.HomeScreen
@@ -74,7 +85,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         val session = SessionStore(this)
         Notices.createChannels(this)
-        Reminders.schedule(this)
+        Reminders.scheduleAll(this)
         setContent { GymmrApp(session) }
     }
 }
@@ -87,13 +98,15 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
 
     if (account != null) {
         val store = remember(account.email) { AthleteStore(context, account.email) }
-        val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope) }
+        val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope, ai.food) }
         val online = remember { Connection.watch(context) }
+        val kitchen = remember(trainer) { Kitchen(store, ai.food, trainer.line, scope) }
         LaunchedEffect(trainer) { trainer.run(online) }
+        LaunchedEffect(kitchen) { kitchen.run(online) }
         // Once per start: the server may have lost the phone's address, or Firebase given it a new one.
         LaunchedEffect(account.email) { Push.register(context) }
         val signOut = {
-            Reminders.clear(context)
+            Reminders.clearAll(context)
             Push.forget(context)
             session.signOut()
             scope.launch { auth.signOut(context) }
@@ -102,7 +115,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
         CompositionLocalProvider(LocalSprites provides trainer.sprites) {
             if (store.stage == Stage.Done) {
                 val connected by online.collectAsState(true)
-                SignedIn(store, trainer, account, ai, connected, signOut)
+                SignedIn(store, trainer, kitchen, account, ai, connected, signOut)
             } else {
                 Onboarding(store, ai, account.name.substringBefore(' '))
             }
@@ -144,16 +157,24 @@ private fun connectedAi(session: SessionStore): Ai {
     return remember(session) { Ai.connect(context.applicationContext, session) }
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice, Weight, Health, Build, Review }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
-private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
+private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     val voice = ai.voice?.takeIf { it.speaks }
     AskForPush()
-    val catalog = Catalog.of(LocalContext.current)
-    val today = Today.of(store.book, rememberDay())
+    val context = LocalContext.current
+    val catalog = Catalog.of(context)
+    val day = rememberDay()
+    val today = Today.of(store.book, day)
+    var weighing by rememberSaveable { mutableStateOf(false) }
+    // Where the health questions go on to once they are answered.
+    var after by rememberSaveable { mutableStateOf(Page.Home) }
+    // Nobody who turned the numbers off is asked for one.
+    val withoutNumbers = store.off != null
+    LaunchedEffect(withoutNumbers) { if (withoutNumbers) Reminders.Weight.clear(context) }
     val scene = store.going.session?.workout?.let { id -> store.book.months.firstNotNullOfOrNull { month -> month.weeks.flatMap { it.workouts }.find { it.id == id } } }?.scene(catalog)
         ?: today?.workout?.scene(catalog) ?: Scene.Sunset
     val home = { page = Page.Home }
@@ -164,7 +185,9 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai
         onProfile = { page = Page.Profile },
         onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
         onErase = {
+            kitchen.forget()
             trainer.erase()
+            Reminders.Weight.clear(context)
             ai.voice?.forget()
         },
         onSignOut = onSignOut,
@@ -183,14 +206,29 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai
         }
         page = Page.Workout
     }
+    fun diet(to: Page) {
+        after = to
+        page = if (store.profile.healthTold) to else Page.Health
+    }
+    val food = FoodActions(
+        onWeight = { page = Page.Weight },
+        onWeigh = { weighing = true },
+        onHealth = { after = Page.Home; page = Page.Health },
+        onBuild = { diet(Page.Build) },
+        onReview = { diet(Page.Review) },
+    )
+    val rest = @Composable { onFood: () -> Unit ->
+        if (!withoutNumbers) WeightCard(store.pantry.scale, day, food.onWeight, food.onWeigh)
+        FoodCard(store, day, onFood)
+    }
     when (page) {
-        Page.Home -> HomeScreen(scene) { tab, eaten, onFood ->
+        Page.Home -> HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food) }) { tab, onFood ->
             when {
-                today == null -> ReadyTab(tab, store.profile, store.gym, account, actions)
+                today == null -> ReadyTab(tab, store.profile, store.gym, account, actions) { rest(onFood) }
                 tab == Tab.Today -> TodayTab(
-                    today, store.going.session, catalog, eaten, account,
-                    onTrain = { train(it, today.week) }, onMake = actions.onMake, onFood = onFood, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
-                )
+                    today, store.going.session, catalog, account,
+                    onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
+                ) { rest(onFood) }
                 else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) })
             }
         }
@@ -200,8 +238,11 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai
         Page.CheckGym -> GymScreen(store, onClose = home, onSaved = home, start = GymMode.Swipe)
         Page.Profile -> {
             BackHandler(onBack = home)
-            ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home)
+            ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home, onWeight = { page = Page.Weight }.takeIf { store.pantry.weights.isNotEmpty() })
         }
+        Page.Weight -> WeightScreen(store, kitchen, day, home)
+        Page.Health -> HealthScreen(store, onBack = home) { page = if (store.off == null) after else Page.Home }
+        Page.Build, Page.Review -> DietScreen(store, kitchen, ai.voice, page == Page.Build, day, home)
         Page.Voice -> {
             BackHandler(onBack = home)
             VoiceStep(store, voice, onBack = home, doneText = "Pronto", onDone = home)
@@ -217,6 +258,12 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai
                 onAccept = { store.conversation = store.conversation.copy(accepted = true, offline = false) },
                 onSkip = home,
             )
+        }
+    }
+    if (weighing && !withoutNumbers) {
+        WeighSheet(store, day, day, onClose = { weighing = false }) { at, kg ->
+            store.weighIn(context, at, kg, day)
+            weighing = false
         }
     }
 }
