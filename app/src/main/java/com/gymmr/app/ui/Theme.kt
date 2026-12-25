@@ -1,5 +1,6 @@
 package com.gymmr.app.ui
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -11,15 +12,21 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.gymmr.app.R
 
-/** The interface is black, white and gray. Color only comes from the scenes. */
+/**
+ * Color only comes from the scenes. Everything quiet is see-through white, so it takes on the ground of
+ * whatever scene it lies on.
+ */
 object Colors {
     val Black = Color(0xFF080808)
-    val Card = Color(0xFF111112)
-    val Border = Color(0xFF29292B)
-    val Empty = Color(0xFF353538)
     val White = Color(0xFFF7F7F7)
-    val Gray = Color(0xFFA0A0A5)
+    val Card = Color.White.copy(alpha = 0.06f)
+    val Border = Color.White.copy(alpha = 0.11f)
+    val Empty = Color.White.copy(alpha = 0.16f)
+    val Gray = Color.White.copy(alpha = 0.70f)
 }
+
+/** The ground of the scene on this screen, which runs on behind the content. */
+val LocalGround = compositionLocalOf { Colors.Black }
 
 object Space {
     val Margin = 20.dp

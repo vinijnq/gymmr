@@ -9,16 +9,20 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,21 +31,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.home.Workout
 import com.gymmr.app.home.kilos
-import com.gymmr.app.ui.ClimbingLoad
+import com.gymmr.app.ui.Actor
+import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
-import com.gymmr.app.ui.Colors
-import com.gymmr.app.ui.PixelBar
-import com.gymmr.app.ui.PixelScene
+import com.gymmr.app.ui.ClimbingLoad
+import com.gymmr.app.ui.LivingScene
+import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
+import com.gymmr.app.ui.veil
 import kotlinx.coroutines.delay
 
 private const val REST_SECONDS = 90L
@@ -62,38 +69,46 @@ fun SessionScreen(workout: Workout, setsDone: Int, onSetsDone: (Int) -> Unit, on
     val rest = ((restUntil - now + 999) / 1000).coerceAtLeast(0)
     BackHandler(onBack = onClose)
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Colors.Black), contentAlignment = Alignment.TopCenter) {
-        // The scene takes whatever the words and buttons below leave free.
-        val sceneHeight = (maxHeight - 340.dp * LocalDensity.current.fontScale).coerceAtLeast(160.dp)
-        PixelScene(workout.scene, Modifier.fillMaxWidth().height(sceneHeight), sun = { sun }, pixel = 3.dp, fade = true)
-        Column(
-            Modifier.safeDrawingPadding().widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin),
-        ) {
-            Button("Fechar", onClose, Modifier.padding(top = 8.dp), outlined = true)
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true),
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                Words(workout, setsDone, rest)
-            }
-            Spacer(Modifier.height(20.dp))
-            PixelBar(setsDone / workout.totalSets.toFloat(), workout.scene.accent, blocks = workout.totalSets)
-            Spacer(Modifier.height(20.dp))
-            Actions(
-                workout = workout,
-                setsDone = setsDone,
-                resting = rest > 0,
-                onDone = {
-                    onSetsDone(setsDone + 1)
-                    restUntil = if (setsDone + 1 < workout.totalSets) System.currentTimeMillis() + REST_SECONDS * 1000 else 0
-                },
-                onSkipRest = { restUntil = 0 },
-                onUndo = {
-                    onSetsDone(setsDone - 1)
-                    restUntil = 0
-                },
-                onClose = onClose,
+    CompositionLocalProvider(LocalGround provides Color(workout.scene.front)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(LocalGround.current), contentAlignment = Alignment.TopCenter) {
+            // The scene takes whatever the words and buttons below leave free.
+            val sceneHeight = (maxHeight - 340.dp * LocalDensity.current.fontScale).coerceAtLeast(160.dp)
+            val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            // Only the dog for company: somebody doing another exercise here would look like instructions.
+            LivingScene(
+                workout.scene, Actor.Dog, Modifier.fillMaxWidth().height(sceneHeight),
+                sun = { sun },
+                ceiling = statusBar + 68.dp,
             )
+            Column(
+                Modifier.safeDrawingPadding().widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin),
+            ) {
+                Button("Fechar", onClose, Modifier.padding(top = 8.dp), outlined = true, color = veil())
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Words(workout, setsDone, rest)
+                }
+                Spacer(Modifier.height(20.dp))
+                Bar(setsDone / workout.totalSets.toFloat(), workout.scene.accent, parts = workout.totalSets)
+                Spacer(Modifier.height(20.dp))
+                Actions(
+                    workout = workout,
+                    setsDone = setsDone,
+                    resting = rest > 0,
+                    onDone = {
+                        onSetsDone(setsDone + 1)
+                        restUntil = if (setsDone + 1 < workout.totalSets) System.currentTimeMillis() + REST_SECONDS * 1000 else 0
+                    },
+                    onSkipRest = { restUntil = 0 },
+                    onUndo = {
+                        onSetsDone(setsDone - 1)
+                        restUntil = 0
+                    },
+                    onClose = onClose,
+                )
+            }
         }
     }
 }

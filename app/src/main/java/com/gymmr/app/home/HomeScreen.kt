@@ -1,6 +1,8 @@
 package com.gymmr.app.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +33,8 @@ import com.gymmr.app.auth.Account
 import com.gymmr.app.session.SessionScreen
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
+import com.gymmr.app.ui.LocalGround
+import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Type
@@ -52,22 +57,26 @@ fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit) {
     }
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
-    Column(Modifier.fillMaxSize().background(Colors.Black)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            rememberSaveableStateHolder().SaveableStateProvider(tab) {
-                when (tab) {
-                    Tab.Today -> TodayTab(
-                        plan, setsDone, meals, account,
-                        onTrain = { training = true },
-                        onFood = { tab = Tab.Food },
-                        onSignOut = onSignOut,
-                    )
-                    Tab.Training -> TrainingTab(plan)
-                    Tab.Food -> FoodTab(meals, onToggle = { eaten = eaten xor (1 shl it) })
+    val scene = if (tab == Tab.Food) Scene.Valley else plan.workout.scene
+    val ground by animateColorAsState(Color(scene.front), tween(400), label = "ground")
+    CompositionLocalProvider(LocalGround provides ground) {
+        Column(Modifier.fillMaxSize().background(ground)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                rememberSaveableStateHolder().SaveableStateProvider(tab) {
+                    when (tab) {
+                        Tab.Today -> TodayTab(
+                            plan, setsDone, meals, account,
+                            onTrain = { training = true },
+                            onFood = { tab = Tab.Food },
+                            onSignOut = onSignOut,
+                        )
+                        Tab.Training -> TrainingTab(plan)
+                        Tab.Food -> FoodTab(meals, onToggle = { eaten = eaten xor (1 shl it) })
+                    }
                 }
             }
+            TabBar(tab, onSelect = { tab = it })
         }
-        TabBar(tab, onSelect = { tab = it })
     }
 }
 

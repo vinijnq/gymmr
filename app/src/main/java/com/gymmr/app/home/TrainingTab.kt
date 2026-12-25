@@ -25,9 +25,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Divider
@@ -69,15 +71,16 @@ fun TrainingTab(plan: Plan) {
 
 @Composable
 private fun RestDay(day: String) {
-    Card {
-        DaySummary(Scene.Beach, day, "Descanso", "Dorme bem e bate a proteína. O músculo cresce hoje.")
+    Card(color = Color(Scene.Beach.front)) {
+        DaySummary(Scene.Beach, Actor.Nobody, day, "Descanso", "Dorme bem e bate a proteína. O músculo cresce hoje.")
     }
 }
 
 @Composable
-private fun DaySummary(scene: Scene, day: String, title: String, details: String) {
+private fun DaySummary(scene: Scene, actor: Actor, day: String, title: String, details: String) {
     Row(Modifier.height(IntrinsicSize.Min)) {
-        PixelScene(scene, Modifier.width(118.dp).fillMaxHeight(), pixel = 2.dp)
+        // Held still halfway through a rep: a whole week moving at once would be a lot.
+        PixelScene(scene, Modifier.width(118.dp).fillMaxHeight(), actor = actor, pose = { 0.8f }, pixel = 1.5.dp, animated = false)
         Column(Modifier.weight(1f).padding(20.dp)) {
             Text(day, style = Type.Small)
             Text(title, style = Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.15f))
@@ -89,9 +92,9 @@ private fun DaySummary(scene: Scene, day: String, title: String, details: String
 
 @Composable
 private fun TrainingDay(day: String, workout: Workout, open: Boolean, onClick: () -> Unit) {
-    Card(Modifier.pressable(label = if (open) "Fechar" else "Ver exercícios", shape = CardShape, onClick = onClick)) {
+    Card(Modifier.pressable(label = if (open) "Fechar" else "Ver exercícios", shape = CardShape, onClick = onClick), Color(workout.scene.front)) {
         DaySummary(
-            workout.scene, day, workout.title,
+            workout.scene, Actor.Athlete, day, workout.title,
             "${workout.exercises.size} exercícios, ${workout.totalSets} séries, uns ${workout.minutes}\u00A0minutos",
         )
         AnimatedVisibility(open) {

@@ -5,7 +5,7 @@ import kotlin.math.hypot
 import kotlin.math.sqrt
 
 /** Who is in the picture. */
-enum class Actor { Athlete, Dog }
+enum class Actor { Nobody, Athlete, Dog }
 
 private const val NOBODY: Byte = 0
 private const val BODY: Byte = 1
@@ -30,6 +30,12 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
     private var originX = ground.propX
     private var facing = 1f
 
+    // The part of the layer in use, so a small figure costs little in a big picture.
+    private var left = w
+    private var right = 0
+    private var top = rows
+    private var bottom = 0
+
     private val sun = scene.sun.toInt()
     private val front = scene.front.toInt()
     private val accent = scene.accent.let {
@@ -45,16 +51,18 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
         it[EAR.toInt()] = mix(0xFF8A5228.toInt(), front, 0.30f)
     }
 
-    fun perform(out: IntArray, actor: Actor?, pose: Float) {
-        layer.fill(NOBODY)
+    fun perform(out: IntArray, actor: Actor, pose: Float) {
+        for (y in top..bottom) layer.fill(NOBODY, y * w + left, y * w + right + 1)
+        left = w; right = 0; top = rows; bottom = 0
+        originX = ground.propX
+        facing = 1f
+        // With nobody pressing it, the bar waits on the rack.
+        if (actor != Actor.Athlete && scene.prop == Prop.Bench) barEnd(15.8f, 23.4f)
         if (actor == Actor.Dog) {
-            originX = ground.propX
-            facing = 1f
-            if (scene.prop == Prop.Bench) barEnd(15.8f, 23.4f)
             originX = ground.dogX
             facing = -ground.sunSide.toFloat()
             dog(pose)
-        } else {
+        } else if (actor == Actor.Athlete) {
             when (scene.prop) {
                 Prop.Bench -> benchPress(pose)
                 Prop.PullUpBars -> pullUp(pose)
@@ -62,7 +70,7 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
                 Prop.Palms, Prop.Hammock -> Unit
             }
         }
-        for (y in 0 until rows) for (x in 0 until w) {
+        for (y in top..bottom) for (x in left..right) {
             val kind = layer[y * w + x]
             if (kind == NOBODY) continue
             val color = colors[kind.toInt()]
@@ -199,7 +207,12 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
                 val py = y + 0.5f - ay
                 val t = if (length == 0f) 0f else ((px * (bx - ax) + py * (by - ay)) / length).coerceIn(0f, 1f)
                 val radius = maxOf(lerp(r0, r1, t) * unit, 0.72f)
-                if (hypot(px - (bx - ax) * t, py - (by - ay) * t) <= radius) layer[y * w + x] = kind
+                if (hypot(px - (bx - ax) * t, py - (by - ay) * t) > radius) continue
+                layer[y * w + x] = kind
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
             }
         }
     }

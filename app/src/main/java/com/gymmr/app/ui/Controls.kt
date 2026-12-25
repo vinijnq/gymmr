@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 val ButtonShape = RoundedCornerShape(12.dp)
 val CardShape = RoundedCornerShape(18.dp)
@@ -123,11 +123,16 @@ fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-fun Modifier.card() = this.clip(CardShape).background(Colors.Card).border(1.dp, Colors.Border, CardShape)
+fun Modifier.card(color: Color = Colors.Card) =
+    this.clip(CardShape).background(color).border(1.dp, Colors.Border, CardShape)
+
+/** For controls that lie on top of a scene. */
+@Composable
+fun veil() = LocalGround.current.copy(alpha = 0.78f)
 
 @Composable
-fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().card(), content = content)
+fun Card(modifier: Modifier = Modifier, color: Color = Colors.Card, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().card(color), content = content)
 }
 
 @Composable
@@ -135,15 +140,18 @@ fun Divider(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(Colors.Border))
 }
 
-/** Progress in blocks, like the scenes. */
+/** Progress in [parts] smooth stretches, each one filling up in turn. */
 @Composable
-fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, blocks: Int = 20) {
-    Canvas(modifier.fillMaxWidth().height(8.dp)) {
-        val gap = 3.dp.toPx()
-        val width = (size.width - gap * (blocks - 1)) / blocks
-        repeat(blocks) { i ->
-            val on = i < (fraction * blocks).roundToInt()
-            drawRect(if (on) color else Colors.Border, Offset(i * (width + gap), 0f), Size(width, size.height))
+fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, parts: Int = 1) {
+    Canvas(modifier.fillMaxWidth().height(if (parts == 1) 6.dp else 4.dp)) {
+        val gap = (if (parts > 8) 3.dp else 6.dp).toPx()
+        val part = Size((size.width - gap * (parts - 1)) / parts, size.height)
+        val round = CornerRadius(size.height / 2)
+        repeat(parts) { i ->
+            val left = Offset(i * (part.width + gap), 0f)
+            drawRoundRect(Colors.Empty, left, part, round)
+            val filled = (fraction * parts - i).coerceIn(0f, 1f)
+            if (filled > 0f) drawRoundRect(color, left, Size(part.width * filled, part.height), round)
         }
     }
 }
@@ -188,6 +196,6 @@ fun StatusBarScrim(scrolled: () -> Int) {
             .fillMaxWidth()
             .windowInsetsTopHeight(WindowInsets.statusBars)
             .graphicsLayer { alpha = (scrolled() / 300f).coerceAtMost(0.92f) }
-            .background(Colors.Black),
+            .background(LocalGround.current),
     )
 }

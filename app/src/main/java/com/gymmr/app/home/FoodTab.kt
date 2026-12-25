@@ -23,19 +23,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
-import com.gymmr.app.ui.PixelBar
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
@@ -51,7 +53,7 @@ fun FoodTab(eaten: Eaten, onToggle: (Int) -> Unit) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.verticalScroll(scroll)) {
-            PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(330.dp), sun = { fraction }, fade = true)
+            PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(320.dp), sun = { fraction }, ceiling = 48.dp)
             Column(
                 Modifier
                     .align(Alignment.CenterHorizontally)
@@ -66,7 +68,7 @@ fun FoodTab(eaten: Eaten, onToggle: (Int) -> Unit) {
                 )
                 Text("sobrando de ${eaten.plan.targetKcal.formatted()} hoje", style = Type.Muted)
                 Spacer(Modifier.height(20.dp))
-                PixelBar(fraction, Scene.Valley.accent)
+                Bar(fraction, Scene.Valley.accent)
                 Spacer(Modifier.height(20.dp))
                 Macros(eaten)
                 Spacer(Modifier.height(28.dp))
@@ -104,7 +106,7 @@ private fun MealRow(meal: Meal, eaten: Boolean, onClick: () -> Unit) {
             .padding(20.dp, 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelCheck(eaten)
+        Check(eaten)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text("${meal.name}, ${meal.time}", style = Type.Strong)
             Text(meal.food, style = Type.Small)
@@ -113,21 +115,21 @@ private fun MealRow(meal: Meal, eaten: Boolean, onClick: () -> Unit) {
     }
 }
 
-private val CheckPixels = listOf(1 to 4, 2 to 5, 3 to 6, 4 to 5, 5 to 4, 6 to 3, 7 to 2)
-
 @Composable
-private fun PixelCheck(on: Boolean) {
-    val shape = RoundedCornerShape(6.dp)
+private fun Check(on: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
     Canvas(
         Modifier
             .size(26.dp)
             .background(if (on) Scene.Valley.accent else Color.Transparent, shape)
-            .border(1.dp, if (on) Scene.Valley.accent else Colors.Gray, shape),
+            .border(1.5.dp, if (on) Scene.Valley.accent else Colors.Gray, shape),
     ) {
         if (!on) return@Canvas
-        val dot = size.width / 9
-        CheckPixels.forEach { (x, y) ->
-            drawRect(Colors.Black, Offset(x * dot, y * dot - dot / 2), Size(dot * 1.05f, dot * 2f))
+        val tick = Path().apply {
+            moveTo(size.width * 0.28f, size.height * 0.52f)
+            lineTo(size.width * 0.44f, size.height * 0.67f)
+            lineTo(size.width * 0.73f, size.height * 0.35f)
         }
+        drawPath(tick, Colors.Black, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

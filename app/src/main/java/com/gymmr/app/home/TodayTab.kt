@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -41,13 +44,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.gymmr.app.auth.Account
+import com.gymmr.app.ui.Actor
+import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.ButtonShape
 import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
-import com.gymmr.app.ui.PixelBar
+import com.gymmr.app.ui.LivingScene
+import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
@@ -58,6 +64,7 @@ import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
 import com.gymmr.app.ui.card
 import com.gymmr.app.ui.pressable
+import com.gymmr.app.ui.veil
 
 @Composable
 fun TodayTab(
@@ -76,19 +83,20 @@ fun TodayTab(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.verticalScroll(scroll)) {
+            val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box {
                 // The sun starts behind the mountains and climbs with every set.
-                PixelScene(
+                LivingScene(
                     workout.scene,
-                    Modifier.fillMaxWidth().height(312.dp),
+                    if (finished) Actor.Dog else Actor.Athlete,
+                    Modifier.fillMaxWidth().height(276.dp + statusBar),
                     sun = { setsDone / workout.totalSets.toFloat() },
-                    fade = true,
+                    ceiling = statusBar + 60.dp,
                 )
-                Column(Modifier.align(Alignment.TopCenter).column().statusBarsPadding()) {
-                    TopBar(account, onSignOut)
-                    Spacer(Modifier.height(196.dp))
-                    TodayBlock(workout, setsDone, finished, onTrain)
-                }
+                TopBar(account, onSignOut, Modifier.align(Alignment.TopCenter).column().padding(top = statusBar))
+            }
+            Column(Modifier.align(Alignment.CenterHorizontally).column()) {
+                TodayBlock(workout, setsDone, finished, onTrain)
             }
             Column(
                 Modifier.align(Alignment.CenterHorizontally).column().padding(vertical = 32.dp),
@@ -153,10 +161,10 @@ private fun CoachBlock(workout: Workout) {
 }
 
 @Composable
-private fun TopBar(account: Account, onSignOut: () -> Unit) {
+private fun TopBar(account: Account, onSignOut: () -> Unit, modifier: Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier.padding(top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -166,7 +174,7 @@ private fun TopBar(account: Account, onSignOut: () -> Unit) {
                 Modifier
                     .size(48.dp)
                     .pressable(label = "Abrir conta") { menuOpen = true }
-                    .background(Colors.Card)
+                    .background(veil())
                     .border(1.dp, Colors.Border, ButtonShape)
                     .semantics { contentDescription = "Conta de ${account.name}" },
                 contentAlignment = Alignment.Center,
@@ -191,7 +199,7 @@ private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -
         properties = PopupProperties(focusable = true),
     ) {
         Column(
-            Modifier.width(IntrinsicSize.Max).card().padding(top = 16.dp, bottom = 4.dp),
+            Modifier.width(IntrinsicSize.Max).background(LocalGround.current, CardShape).card().padding(top = 16.dp, bottom = 4.dp),
         ) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (account.name.isNotBlank()) Text(account.name, style = Type.Strong)
@@ -263,13 +271,13 @@ private fun ExerciseRow(exercise: Exercise, accent: Color, done: Int) {
     }
 }
 
-/** One square per set, two by two. */
+/** One dot per set, two by two. */
 @Composable
 private fun SetGrid(sets: Int, done: Int, accent: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         (0 until sets).chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                pair.forEach { Box(Modifier.size(8.dp).background(if (it < done) accent else Colors.Empty)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                pair.forEach { Box(Modifier.size(8.dp).background(if (it < done) accent else Colors.Empty, CircleShape)) }
             }
         }
     }
@@ -277,13 +285,13 @@ private fun SetGrid(sets: Int, done: Int, accent: Color) {
 
 @Composable
 private fun FoodBlock(eaten: Eaten, onFood: () -> Unit) {
-    Card(Modifier.pressable(label = "Abrir dieta", shape = CardShape, onClick = onFood)) {
+    Card(Modifier.pressable(label = "Abrir dieta", shape = CardShape, onClick = onFood), Color(Scene.Valley.front)) {
         PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(150.dp), sun = { eaten.fraction })
         Column(Modifier.padding(20.dp)) {
             Text("${eaten.left.formatted()} kcal", style = Type.Display)
             Text("sobrando de ${eaten.plan.targetKcal.formatted()} hoje", style = Type.Muted)
             Spacer(Modifier.height(16.dp))
-            PixelBar(eaten.fraction, Scene.Valley.accent)
+            Bar(eaten.fraction, Scene.Valley.accent)
             Spacer(Modifier.height(16.dp))
             Macros(eaten)
             eaten.next?.let { meal ->

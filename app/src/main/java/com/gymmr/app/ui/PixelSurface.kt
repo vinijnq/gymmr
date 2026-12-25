@@ -4,10 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
@@ -16,9 +15,31 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/**
+ * Milliseconds of animation so far, in steps of [stepMillis]. It stops while the app is not on screen,
+ * and never starts if animations are turned off in the system settings.
+ */
+@Composable
+fun rememberClock(stepMillis: Long, start: Long = 0): LongState {
+    val elapsed = remember { mutableLongStateOf(start) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        while (true) {
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+            delay(stepMillis)
+            elapsed.longValue += stepMillis
+        }
+    }
+    return elapsed
+}
 
 /** Fills a grid of colors for a given frame. Zero is transparent. */
 typealias PaintPixels = (out: IntArray, frame: Int) -> Unit
@@ -29,17 +50,7 @@ typealias PaintPixels = (out: IntArray, frame: Int) -> Unit
  */
 @Composable
 fun PixelSurface(modifier: Modifier, pixel: Dp, frameMillis: Long, painter: (w: Int, h: Int) -> PaintPixels) {
-    var frame by remember { mutableIntStateOf(0) }
-    if (frameMillis > 0) {
-        LaunchedEffect(Unit) {
-            // Animations turned off in the system settings: hold still.
-            if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-            while (true) {
-                delay(frameMillis)
-                frame++
-            }
-        }
-    }
+    val clock = if (frameMillis > 0) rememberClock(frameMillis) else null
     Spacer(
         modifier.clipToBounds().drawWithCache {
             val side = pixel.toPx().roundToInt().coerceAtLeast(1)
@@ -49,7 +60,7 @@ fun PixelSurface(modifier: Modifier, pixel: Dp, frameMillis: Long, painter: (w: 
             val pixels = IntArray(w * h)
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             onDrawBehind {
-                paint(pixels, frame)
+                paint(pixels, clock?.let { (it.value / frameMillis).toInt() } ?: 0)
                 bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
                 drawImage(
                     bitmap.asImageBitmap(),

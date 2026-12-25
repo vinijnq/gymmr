@@ -25,21 +25,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,18 +53,22 @@ import androidx.compose.ui.util.lerp
 import com.gymmr.app.R
 import com.gymmr.app.home.kilos
 import com.gymmr.app.ui.Actor
+import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.ClimbingLoad
 import com.gymmr.app.ui.PixelScene
+import com.gymmr.app.ui.REP_MILLIS
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
+import com.gymmr.app.ui.TICK_MILLIS
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
+import com.gymmr.app.ui.rememberClock
+import com.gymmr.app.ui.rep
+import com.gymmr.app.ui.wag
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlinx.coroutines.delay
 
 private class Lift(val name: String, val scene: Scene, val fromKg: Double, val toKg: Double)
 
@@ -81,21 +80,7 @@ private val Lifts = listOf(
 )
 
 private const val SETS = 4
-private const val TICK_MILLIS = 66L
-private const val REP_MILLIS = 3600L
 private const val SCENE_MILLIS = REP_MILLIS * SETS + 1400L
-
-/** Up with intent, a short hold, down slowly. Zero is the bottom of the movement. */
-private fun rep(millis: Long): Float {
-    val t = (millis % REP_MILLIS) / REP_MILLIS.toFloat()
-    fun ease(x: Float) = x * x * (3 - 2 * x)
-    return when {
-        t < 0.10f -> 0f
-        t < 0.42f -> ease((t - 0.10f) / 0.32f)
-        t < 0.50f -> 1f
-        else -> 1f - ease((t - 0.50f) / 0.50f)
-    }
-}
 
 private val CameraEasing = CubicBezierEasing(0.5f, 0f, 0.1f, 1f)
 private val HeadlineSize = 36.sp
@@ -114,15 +99,8 @@ fun EntryScreen(
     onGoogle: () -> Unit,
     onSkip: (() -> Unit)?,
 ) {
-    var elapsed by remember { mutableLongStateOf(REP_MILLIS * 3 / 2) }
-    LaunchedEffect(Unit) {
-        // Animations turned off in the system settings: hold still.
-        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        while (true) {
-            delay(TICK_MILLIS)
-            elapsed += TICK_MILLIS
-        }
-    }
+    val clock = rememberClock(TICK_MILLIS, start = REP_MILLIS * 3 / 2)
+    val elapsed by clock
     val playing by remember { derivedStateOf { (elapsed / SCENE_MILLIS % Lifts.size).toInt() } }
     val sets by remember { derivedStateOf { (elapsed % SCENE_MILLIS / REP_MILLIS).toInt().coerceAtMost(SETS) } }
     // Whatever was playing is where you log in.
@@ -170,9 +148,8 @@ fun EntryScreen(
                 scene,
                 Modifier.fillMaxSize(),
                 sun = { sun },
-                pixel = 2.dp,
                 actor = if (resting) Actor.Dog else Actor.Athlete,
-                pose = { if (resting) sin(elapsed / 420f) * 0.8f else rep(elapsed % SCENE_MILLIS) },
+                pose = { if (resting) wag(elapsed) else rep(elapsed % SCENE_MILLIS) },
                 ceiling = crop + 60.dp,
             )
         }
@@ -244,20 +221,8 @@ private fun Demo(lift: Lift, sets: Int) {
             ClimbingLoad(lift.fromKg, lift.toKg, Type.Title.copy(fontSize = Type.Title.fontSize * 1.2f))
         }
         Spacer(Modifier.height(14.dp))
-        SetBar(sets, lift.scene.accent)
-    }
-}
-
-/** One smooth stretch per set, filling up as it gets done. */
-@Composable
-private fun SetBar(sets: Int, color: Color) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(SETS) { set ->
-            val filled by animateFloatAsState(if (set < sets) 1f else 0f, tween(700, easing = CameraEasing), label = "set")
-            Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))) {
-                Box(Modifier.fillMaxWidth(filled).height(4.dp).clip(CircleShape).background(color))
-            }
-        }
+        val done by animateFloatAsState(sets / SETS.toFloat(), tween(700, easing = CameraEasing), label = "sets")
+        Bar(done, lift.scene.accent, parts = SETS)
     }
 }
 
