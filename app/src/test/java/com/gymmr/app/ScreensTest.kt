@@ -46,16 +46,15 @@ class ScreensTest {
     }
 
     @Test
-    fun landingRaisesTheMoon() {
+    fun landingPlaysThroughTheWorkouts() {
         compose.mainClock.autoAdvance = false
         openApp()
-        compose.mainClock.advanceTimeBy(900)
-        snap("landing-rising")
         compose.mainClock.advanceTimeBy(5000)
+        compose.onNodeWithContentDescription("Supino reto sobe de", substring = true).assertExists()
         snap("landing")
-        compose.onNodeWithText("Começar").performClick()
-        compose.mainClock.advanceTimeBy(550)
-        snap("landing-to-login")
+        compose.mainClock.advanceTimeBy(8000)
+        compose.onNodeWithContentDescription("Puxada na frente sobe de", substring = true).assertExists()
+        snap("landing-next")
     }
 
     @Test
@@ -155,13 +154,26 @@ class ScreensTest {
     }
 
     @Test
-    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
-    fun smallPhoneWithLargeText() {
-        val session = openApp()
+    @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
+    fun smallPhone() {
+        openApp()
         snap("small-landing")
+        compose.onNodeWithText("Começar").performClick()
+        snap("small-login")
+        compose.onNodeWithText("Pular login (só no debug)").performClick()
+        snap("small-today")
+        compose.onNodeWithText("Começar treino").performScrollTo().performClick()
+        snap("small-session")
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun tinyPhoneWithLargeText() {
+        val session = openApp()
+        snap("large-text-landing")
         compose.onNodeWithText("Começar").performClick()
         compose.onNodeWithText("Pular login (só no debug)").performScrollTo().performClick()
         assertEquals("teste@gymmr.app", session.account?.email)
-        snap("small-today")
+        snap("large-text-today")
     }
 }

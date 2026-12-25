@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -139,15 +143,37 @@ fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, block
     }
 }
 
+/** Steps going up towards the sun, on a grid of six by six. */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Dp = 26.dp) {
-    Canvas(modifier.size(size)) { drawPlateMoon(center, this.size.minDimension / 2, glow = 0f, lines = 5, hole = 0.27f) }
+    Canvas(modifier.size(size)) {
+        val unit = this.size.width / 6
+        for (step in 0..2) {
+            val height = (step + 1) * 2 * unit
+            // Each step runs all the way to the right, so no seams show between them.
+            val left = step * 2 * unit
+            drawRect(Colors.White, Offset(left, this.size.height - height), Size(this.size.width - left, height))
+        }
+        drawRect(Scene.Sunset.accent, Offset.Zero, Size(2 * unit, 2 * unit))
+    }
 }
 
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo()
         Text("gymmr", style = Type.Title.copy(fontSize = Type.Title.fontSize * 0.85f))
     }
+}
+
+/** Keeps the clock readable once content scrolls under it. */
+@Composable
+fun StatusBarScrim(scrolled: () -> Int) {
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .graphicsLayer { alpha = (scrolled() / 300f).coerceAtMost(0.92f) }
+            .background(Colors.Black),
+    )
 }

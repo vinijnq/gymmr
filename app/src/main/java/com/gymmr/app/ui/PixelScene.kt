@@ -154,10 +154,7 @@ class PixelPainter(
 
     private fun sky(x: Int, y: Int, frame: Int, sunX: Float, sunY: Float): Int {
         val d = hypot(x + 0.5f - sunX, y + 0.5f - sunY) / sunRadius
-        if (d <= 1f) {
-            // The sun is a plate: a hole in the middle and a groove around it.
-            if (d > 0.20f) return if (d in 0.56f..0.68f) mix(sun, sky.last(), 0.42f) else sun
-        }
+        if (d <= 1f) return disc((x + 0.5f - sunX) / sunRadius, (y + 0.5f - sunY) / sunRadius, x, y)
         val at = stepped(y / horizon.toFloat(), 22, x, y).coerceIn(0f, 1f) * (sky.size - 1)
         val band = at.toInt().coerceAtMost(sky.size - 2)
         var color = mix(sky[band], sky[band + 1], at - band)
@@ -165,6 +162,13 @@ class PixelPainter(
         cloud(x, y, frame)?.let { color = mix(color, scene.cloud.toInt(), it) }
         val glow = (1f - (d - 1f) / 3.4f).coerceIn(0f, 1f)
         return mix(color, sun, stepped(glow * glow * 0.5f, 12, x, y).coerceIn(0f, 1f))
+    }
+
+    /** The sun warms up towards its lower edge. At night it is a moon, with craters. */
+    private fun disc(u: Float, v: Float, x: Int, y: Int): Int {
+        val crater = scene == Scene.Night && Craters.any { (cu, cv, r) -> hypot(u - cu, v - cv) < r }
+        val shade = stepped(smooth((v + 0.3f) / 1.3f) * 0.5f, 5, x, y).coerceIn(0f, 1f)
+        return mix(sun, sky.last(), if (crater) shade.coerceAtLeast(0.4f) else shade)
     }
 
     private fun star(x: Int, y: Int, frame: Int): Float? {
@@ -223,9 +227,9 @@ private class Foreground(private val w: Int, private val rows: Int, h: Int, scen
     private fun draw(prop: Prop, cx: Int, floor: Int, unit: Float) {
         fun box(x0: Number, y0: Number, x1: Number, y1: Number) {
             val left = (cx + x0.toFloat() * unit).roundToInt()
-            val right = max(left + 1, (cx + x1.toFloat() * unit).roundToInt())
+            val right = left + ((x1.toFloat() - x0.toFloat()) * unit).roundToInt().coerceAtLeast(1)
             val bottom = (floor - y0.toFloat() * unit).roundToInt()
-            val top = min(bottom - 1, (floor - y1.toFloat() * unit).roundToInt())
+            val top = bottom - ((y1.toFloat() - y0.toFloat()) * unit).roundToInt().coerceAtLeast(1)
             for (x in left until right) for (y in top until bottom) set(x, y)
         }
         fun barbell(y: Float) {
@@ -309,6 +313,8 @@ private class Foreground(private val w: Int, private val rows: Int, h: Int, scen
 private val Fronds = listOf(
     -1f to 0.2f, -0.95f to 0.75f, -0.5f to 1.15f, 0.12f to 1.2f, 0.6f to 1.1f, 1f to 0.7f, 0.95f to 0.15f,
 )
+
+private val Craters = listOf(Triple(-0.35f, -0.25f, 0.24f), Triple(0.38f, 0.12f, 0.17f), Triple(-0.12f, 0.48f, 0.15f), Triple(0.18f, -0.6f, 0.11f))
 
 private val Bayer = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 private fun bayer(x: Int, y: Int) = (Bayer[(y and 3) * 4 + (x and 3)] + 0.5f) / 16f

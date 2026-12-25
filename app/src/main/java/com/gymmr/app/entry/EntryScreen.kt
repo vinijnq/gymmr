@@ -1,16 +1,19 @@
 package com.gymmr.app.entry
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,40 +26,48 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.gymmr.app.R
+import com.gymmr.app.home.SampleWorkouts
+import com.gymmr.app.home.Workout
+import com.gymmr.app.home.kilos
 import com.gymmr.app.ui.Button
+import com.gymmr.app.ui.ClimbingLoad
 import com.gymmr.app.ui.Colors
+import com.gymmr.app.ui.PixelBar
+import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Space
-import com.gymmr.app.ui.Terrain
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
-import com.gymmr.app.ui.drawPlateMoon
-import com.gymmr.app.ui.drawStars
+import com.gymmr.app.ui.card
+import kotlinx.coroutines.delay
 
-/** Landing and login in one place, over the same mountains: going in brings the moon up to meet you. */
+private const val DEMO_SETS = 4
+
+/** Any higher and it would shine through the name of the app. */
+private const val HIGHEST_SUN = 0.55f
+
+/**
+ * Landing and login in one place, over a workout that is already happening: the load goes up, the sets
+ * get done, the sun climbs, and then the next workout brings its own scenery.
+ */
 @Composable
 fun EntryScreen(
     atLogin: Boolean,
@@ -67,83 +78,93 @@ fun EntryScreen(
     onGoogle: () -> Unit,
     onSkip: (() -> Unit)?,
 ) {
-    val move by animateFloatAsState(if (atLogin) 1f else 0f, tween(1100, easing = MoveEasing), label = "move")
-    val rise = remember { Animatable(if (atLogin) 1f else 0f) }
-    var travel by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(1800, easing = MoveEasing)) }
-    LaunchedEffect(Unit) {
-        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        val start = withInfiniteAnimationFrameMillis { it }
-        while (true) withInfiniteAnimationFrameMillis {
-            // It glides slowly enough that 30 frames a second look the same and cost a fraction.
-            val frame = (it - start) / 33
-            travel = frame * 0.033f * ROWS_PER_SECOND
+    var demo by remember { mutableIntStateOf(0) }
+    var sets by remember { mutableIntStateOf(1) }
+    LaunchedEffect(atLogin) {
+        // Animations turned off in the system settings: show one moment of it and hold still.
+        if (atLogin || coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        while (true) {
+            delay(1900)
+            if (sets < DEMO_SETS) {
+                sets++
+            } else {
+                demo = (demo + 1) % SampleWorkouts.size
+                sets = 0
+            }
         }
     }
+    val sun by animateFloatAsState(if (atLogin) 1f else sets / DEMO_SETS.toFloat(), tween(1300, easing = MoveEasing), label = "sun")
+    val move by animateFloatAsState(if (atLogin) 1f else 0f, tween(700, easing = MoveEasing), label = "move")
     BackHandler(enabled = atLogin, onBack = onBack)
-    val terrain = remember { Terrain() }
-    // Large text pushes the mountains down instead of running over the moon.
-    var wordsBottom by remember { mutableFloatStateOf(0f) }
 
-    Box(
-        Modifier.fillMaxSize().background(Colors.Black).drawBehind {
-            val unit = minOf(size.width, size.height * 0.5f)
-            val landingHorizon = maxOf(size.height * 0.60f, wordsBottom + unit * 0.22f)
-            val horizon = lerp(landingHorizon, size.height * 0.52f, move)
-            val landingMoon = maxOf(horizon - unit * 0.20f, wordsBottom + unit * 0.15f)
-            drawStars(top = lerp(maxOf(size.height * 0.42f, wordsBottom), 0f, move), bottom = horizon, alpha = rise.value)
-            drawPlateMoon(
-                center = Offset(
-                    size.width / 2 + unit * lerp(0.24f, 0f, move),
-                    lerp(horizon + unit * 0.2f, lerp(landingMoon, size.height * 0.30f, move), rise.value),
-                ),
-                radius = unit * lerp(0.115f, 0.27f, move),
-                glow = rise.value,
-                lines = 17,
-            )
-            terrain.draw(this, travel + move * 26f, horizon)
-            drawRect(
-                Brush.verticalGradient(
-                    lerp(0.70f, 0.56f, move) to Color.Transparent,
-                    lerp(0.90f, 0.78f, move) to Colors.Black,
-                    startY = 0f,
-                    endY = size.height,
-                ),
-            )
-        }.safeDrawingPadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(Modifier.widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Colors.Black), contentAlignment = Alignment.TopCenter) {
+        // Without room for both, the words win over the demonstration.
+        val roomy = maxHeight / LocalDensity.current.fontScale >= 540.dp
+        Crossfade(SampleWorkouts[demo].scene, animationSpec = tween(900), label = "scene") { scene ->
+            PixelScene(scene, Modifier.fillMaxWidth().fillMaxHeight(if (roomy) 0.60f else 0.42f), sun = { if (roomy) sun * HIGHEST_SUN else 0f }, pixel = 3.dp, fade = true)
+        }
+        Box(Modifier.safeDrawingPadding().widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin)) {
+            Wordmark(Modifier.padding(top = 16.dp))
             if (atLogin) {
                 Login(signingIn, error, onGoogle, onSkip, Modifier.graphicsLayer { alpha = fadeIn(move) })
             } else {
-                Landing(onStart, onWordsBottom = { wordsBottom = it }, Modifier.graphicsLayer { alpha = fadeIn(1f - move) })
+                Landing(
+                    demo = if (roomy) SampleWorkouts[demo] else null,
+                    sets = sets,
+                    onStart = onStart,
+                    modifier = Modifier.graphicsLayer { alpha = fadeIn(1f - move) },
+                )
             }
         }
     }
 }
 
-private const val ROWS_PER_SECOND = 1.6f
 private val MoveEasing = CubicBezierEasing(0.6f, 0f, 0.1f, 1f)
 
-/** Words only show up in the second half of the move, once the moon is out of their way. */
+/** Words only show up in the second half of the move, once the others are gone. */
 private fun fadeIn(move: Float) = ((move - 0.5f) * 2f).coerceIn(0f, 1f)
 
 @Composable
-private fun Landing(onStart: () -> Unit, onWordsBottom: (Float) -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Wordmark(Modifier.padding(top = 16.dp))
-            Spacer(Modifier.height(48.dp))
-            Text("Cada treino,\num pouco\nmais alto.", Modifier.semantics { heading() }, Type.Display)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.",
-                Modifier.widthIn(max = 340.dp).onGloballyPositioned { onWordsBottom(it.boundsInRoot().bottom) },
-                Type.Muted,
-            )
+private fun Landing(demo: Workout?, sets: Int, onStart: () -> Unit, modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(top = 64.dp)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = true),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            if (demo != null) {
+                Demo(demo, sets)
+                Spacer(Modifier.height(28.dp))
+            }
+            Text("Cada treino, um pouco mais alto.", Modifier.semantics { heading() }, Type.Display)
+            Spacer(Modifier.height(12.dp))
+            Text("O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.", style = Type.Muted)
+            Spacer(Modifier.height(24.dp))
         }
         Button("Começar", onStart, Modifier.fillMaxWidth().padding(bottom = 24.dp))
+    }
+}
+
+/** The workout screen in miniature, doing its thing. */
+@Composable
+private fun Demo(workout: Workout, sets: Int) {
+    val lift = workout.highlight
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .card()
+            .clearAndSetSemantics { contentDescription = "Exemplo: ${lift.name} sobe de ${kilos(lift.lastKg)} pra ${lift.load}" }
+            .padding(20.dp, 16.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(lift.name, style = Type.Strong)
+            Text("+${kilos(lift.gainKg)}", style = Type.Strong.copy(color = workout.scene.accent))
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+            ClimbingLoad(lift.lastKg, lift.loadKg, Type.Display)
+            Text("$sets de $DEMO_SETS séries", Modifier.padding(bottom = 8.dp), Type.Small)
+        }
+        Spacer(Modifier.height(10.dp))
+        PixelBar(sets / DEMO_SETS.toFloat(), workout.scene.accent, blocks = DEMO_SETS)
     }
 }
 
@@ -158,14 +179,13 @@ private fun Login(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Bora treinar.", Modifier.semantics { heading() }, Type.Display.copy(textAlign = TextAlign.Center))
+            Text("Bora treinar.", Modifier.semantics { heading() }, Type.Display)
             Spacer(Modifier.height(12.dp))
             Text(
                 error ?: "Entra com tua conta Google, sem criar senha.",
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                (if (error == null) Type.Muted else Type.Strong).copy(textAlign = TextAlign.Center),
+                if (error == null) Type.Muted else Type.Strong,
             )
             Spacer(Modifier.height(28.dp))
             Button(
@@ -175,7 +195,7 @@ private fun Login(
                 enabled = !signingIn,
                 icon = { Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp)) },
             )
-            if (onSkip != null) TextButton("Pular login (só no debug)", onSkip)
+            if (onSkip != null) TextButton("Pular login (só no debug)", onSkip, Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }

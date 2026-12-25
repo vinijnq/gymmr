@@ -39,6 +39,7 @@ import com.gymmr.app.ui.PixelBar
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
+import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.pressable
@@ -47,8 +48,9 @@ import com.gymmr.app.ui.pressable
 @Composable
 fun FoodTab(eaten: Eaten, onToggle: (Int) -> Unit) {
     val fraction by animateFloatAsState(eaten.fraction, tween(700), label = "eaten")
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(scroll)) {
             PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(330.dp), sun = { fraction }, fade = true)
             Column(
                 Modifier
@@ -76,11 +78,12 @@ fun FoodTab(eaten: Eaten, onToggle: (Int) -> Unit) {
                 }
             }
         }
+        StatusBarScrim { scroll.value }
     }
 }
 
 @Composable
-private fun Macros(eaten: Eaten) {
+fun Macros(eaten: Eaten) {
     Row(Modifier.fillMaxWidth()) {
         eaten.macros.forEach { (name, grams, target) ->
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {

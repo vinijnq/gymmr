@@ -37,9 +37,9 @@ Ainda não existe servidor: o token do Google só é lido no celular. Quando exi
 ## Identidade
 
 - A interface é preta, branca e cinza. **Cor só vem das cenas.**
-- O sol, a lua e o logo são a mesma coisa: uma anilha.
+- O logo são degraus subindo até o sol.
 - Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
-- Landing e login usam o relevo de pontos (`ui/Terrain.kt`).
+- A landing mostra um treino rolando: a carga sobe, as séries fecham e a cena muda.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
 
 Treinos, cargas e refeições ainda são de exemplo e ficam em `home/Plan.kt`.

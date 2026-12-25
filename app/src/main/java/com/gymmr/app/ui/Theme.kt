@@ -16,6 +16,7 @@ object Colors {
     val Black = Color(0xFF080808)
     val Card = Color(0xFF111112)
     val Border = Color(0xFF29292B)
+    val Empty = Color(0xFF353538)
     val White = Color(0xFFF7F7F7)
     val Gray = Color(0xFFA0A0A5)
 }

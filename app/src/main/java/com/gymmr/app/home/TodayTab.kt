@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -51,6 +51,7 @@ import com.gymmr.app.ui.PixelBar
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
+import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
@@ -71,56 +72,82 @@ fun TodayTab(
     val workout = plan.workout
     val finished = setsDone == workout.totalSets
 
+    val scroll = rememberScrollState()
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .widthIn(max = Space.MaxWidth)
-                .padding(horizontal = Space.Margin)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            TopBar(account, onSignOut)
-            WorkoutCard(workout, setsDone, finished, onTrain)
-            WeekStrip(plan, finished)
-            Card {
-                workout.exercises.forEachIndexed { index, exercise ->
-                    if (index > 0) Divider()
-                    ExerciseRow(exercise, workout.scene.accent, workout.setsDoneIn(index, setsDone))
+        Column(Modifier.verticalScroll(scroll)) {
+            Box {
+                // The sun starts behind the mountains and climbs with every set.
+                PixelScene(
+                    workout.scene,
+                    Modifier.fillMaxWidth().height(312.dp),
+                    sun = { setsDone / workout.totalSets.toFloat() },
+                    fade = true,
+                )
+                Column(Modifier.align(Alignment.TopCenter).column().statusBarsPadding()) {
+                    TopBar(account, onSignOut)
+                    Spacer(Modifier.height(196.dp))
+                    TodayBlock(workout, setsDone, finished, onTrain)
                 }
             }
-            FoodCard(eaten, onFood)
+            Column(
+                Modifier.align(Alignment.CenterHorizontally).column().padding(vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(32.dp),
+            ) {
+                WeekStrip(plan, finished)
+                FoodBlock(eaten, onFood)
+            }
         }
+        StatusBarScrim { scroll.value }
     }
 }
 
+private fun Modifier.column() = widthIn(max = Space.MaxWidth).fillMaxWidth().padding(horizontal = Space.Margin)
+
+/** Everything needed before leaving for the gym: what, when, what changed, and how much to load. */
 @Composable
-private fun WorkoutCard(workout: Workout, setsDone: Int, finished: Boolean, onTrain: () -> Unit) {
-    Card {
-        // The sun starts on the horizon and climbs with every set.
-        PixelScene(
-            workout.scene,
-            Modifier.fillMaxWidth().height(230.dp),
-            sun = { setsDone / workout.totalSets.toFloat() },
-        )
-        Column(Modifier.padding(20.dp)) {
-            Text(workout.title, Modifier.semantics { heading() }, Type.Title)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    finished -> "Treino feito, ${workout.totalSets} séries."
-                    setsDone > 0 -> "$setsDone de ${workout.totalSets} séries feitas"
-                    else -> "Hoje às ${workout.time}, uns ${workout.minutes}\u00A0minutos"
-                },
-                style = Type.Muted,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(workout.coachNote)
-            if (!finished) {
-                Spacer(Modifier.height(20.dp))
-                Button(if (setsDone > 0) "Continuar treino" else "Começar treino", onTrain, Modifier.fillMaxWidth())
-            }
+private fun TodayBlock(workout: Workout, setsDone: Int, finished: Boolean, onTrain: () -> Unit) {
+    Text(workout.title, Modifier.semantics { heading() }, Type.Display)
+    Spacer(Modifier.height(4.dp))
+    Text(
+        when {
+            finished -> "Treino feito, ${workout.totalSets} séries."
+            setsDone > 0 -> "$setsDone de ${workout.totalSets} séries feitas"
+            else -> "Hoje às ${workout.time}, uns ${workout.minutes}\u00A0minutos"
+        },
+        style = Type.Muted,
+    )
+    Spacer(Modifier.height(20.dp))
+    CoachBlock(workout)
+    Spacer(Modifier.height(8.dp))
+    workout.exercises.forEachIndexed { index, exercise ->
+        ExerciseRow(exercise, workout.scene.accent, workout.setsDoneIn(index, setsDone))
+        Divider()
+    }
+    if (!finished) {
+        Spacer(Modifier.height(20.dp))
+        Button(if (setsDone > 0) "Continuar treino" else "Começar treino", onTrain, Modifier.fillMaxWidth())
+    }
+}
+
+/** The coach only speaks about a number, so the number goes first. */
+@Composable
+private fun CoachBlock(workout: Workout) {
+    val lift = workout.highlight
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(workout.scene.accent)
+            .semantics(mergeDescendants = true) {}
+            .padding(16.dp, 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("+${lift.gainKg.formatted()}\u00A0kg", style = Type.Title.copy(color = Colors.Black, fontSize = Type.Title.fontSize * 1.25f))
+        Column(Modifier.weight(1f)) {
+            Text("${lift.name} vai pra ${lift.load}", style = Type.Small.copy(color = Colors.Black, fontWeight = Type.Strong.fontWeight))
+            Text(workout.coachNote, style = Type.Small.copy(color = Colors.Black))
         }
     }
 }
@@ -222,38 +249,47 @@ private val TileShape = RoundedCornerShape(10.dp)
 private fun ExerciseRow(exercise: Exercise, accent: Color, done: Int) {
     val spoken = "${exercise.name}, ${exercise.sets} séries de ${exercise.reps}, ${exercise.load}, $done feitas"
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.padding(20.dp, 14.dp),
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(exercise.name, style = Type.Strong)
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(exercise.sets) { set ->
-                    Box(Modifier.size(8.dp).background(if (set < done) accent else Colors.Border))
-                }
-                Text("${exercise.sets} × ${exercise.reps}", Modifier.padding(start = 7.dp), Type.Small)
+        SetGrid(exercise.sets, done, accent)
+        Text(exercise.name, Modifier.weight(1f).padding(horizontal = 14.dp), Type.Strong)
+        Text("${exercise.sets} × ${exercise.reps}", style = Type.Small)
+        Text(
+            exercise.load,
+            Modifier.widthIn(min = 76.dp).padding(start = 12.dp),
+            Type.Strong.copy(textAlign = TextAlign.End),
+        )
+    }
+}
+
+/** One square per set, two by two. */
+@Composable
+private fun SetGrid(sets: Int, done: Int, accent: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        (0 until sets).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                pair.forEach { Box(Modifier.size(8.dp).background(if (it < done) accent else Colors.Empty)) }
             }
         }
-        Text(exercise.load, style = Type.Strong)
     }
 }
 
 @Composable
-private fun FoodCard(eaten: Eaten, onFood: () -> Unit) {
+private fun FoodBlock(eaten: Eaten, onFood: () -> Unit) {
     Card(Modifier.pressable(label = "Abrir dieta", shape = CardShape, onClick = onFood)) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            PixelScene(Scene.Valley, Modifier.width(118.dp).fillMaxHeight(), sun = { eaten.fraction }, pixel = 2.dp)
-            Column(Modifier.weight(1f).padding(20.dp)) {
-                Text("${eaten.left.formatted()} kcal", style = Type.Title)
-                Text("sobrando hoje", style = Type.Muted)
+        PixelScene(Scene.Valley, Modifier.fillMaxWidth().height(150.dp), sun = { eaten.fraction })
+        Column(Modifier.padding(20.dp)) {
+            Text("${eaten.left.formatted()} kcal", style = Type.Display)
+            Text("sobrando de ${eaten.plan.targetKcal.formatted()} hoje", style = Type.Muted)
+            Spacer(Modifier.height(16.dp))
+            PixelBar(eaten.fraction, Scene.Valley.accent)
+            Spacer(Modifier.height(16.dp))
+            Macros(eaten)
+            eaten.next?.let { meal ->
                 Spacer(Modifier.height(16.dp))
-                PixelBar(eaten.fraction, Scene.Valley.accent)
-                eaten.next?.let { meal ->
-                    Spacer(Modifier.height(16.dp))
-                    Text("${meal.name} às ${meal.time}", style = Type.Strong)
-                    Text(meal.food, style = Type.Small)
-                }
+                Text("${meal.name} às ${meal.time}", style = Type.Strong)
+                Text(meal.food, style = Type.Small)
             }
         }
     }
