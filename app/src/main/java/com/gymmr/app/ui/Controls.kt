@@ -84,13 +84,15 @@ fun Button(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     outlined: Boolean = false,
+    color: Color = if (outlined) Colors.Card else Colors.White,
+    textColor: Color = if (outlined) Colors.White else Colors.Black,
     enabled: Boolean = true,
     icon: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .pressable(enabled = enabled, onClick = onClick)
-            .background(if (outlined) Colors.Card else Colors.White)
+            .background(color)
             .then(if (outlined) Modifier.border(1.dp, Colors.Border, ButtonShape) else Modifier)
             .defaultMinSize(minHeight = 54.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -100,13 +102,13 @@ fun Button(
         icon?.invoke()
         Text(
             text,
-            style = Type.Strong.copy(color = if (outlined) Colors.White else Colors.Black, textAlign = TextAlign.Center),
+            style = Type.Strong.copy(color = textColor, textAlign = TextAlign.Center),
         )
     }
 }
 
 @Composable
-fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Colors.Gray) {
     Box(
         modifier = modifier
             .pressable(onClick = onClick)
@@ -114,7 +116,7 @@ fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.Strong.copy(color = Colors.Gray))
+        Text(text, style = Type.Strong.copy(color = color))
     }
 }
 
@@ -143,26 +145,26 @@ fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, block
     }
 }
 
-/** Steps going up towards the sun, on a grid of six by six. */
+/** Steps going up, on a grid of six by six. */
 @Composable
-fun Logo(modifier: Modifier = Modifier, size: Dp = 26.dp) {
-    Canvas(modifier.size(size)) {
+private fun Logo(steps: Color, corner: Color, size: Dp = 26.dp) {
+    Canvas(Modifier.size(size)) {
         val unit = this.size.width / 6
         for (step in 0..2) {
             val height = (step + 1) * 2 * unit
             // Each step runs all the way to the right, so no seams show between them.
             val left = step * 2 * unit
-            drawRect(Colors.White, Offset(left, this.size.height - height), Size(this.size.width - left, height))
+            drawRect(steps, Offset(left, this.size.height - height), Size(this.size.width - left, height))
         }
-        drawRect(Scene.Sunset.accent, Offset.Zero, Size(2 * unit, 2 * unit))
+        drawRect(corner, Offset.Zero, Size(2 * unit, 2 * unit))
     }
 }
 
 @Composable
-fun Wordmark(modifier: Modifier = Modifier) {
+fun Wordmark(modifier: Modifier = Modifier, color: Color = Colors.White, corner: Color = Scene.Sunset.accent) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo()
-        Text("gymmr", style = Type.Title.copy(fontSize = Type.Title.fontSize * 0.85f))
+        Logo(steps = color, corner)
+        Text("gymmr", style = Type.Title.copy(color = color, fontSize = Type.Title.fontSize * 0.85f))
     }
 }
 

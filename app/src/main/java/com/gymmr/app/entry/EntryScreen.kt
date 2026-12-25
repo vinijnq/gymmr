@@ -1,7 +1,7 @@
 package com.gymmr.app.entry
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,56 +17,46 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.gymmr.app.R
-import com.gymmr.app.home.SampleWorkouts
-import com.gymmr.app.home.Workout
-import com.gymmr.app.home.kilos
 import com.gymmr.app.ui.Button
-import com.gymmr.app.ui.ClimbingLoad
-import com.gymmr.app.ui.Colors
-import com.gymmr.app.ui.PixelBar
-import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
-import com.gymmr.app.ui.card
-import kotlinx.coroutines.delay
+import kotlin.random.Random
 
-private const val DEMO_SETS = 4
-
-/** Any higher and it would shine through the name of the app. */
-private const val HIGHEST_SUN = 0.55f
+private val PanEasing = CubicBezierEasing(0.6f, 0f, 0.1f, 1f)
 
 /**
- * Landing and login in one place, over a workout that is already happening: the load goes up, the sets
- * get done, the sun climbs, and then the next workout brings its own scenery.
+ * The gym, seen from the outside. Landing is the upper floors, login is the front door, and going from
+ * one to the other is a camera moving down the building.
  */
 @Composable
 fun EntryScreen(
@@ -78,124 +68,133 @@ fun EntryScreen(
     onGoogle: () -> Unit,
     onSkip: (() -> Unit)?,
 ) {
-    var demo by remember { mutableIntStateOf(0) }
-    var sets by remember { mutableIntStateOf(1) }
-    LaunchedEffect(atLogin) {
-        // Animations turned off in the system settings: show one moment of it and hold still.
-        if (atLogin || coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
-        while (true) {
-            delay(1900)
-            if (sets < DEMO_SETS) {
-                sets++
-            } else {
-                demo = (demo + 1) % SampleWorkouts.size
-                sets = 0
-            }
-        }
-    }
-    val sun by animateFloatAsState(if (atLogin) 1f else sets / DEMO_SETS.toFloat(), tween(1300, easing = MoveEasing), label = "sun")
-    val move by animateFloatAsState(if (atLogin) 1f else 0f, tween(700, easing = MoveEasing), label = "move")
+    val down by animateFloatAsState(if (atLogin) 1f else 0f, tween(900, easing = PanEasing), label = "down")
     BackHandler(enabled = atLogin, onBack = onBack)
+    DarkSystemIcons()
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Colors.Black), contentAlignment = Alignment.TopCenter) {
-        // Without room for both, the words win over the demonstration.
-        val roomy = maxHeight / LocalDensity.current.fontScale >= 540.dp
-        Crossfade(SampleWorkouts[demo].scene, animationSpec = tween(900), label = "scene") { scene ->
-            PixelScene(scene, Modifier.fillMaxWidth().fillMaxHeight(if (roomy) 0.60f else 0.42f), sun = { if (roomy) sun * HIGHEST_SUN else 0f }, pixel = 3.dp, fade = true)
-        }
-        Box(Modifier.safeDrawingPadding().widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin)) {
-            Wordmark(Modifier.padding(top = 16.dp))
-            if (atLogin) {
-                Login(signingIn, error, onGoogle, onSkip, Modifier.graphicsLayer { alpha = fadeIn(move) })
-            } else {
-                Landing(
-                    demo = if (roomy) SampleWorkouts[demo] else null,
-                    sets = sets,
-                    onStart = onStart,
-                    modifier = Modifier.graphicsLayer { alpha = fadeIn(1f - move) },
+    Box(Modifier.fillMaxSize().background(Facade.Wall).drawBehind { bricks() }) {
+        if (down < 1f) Floors(onStart, Modifier.graphicsLayer { translationY = -down * size.height })
+        if (down > 0f) FrontDoor(signingIn, error, onGoogle, onSkip, Modifier.graphicsLayer { translationY = (1f - down) * size.height })
+    }
+}
+
+/** The wall is light, so the clock and battery need to be dark while it is on screen. */
+@Composable
+private fun DarkSystemIcons() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = true
+        onDispose { bars.isAppearanceLightStatusBars = false }
+    }
+}
+
+/** A few bricks showing through the paint. */
+private fun DrawScope.bricks() {
+    val unit = 2.5.dp.toPx()
+    val random = Random(7)
+    repeat(16) {
+        val at = Offset(random.nextFloat() * size.width, random.nextFloat() * size.height)
+        // Two courses, the second one shifted, like real brickwork.
+        drawRect(Color(0xFFF5B232), at, Size(unit * 7, unit * 2))
+        drawRect(Color(0xFFF5B232), at + Offset(unit * 8, 0f), Size(unit * 4, unit * 2))
+        drawRect(Color(0xFFF5B232), at + Offset(unit * 4, unit * 3), Size(unit * 7, unit * 2))
+    }
+}
+
+@Composable
+private fun Floors(onStart: () -> Unit, modifier: Modifier) {
+    Box(modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = Space.MaxWidth).fillMaxSize().padding(horizontal = Space.Margin).padding(bottom = 98.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Wordmark(Modifier.padding(top = 16.dp), Facade.Ink, Facade.Brick)
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    "A academia inteira no teu bolso.",
+                    Modifier.semantics { heading() },
+                    Type.Display.copy(color = Facade.Ink),
                 )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.",
+                    style = Type.Strong.copy(color = Facade.Ink),
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val rows = (maxHeight / 96.dp).toInt().coerceAtMost(3)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Room.entries.chunked(2).take(rows).forEach { pair ->
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { room ->
+                                RoomWindow(
+                                    room,
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .background(Facade.Ink)
+                                        .padding(5.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-    }
-}
-
-private val MoveEasing = CubicBezierEasing(0.6f, 0f, 0.1f, 1f)
-
-/** Words only show up in the second half of the move, once the others are gone. */
-private fun fadeIn(move: Float) = ((move - 0.5f) * 2f).coerceIn(0f, 1f)
-
-@Composable
-private fun Landing(demo: Workout?, sets: Int, onStart: () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxSize().padding(top = 64.dp)) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = true),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            if (demo != null) {
-                Demo(demo, sets)
-                Spacer(Modifier.height(28.dp))
-            }
-            Text("Cada treino, um pouco mais alto.", Modifier.semantics { heading() }, Type.Display)
-            Spacer(Modifier.height(12.dp))
-            Text("O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.", style = Type.Muted)
-            Spacer(Modifier.height(24.dp))
-        }
-        Button("Começar", onStart, Modifier.fillMaxWidth().padding(bottom = 24.dp))
-    }
-}
-
-/** The workout screen in miniature, doing its thing. */
-@Composable
-private fun Demo(workout: Workout, sets: Int) {
-    val lift = workout.highlight
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .card()
-            .clearAndSetSemantics { contentDescription = "Exemplo: ${lift.name} sobe de ${kilos(lift.lastKg)} pra ${lift.load}" }
-            .padding(20.dp, 16.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(lift.name, style = Type.Strong)
-            Text("+${kilos(lift.gainKg)}", style = Type.Strong.copy(color = workout.scene.accent))
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-            ClimbingLoad(lift.lastKg, lift.loadKg, Type.Display)
-            Text("$sets de $DEMO_SETS séries", Modifier.padding(bottom = 8.dp), Type.Small)
-        }
-        Spacer(Modifier.height(10.dp))
-        PixelBar(sets / DEMO_SETS.toFloat(), workout.scene.accent, blocks = DEMO_SETS)
+        InkButton("Começar", onStart, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
-private fun Login(
+private fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier) {
+    Button(
+        text,
+        onClick,
+        modifier.widthIn(max = Space.MaxWidth).fillMaxWidth().padding(Space.Margin, 22.dp),
+        color = Facade.Ink,
+        textColor = Color.White,
+    )
+}
+
+@Composable
+private fun FrontDoor(
     signingIn: Boolean,
     error: String?,
     onGoogle: () -> Unit,
     onSkip: (() -> Unit)?,
     modifier: Modifier,
 ) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            Modifier
+                .statusBarsPadding()
+                .widthIn(max = Space.MaxWidth)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.Margin)
+                .padding(top = 32.dp, bottom = 16.dp),
         ) {
-            Text("Bora treinar.", Modifier.semantics { heading() }, Type.Display)
-            Spacer(Modifier.height(12.dp))
+            Text("Pode entrar.", Modifier.semantics { heading() }, Type.Display.copy(color = Facade.Ink))
+            Spacer(Modifier.height(8.dp))
             Text(
-                error ?: "Entra com tua conta Google, sem criar senha.",
+                error ?: "Usa tua conta Google, sem criar senha.",
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                if (error == null) Type.Muted else Type.Strong,
+                Type.Strong.copy(color = Facade.Ink),
             )
-            Spacer(Modifier.height(28.dp))
+        }
+        StreetScene(open = signingIn, Modifier.weight(1f).fillMaxWidth())
+        Column(
+            Modifier.fillMaxWidth().background(Facade.Street).navigationBarsPadding().padding(Space.Margin),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Button(
                 text = if (signingIn) "Abrindo o Google" else "Continuar com o Google",
                 onClick = onGoogle,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.widthIn(max = Space.MaxWidth).fillMaxWidth(),
                 enabled = !signingIn,
                 icon = { Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp)) },
             )
-            if (onSkip != null) TextButton("Pular login (só no debug)", onSkip, Modifier.align(Alignment.CenterHorizontally))
+            if (onSkip != null) TextButton("Pular login (só no debug)", onSkip, color = Color.White)
         }
     }
 }

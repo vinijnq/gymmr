@@ -96,8 +96,6 @@ private val Legs = Workout(
     ),
 )
 
-val SampleWorkouts = listOf(Push, Pull, Legs)
-
 /** Made-up numbers so the screens have something to show until the real plan exists. */
 fun samplePlan(today: DayOfWeek = LocalDate.now().dayOfWeek): Plan {
     val week = mutableListOf(Push, Pull, Legs, null, Push, Pull, null)

@@ -12,6 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.entry.EntryScreen
 import com.gymmr.app.home.HomeScreen
 import com.gymmr.app.home.samplePlan
 import java.time.DayOfWeek
@@ -46,15 +47,25 @@ class ScreensTest {
     }
 
     @Test
-    fun landingPlaysThroughTheWorkouts() {
+    fun landingMovesDownToTheFrontDoor() {
         compose.mainClock.autoAdvance = false
         openApp()
-        compose.mainClock.advanceTimeBy(5000)
-        compose.onNodeWithContentDescription("Supino reto sobe de", substring = true).assertExists()
+        compose.mainClock.advanceTimeBy(700)
         snap("landing")
-        compose.mainClock.advanceTimeBy(8000)
-        compose.onNodeWithContentDescription("Puxada na frente sobe de", substring = true).assertExists()
-        snap("landing-next")
+        compose.onNodeWithText("Começar").performClick()
+        compose.mainClock.advanceTimeBy(430)
+        snap("landing-to-login")
+        compose.mainClock.advanceTimeBy(2000)
+        compose.onNodeWithText("Pode entrar.").assertIsDisplayed()
+        compose.onNodeWithText("Começar").assertDoesNotExist()
+    }
+
+    @Test
+    fun doorOpensWhileSigningIn() {
+        compose.setContent {
+            EntryScreen(atLogin = true, signingIn = true, error = null, onStart = {}, onBack = {}, onGoogle = {}, onSkip = null)
+        }
+        snap("login-opening")
     }
 
     @Test
@@ -172,7 +183,7 @@ class ScreensTest {
         val session = openApp()
         snap("large-text-landing")
         compose.onNodeWithText("Começar").performClick()
-        compose.onNodeWithText("Pular login (só no debug)").performScrollTo().performClick()
+        compose.onNodeWithText("Pular login (só no debug)").performClick()
         assertEquals("teste@gymmr.app", session.account?.email)
         snap("large-text-today")
     }
