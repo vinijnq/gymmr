@@ -9,20 +9,16 @@ import { GROUPS, LINES, PICKS } from "../src/lines";
 import { EXERCISES } from "../src/lines/exercises";
 import { kilos, time, words } from "../src/lines/words";
 import { Sessions } from "../src/session";
-import { VOICE_NAMES, VOICES } from "../src/voices";
+import { VOICES } from "../src/voices";
 
 const MP3 = new Uint8Array(4_000).fill(7);
 let asked: { key: string | null; body: any }[] = [];
 let answers: (() => Response | Promise<Response>)[] = [];
-let remaining = 1_000;
 
 /** Plays the part of OpenRouter: the answers lined up first, and then whatever was asked for. */
 const openrouter = Bun.serve({
   port: 0,
   async fetch(request) {
-    if (new URL(request.url).pathname === "/api/v1/key") {
-      return Response.json({ data: { free_model_daily_requests: { used: 0, limit: 1_000, remaining } } });
-    }
     const body = (await request.json()) as { response_format: string };
     asked.push({ key: request.headers.get("authorization"), body });
     const next = answers.shift();
@@ -37,7 +33,6 @@ afterAll(() => servers.forEach((server) => server.stop(true)));
 beforeEach(() => {
   asked = [];
   answers = [];
-  remaining = 1_000;
 });
 
 function setUp(lines: string[], changes: Record<string, string> = {}) {
@@ -45,9 +40,7 @@ function setUp(lines: string[], changes: Record<string, string> = {}) {
     MISTRAL_API_KEY: "m", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
     OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), ...changes,
   });
-  const naps: number[] = [];
-  const bank = new Bank(config, lines, async (ms) => void naps.push(ms));
-  return { config, bank, naps };
+  return { config, bank: new Bank(config, lines) };
 }
 
 async function open(setup: ReturnType<typeof setUp>) {
@@ -90,12 +83,10 @@ test("the first sound does not wait for the last", async () => {
   expect((await reader.read()).done).toBe(true);
 });
 
-test("another model is a matter of configuration, and does not change the bank's", async () => {
-  const setup = setUp(["Boa!"], { SPEECH_MODEL: "fish-audio/s3-pro" });
-  await setup.bank.record();
-  expect(asked.at(-1)!.body.model).toBe("fish-audio/s3-pro:free");
-  await (await open(setup)).say({ input: "Bora", voice: "feminina" });
-  expect(asked.at(-1)!.body.model).toBe("fish-audio/s3-pro");
+test("another model is a matter of configuration", async () => {
+  const { say } = await open(setUp(["Boa!"], { SPEECH_MODEL: "fish-audio/s3-pro" }));
+  for (const input of ["Boa!", "Bora"]) await say({ input, voice: "feminina" });
+  expect(asked.map(({ body }) => body.model)).toEqual(["fish-audio/s3-pro", "fish-audio/s3-pro"]);
 });
 
 test("errors do not leak, and without a key there is no voice", async () => {
@@ -108,93 +99,62 @@ test("errors do not leak, and without a key there is no voice", async () => {
   expect((await silent.say({ input: "Bora", voice: "feminina" })).status).toBe(503);
 });
 
-test("recordings play without asking anybody and cost no quota", async () => {
-  const setup = setUp(["[firm] Boa!"], { DAILY_SPEECH_CHARS: "1" });
-  await setup.bank.record();
+test("a line of ours is generated the first time it is heard, and then plays for everybody", async () => {
+  const setup = setUp(["[firm] Boa!", "Isso!"], { DAILY_SPEECH_CHARS: "11" });
   const { say } = await open(setup);
-  asked = [];
-  for (let i = 0; i < 3; i++) {
-    const answer = await say({ input: "[firm] Boa!", voice: "masculina2" });
+  // Starting the server asks for nothing.
+  expect(asked).toEqual([]);
+  const { say: later } = await open({ ...setup, bank: new Bank(setup.config, ["[firm] Boa!"]) });
+  for (const hear of [say, say, later]) {
+    const answer = await hear({ input: "[firm] Boa!", voice: "masculina2" });
     expect(answer.headers.get("content-type")).toBe("audio/mpeg");
     expect(new Uint8Array(await answer.arrayBuffer())).toEqual(MP3);
   }
-  expect(asked).toEqual([]);
+  expect(asked.map(({ body }) => [body.input, body.voice, body.response_format])).toEqual([["[firm] Boa!", VOICES.masculina2, "mp3"]]);
+  // Only the first time counted, and it took all of today's.
+  expect((await say({ input: "Isso!", voice: "masculina2" })).status).toBe(429);
 });
 
-test("the bank records each line in every voice, one at a time, and a new start skips what is there", async () => {
-  const first = setUp(["Um.", "Dois."]);
-  await first.bank.record();
-  expect(asked.map(({ body }) => [body.input, body.voice])).toEqual(
-    ["Um.", "Dois."].flatMap((text) => VOICE_NAMES.map((voice) => [text, VOICES[voice]])),
-  );
-  // Never faster than 15 a minute.
-  expect(first.naps).toEqual(Array(6).fill(4_000));
-  expect(first.bank.progress()).toMatchObject({ state: "done", done: 6, total: 6, percent: 100, voices: { feminina: 2 } });
-  expect(readdirSync(join(first.config.BANK_FOLDER, VOICES.feminina)).every((file) => file.endsWith(".mp3"))).toBe(true);
-
-  asked = [];
-  const again = new Bank(first.config, ["Um.", "Dois.", "Três."], async () => {});
-  expect(again.progress()).toMatchObject({ state: "off", done: 6, total: 9 });
-  await again.record();
-  expect(asked.map(({ body }) => body.input)).toEqual(["Três.", "Três.", "Três."]);
-});
-
-test("the bank waits as long as it is told to and then goes slower", async () => {
-  answers.push(() => new Response(null, { status: 429, headers: { "retry-after": "90" } }));
-  const { bank, naps } = setUp(["Um."]);
-  await bank.record();
-  expect(naps.slice(0, 3)).toEqual([4_000, 90_000, 8_000]);
-  expect(bank.progress().done).toBe(3);
-});
-
-test("the bank leaves some of the day's requests for the coach and carries on the next day", async () => {
-  remaining = 102;
-  const { config } = setUp([]);
-  const naps: number[] = [];
-  const bank = new Bank(config, ["Um."], async (ms) => {
-    naps.push(ms);
-    if (ms > 60_000) {
-      expect(asked.length).toBe(2);
-      expect(bank.progress()).toMatchObject({ state: "waiting", done: 2 });
-      remaining = 1_000;
-    }
+test("two phones asking for the same line at once make one request", async () => {
+  const { say } = await open(setUp(["Boa!"]));
+  answers.push(async () => {
+    await Bun.sleep(50);
+    return new Response(MP3, { headers: { "content-type": "audio/mpeg" } });
   });
-  await bank.record();
-  expect(naps.filter((ms) => ms > 60_000).length).toBe(1);
-  expect(bank.progress()).toMatchObject({ state: "done", done: 3 });
+  const both = await Promise.all([1, 2].map(async () => (await say({ input: "Boa!", voice: "feminina" })).arrayBuffer()));
+  expect(both.map((audio) => audio.byteLength)).toEqual([MP3.length, MP3.length]);
+  expect(asked.length).toBe(1);
 });
 
-test("when the free model ends the bank says so and what is recorded stays", async () => {
-  const { bank, naps } = setUp(["Um."]);
-  answers.push(() => new Response(MP3, { headers: { "content-type": "audio/mpeg" } }), () => {
-    return new Response(null, { status: 404 });
-  });
-  await bank.record();
-  expect(naps).toContain(3_600_000);
-  expect(bank.find("Um.", "feminina")).not.toBeNull();
+test("what is made up is never kept on the server", async () => {
+  const { config, bank } = setUp(["Boa!"]);
+  const { say } = await open({ config, bank });
+  for (let i = 0; i < 2; i++) await (await say({ input: "Teu joelho melhorou?", voice: "feminina" })).text();
+  expect(asked.length).toBe(2);
+  expect(readdirSync(config.BANK_FOLDER, { recursive: true })).toEqual([]);
 });
 
-test("a broken answer is not kept, a bad line does not stop the rest and a voice that is gone is given up on", async () => {
-  const lines = Array.from({ length: 12 }, (_, i) => `Fala ${i}.`);
-  const { bank } = setUp(lines);
+test("a broken or refused recording is not kept, and the next one who asks gets another try", async () => {
+  const { config, bank } = setUp(["Boa!"]);
+  const { say } = await open({ config, bank });
   answers.push(
     () => new Response("oops", { headers: { "content-type": "audio/mpeg" } }),
-    ...lines.slice(0, 10).flatMap(() => [
-      () => new Response(null, { status: 400 }),
-      () => new Response(MP3, { headers: { "content-type": "audio/mpeg" } }),
-      () => new Response(MP3, { headers: { "content-type": "audio/mpeg" } }),
-    ]),
+    () => new Response(null, { status: 404 }),
+    () => new Response(null, { status: 429 }),
   );
-  await bank.record();
-  expect(bank.progress()).toMatchObject({ refused: 10, done: 24, voices: { feminina: 0, masculina1: 12, masculina2: 12 } });
-  expect(asked.length).toBe(1 + 34);
+  const heard = [];
+  for (let i = 0; i < 4; i++) heard.push((await say({ input: "Boa!", voice: "feminina" })).status);
+  expect(heard).toEqual([502, 502, 429, 200]);
+  expect(readdirSync(join(config.BANK_FOLDER, VOICES.feminina)).every((file) => file.endsWith(".mp3"))).toBe(true);
 });
 
-test("progress is open and shows no key, and the lines need a session", async () => {
-  const { get } = await open(setUp(["Um."]));
-  const progress = await (await get("/voice-bank", "")).text();
-  expect(JSON.parse(progress)).toMatchObject({ state: "off", done: 0, total: 3 });
-  expect(progress).not.toContain("voice-key");
+test("a disk that takes nothing does not silence the coach", async () => {
+  const { say } = await open(setUp(["Boa!"], { BANK_FOLDER: "/dev/null/voice" }));
+  expect((await say({ input: "Boa!", voice: "feminina" })).status).toBe(200);
+});
+
+test("the lines need a session", async () => {
+  const { get } = await open(setUp([]));
   expect((await get("/v1/audio/lines", "")).status).toBe(401);
   expect(await (await get("/v1/audio/lines")).json()).toEqual(PICKS);
 });
@@ -205,10 +165,8 @@ test("numbers are said like at the gym", () => {
   expect([45, 60, 90, 75, 180].map(time)).toEqual(["quarenta e cinco segundos", "um minuto", "um minuto e meio", "um minuto e quinze segundos", "três minutos"]);
 });
 
-test("every line can be read, and the whole bank fits in the free days", () => {
+test("every line can be read", () => {
   for (const line of LINES) expect(line).toMatch(/^(\[[a-z ,]+\] ?)?[^[\]<>{}—]*(\[[a-z ,]+\][^[\]<>{}—]*)*$/);
   expect(Object.values(GROUPS).every((group) => group.length > 0)).toBe(true);
   for (const name of Object.keys(EXERCISES)) expect(PICKS).toHaveProperty([`tip:${name.toLowerCase()}`]);
-  // Five days at 900 a day, in three voices.
-  expect(LINES.length * VOICE_NAMES.length).toBeLessThan(4_500);
 });

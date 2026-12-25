@@ -77,9 +77,6 @@ export function createApp(config: Config, sessions = new Sessions(config), bank 
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  // Open to anybody, so that it can be followed from a browser: it is only numbers.
-  app.get("/voice-bank", (c) => c.json(bank.progress()));
-
   app.post("/v1/session", async (c) => {
     const login = Login.safeParse(await c.req.json().catch(() => null));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
@@ -146,7 +143,7 @@ export function createApp(config: Config, sessions = new Sessions(config), bank 
   /** What the app can pick from without knowing the words, by moment. */
   app.get("/v1/audio/lines", (c) => c.json(PICKS));
 
-  /** A recording as MP3 if there is one, and otherwise PCM as it is made. The content type says which. */
+  /** One of our own lines comes as MP3 and is kept. Anything else is PCM as it is made. The content type says which. */
   app.post("/v1/audio/speech", async (c) => {
     const say = Speech.safeParse(await c.req.json().catch(() => null));
     if (!say.success) return c.json({ error: "bad_request" }, 400);
@@ -156,12 +153,18 @@ export function createApp(config: Config, sessions = new Sessions(config), bank 
 
     if (!config.OPENROUTER_API_KEY) return c.json({ error: "speech_off" }, 503);
     if (!speech.take(c.var.person, text.length)) return c.json({ error: "quota" }, 429);
-    bank.makeWay();
-    const answer = await speak(config, { model: config.SPEECH_MODEL, text, voice, format: "pcm" }, c.req.raw.signal);
+    const refuse = (status: number) => {
+      console.error(`openrouter speech ${status}`);
+      return c.json({ error: "upstream" }, status === 429 ? 429 : 502);
+    };
+    if (bank.knows(text)) {
+      const made = await bank.record(text, voice);
+      return typeof made === "number" ? refuse(made) : new Response(made, { headers: { "content-type": "audio/mpeg" } });
+    }
+    const answer = await speak(config, { text, voice, format: "pcm" }, c.req.raw.signal);
     if (!answer.ok) {
-      console.error(`openrouter speech ${answer.status}`);
       await answer.body?.cancel();
-      return c.json({ error: "upstream" }, answer.status === 429 ? 429 : 502);
+      return refuse(answer.status);
     }
     // It carries the sample rate: audio/pcm;rate=44100;channels=1
     const type = answer.headers.get("content-type") ?? "application/octet-stream";

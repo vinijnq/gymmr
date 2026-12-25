@@ -37,11 +37,9 @@ const Env = z.object({
   // The coach's voice. Without the key it stays silent and everything else works.
   OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_URL: z.url().default("https://openrouter.ai"),
-  // What the coach makes up on the spot. The paid one is fish-audio/s3-pro.
+  // The paid one is fish-audio/s3-pro.
   SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
-  // What is recorded ahead. On its own, so that paying for one never means paying for the other.
-  BANK_MODEL: z.string().default("fish-audio/s3-pro:free"),
-  BANK_RECORD: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
+  // Where the coach's own lines are kept once somebody heard them.
   BANK_FOLDER: z.string().default("data/voice"),
   // Per person and per day. An onboarding takes around 7 turns, a thousand characters and 2 minutes.
   DAILY_TURNS: quota(1_000),

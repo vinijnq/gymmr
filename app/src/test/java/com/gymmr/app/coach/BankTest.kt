@@ -18,7 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The server records ahead what the app is known to say, and finds it by its exact words. So the words that
+ * The server keeps the recordings of what the app is known to say, and knows it by its exact words. So the words that
  * live in the app are written down for it in `server/bank/app.json`, and this notices when they changed.
  */
 class BankTest {

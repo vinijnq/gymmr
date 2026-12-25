@@ -14,8 +14,7 @@ const CARE = "calm, caring, slow";
 
 /**
  * Everything the coach may say that is known beforehand, by the moment it is for. Each moment has several ways
- * to say the same thing, for the app to vary. What comes first is recorded first, so the most useful goes on
- * top. Nobody's gender is assumed, and "tu" goes with the verb in the third person, like in the app.
+ * to say the same thing, for the app to vary. Nobody's gender is assumed, and "tu" goes with the verb in the third person, like in the app.
  */
 export const GROUPS: Record<string, string[]> = {
   // What is written inside the app itself: samples, the questions of the onboarding, fixed advice.
@@ -165,11 +164,11 @@ export const GROUPS: Record<string, string[]> = {
     "Não esquece da proteína hoje.", "Come bem depois do treino.", "Já almoçou direito?", "Fruta antes do treino dá um gás.", "Comida de verdade, na maior parte do tempo."),
   sleep: said(CALM, "Dorme bem hoje. É aí que o músculo cresce.", "Tenta dormir uma hora mais cedo.", "Sono também é treino."),
 
-  // How to do each exercise, last because it is the longest
+  // How to do each exercise
   ...Object.fromEntries(Object.entries(EXERCISES).map(([name, tips]) => [`tip:${name.toLowerCase()}`, said(TEACH, ...tips)])),
 };
 
-/** Every line once, in the order to record them. */
+/** Every line once. */
 export const LINES: string[] = [...new Set(Object.values(GROUPS).flat())];
 
 /** What the app picks from by itself. It has the words of its own lines already. */

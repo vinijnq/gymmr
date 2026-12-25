@@ -10,8 +10,8 @@ import com.gymmr.app.home.Workout
 import java.io.IOException
 
 /**
- * What the coach says during a workout. All of it is recorded ahead on the server, where each moment has its
- * lines (`server/src/lines`), so nothing here waits for an AI.
+ * What the coach says during a workout. Each moment has its lines on the server (`server/src/lines`),
+ * which keeps every one of them after the first time it is heard.
  */
 class Announcer(private val voice: Voice, private val store: AthleteStore) {
     /**

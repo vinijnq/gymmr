@@ -84,20 +84,15 @@ Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALL
 
 São três vozes, em `server/src/voices.ts`. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.
 
-**Banco de falas.** Tudo que dá pra saber antes (contagem, descanso, incentivo, dicas de cada exercício, as aberturas do cadastro) o servidor grava antes, nas três vozes. Os textos estão em `server/src/lines/`, e os que nascem no app ficam em `server/bank/app.json`, que sai do próprio Kotlin:
+**Falas fixas.** Contagem, descanso, incentivo, dicas de cada exercício e aberturas do cadastro são iguais pra todo mundo. Cada uma é gerada na primeira vez que alguém ouve, fica em `/app/data/voice` (no mesmo volume do push, nunca no git) e depois não gasta mais cota. Nada é gravado antes da hora. Os textos estão em `server/src/lines/`, e os que nascem no app ficam em `server/bank/app.json`, que sai do próprio Kotlin:
 
 ```
 UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 ```
 
-- Com `OPENROUTER_API_KEY` preenchida, a gravação começa sozinha quando o servidor sobe. Ela pula o que já existe, continua de onde parou, espera quando o OpenRouter pede e deixa 100 pedidos grátis por dia pra conversa.
-- O andamento fica em `/voice-bank` no endereço do servidor, e no log com `voice bank:`.
-- Os áudios ficam em `/app/data/voice`, no mesmo volume do push, e nunca no git.
-- Mudar uma frase grava só ela de novo. `BANK_RECORD=false` para a gravação, e o que já existe continua tocando.
+**Falas únicas.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
 
-**Na hora.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
-
-**Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` faz a conversa voltar a ter voz. O que já foi gravado continua tocando sem custo. Se faltar gravar alguma coisa, `BANK_MODEL=fish-audio/s3-pro` termina o banco pagando.
+**Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` usa o pago. O que já foi guardado continua tocando sem custo.
 
 ## Perfil e academia
 

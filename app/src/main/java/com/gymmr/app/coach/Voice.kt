@@ -35,7 +35,7 @@ interface Voice {
     /** Returns once everything was said. Cancelling it cuts the sentence short. */
     suspend fun say(text: String, voice: CoachVoice)
 
-    /** Says one of the lines the server has recorded for [moment], or nothing if it has none. */
+    /** Says one of the lines the server has for [moment], or nothing if it has none. */
     suspend fun cue(moment: String, voice: CoachVoice)
 
     /**

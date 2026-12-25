@@ -29,8 +29,8 @@ interface Player {
 }
 
 /**
- * The coach out loud. Our server answers with a recording when it has one, and otherwise with the samples as
- * Fish Audio makes them, which play as they come. Either way it is kept on the [shelf] for the next time.
+ * The coach out loud. Our server answers with a recording for the lines that are the same for everybody, and
+ * otherwise with the samples as Fish Audio makes them, which play as they come. Either way it is kept on the [shelf] for the next time.
  */
 class Speech(private val door: Door, private val shelf: Shelf, private val player: Player, private val http: OkHttpClient = Http) {
     private var lines: Map<String, List<String>>? = null
@@ -76,7 +76,7 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
         Unit
     }
 
-    /** One of the lines recorded for a moment, not the same twice in a row. Null if there are none. */
+    /** One of the lines the server has for a moment, not the same twice in a row. Null if there are none. */
     suspend fun pick(moment: String): String? {
         val options = lines()[moment].orEmpty()
         return (options - setOfNotNull(last[moment])).ifEmpty { options }.randomOrNull()?.also { last[moment] = it }
