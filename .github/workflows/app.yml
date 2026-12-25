@@ -37,11 +37,18 @@ jobs:
         with:
           cache-read-only: false
 
-      # One signing key for every run, so a new APK installs over the last one.
-      - uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore
+      # One signing key for every run, so a new APK installs over the last one. It lives in a secret, which
+      # pull requests from forks never receive. Without it Gradle makes a throwaway key.
+      - name: Use the signing key
+        id: key
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE" ]; then
+            mkdir -p ~/.android
+            echo "$SIGNING_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # There is no local.properties here, so the APK carries no API key: it runs without the AI.
       - name: Build
@@ -64,9 +71,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # The repository is public, so the release is too: nothing secret may go into this APK.
+      # The repository is public, so the release is too: nothing secret may go into this APK. A release
+      # signed with a throwaway key could not be installed over the last one, so there is none without the key.
       - name: Publish the release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.key.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
