@@ -36,7 +36,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
-import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -133,7 +133,7 @@ private fun AssetManager.model(item: Equipment): ByteBuffer? = try {
 
 /** One renderer that shows one model at a time. Everything happens on the main thread, as Filament wants. */
 @SuppressLint("ClickableViewAccessibility")
-private class Studio(view: TextureView, private val nudge: () -> Float) : Choreographer.FrameCallback {
+private class Studio(private val view: TextureView, private val nudge: () -> Float) : Choreographer.FrameCallback {
     private val engine = Engine.create()
     private val camera = Manipulator.Builder()
         .targetPosition(0f, 0f, 0f)
@@ -150,7 +150,7 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
     private var rendered = 0
 
     init {
-        viewer.cameraFocalLength = 60f
+        viewer.cameraFocalLength = FOCAL_LENGTH
         viewer.scene.skybox = null
         viewer.view.blendMode = View.BlendMode.TRANSLUCENT
         viewer.renderer.clearOptions = viewer.renderer.clearOptions.apply {
@@ -252,7 +252,12 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
         val asset = viewer.asset ?: return
         val center = asset.boundingBox.center
         val half = asset.boundingBox.halfExtent
-        val scale = 1f / max(hypot(half[0], half[2]) * 0.92f, half[1] * 1.12f)
+        if (view.width == 0 || view.height == 0) return
+        // What the camera sees at the model's distance, from the middle to each edge. The card is taller than
+        // it is wide, so the width is what runs out first as a long machine turns.
+        val tall = DISTANCE * HALF_SENSOR / FOCAL_LENGTH
+        val wide = tall * view.width / view.height
+        val scale = min(wide * FILL_WIDE / hypot(half[0], half[2]), tall * FILL_TALL / half[1])
         val seconds = (System.nanoTime() - start) / 1e9f
         val angle = (turn + SWING * sin(seconds * 2 * PI.toFloat() / SWING_SECONDS) + nudge()) * PI.toFloat() / 180
         val c = cos(angle) * scale
@@ -266,18 +271,25 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
         engine.transformManager.run { setTransform(getInstance(asset.root), transform) }
     }
 
+    /**
+     * Only stops drawing. ModelViewer destroys itself, engine included, when its view leaves the window, so
+     * touching the engine from here would crash the app.
+     */
     fun close() {
         pause()
-        viewer.destroyModel()
-        viewer.scene.indirectLight = null
-        engine.destroyIndirectLight(sky)
-        engine.destroyTexture(reflections)
-        viewer.destroy()
     }
 
     private companion object {
         const val DISTANCE = 5.4f
         const val TILT = 0.24f
+        const val FOCAL_LENGTH = 60f
+
+        /** Half the height of the sensor Filament assumes, in millimetres. */
+        const val HALF_SENSOR = 12f
+
+        /** How much of the card the model may take, leaving room around it for what comes closer. */
+        const val FILL_WIDE = 0.82f
+        const val FILL_TALL = 0.72f
 
         /** How far it turns to each side, and how long going there and back takes. */
         const val SWING = 32f
