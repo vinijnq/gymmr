@@ -8,6 +8,11 @@ const Env = z.object({
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
   GOOGLE_WEB_CLIENT_ID: z.string().default(""),
   DEV_LOGIN: flag,
+  // The only Google accounts let in, separated by commas. Empty lets no Google account in.
+  ALLOWED_EMAILS: z
+    .string()
+    .default("")
+    .transform((list) => new Set(list.split(",").map((email) => email.trim().toLowerCase()).filter(Boolean))),
   PORT: z.coerce.number().default(8787),
   MISTRAL_URL: z.url().default("https://api.mistral.ai"),
   // Per person and per day. An onboarding takes around 15 turns, 3 thousand characters and 5 minutes.

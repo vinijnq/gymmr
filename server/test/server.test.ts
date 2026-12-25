@@ -76,18 +76,53 @@ test("dev login only exists when it is turned on", async () => {
   expect((await post(`${start({ DEV_LOGIN: "false" })}/v1/session`, { dev: true })).status).toBe(401);
 });
 
-test("a Google token opens a session only if it was made for this app", async () => {
+async function googleAccounts() {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: "RS256" }] });
-  const url = start({}, new Sessions(readConfig(env), keys));
-  const google = (audience: string) =>
-    new SignJWT().setProtectedHeader({ alg: "RS256" }).setSubject("42").setAudience(audience)
-      .setIssuer("https://accounts.google.com").setExpirationTime("1h").sign(privateKey);
+  const serverFor = (allowed: string) => {
+    const changes = { ALLOWED_EMAILS: allowed };
+    return start(changes, new Sessions(readConfig({ ...env, ...changes }), keys));
+  };
+  const google = (audience: string, email = "me@example.com", verified = true) =>
+    new SignJWT({ email, email_verified: verified }).setProtectedHeader({ alg: "RS256" }).setSubject("42")
+      .setAudience(audience).setIssuer("https://accounts.google.com").setExpirationTime("1h").sign(privateKey);
+  return { serverFor, google };
+}
+
+test("a Google token opens a session only if it was made for this app", async () => {
+  const { serverFor, google } = await googleAccounts();
+  const url = serverFor("me@example.com");
 
   expect((await post(`${url}/v1/session`, { googleIdToken: await google("another-app") })).status).toBe(401);
   const opened = await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web") });
   const session = ((await opened.json()) as { token: string }).token;
   expect((await post(`${url}/v1/chat/completions`, chat, session)).status).toBe(200);
+});
+
+test("only the accounts on the list get in", async () => {
+  const { serverFor, google } = await googleAccounts();
+  const url = serverFor(" Me@Example.com , friend@example.com");
+  const status = async (email: string, verified = true) =>
+    (await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web", email, verified) })).status;
+
+  expect(await status("stranger@example.com")).toBe(401);
+  expect(await status("me@example.com", false)).toBe(401);
+  expect(await status("ME@example.com")).toBe(200);
+  expect(await status("friend@example.com")).toBe(200);
+  expect((await post(`${serverFor("")}/v1/session`, { googleIdToken: await google("gymmr-web") })).status).toBe(401);
+});
+
+test("a session stops working once its account leaves the list", async () => {
+  const { serverFor, google } = await googleAccounts();
+  const opened = await post(`${serverFor("me@example.com")}/v1/session`, { googleIdToken: await google("gymmr-web") });
+  const session = ((await opened.json()) as { token: string }).token;
+  expect((await post(`${serverFor("friend@example.com")}/v1/chat/completions`, chat, session)).status).toBe(401);
+});
+
+test("dev login does not get past the list", async () => {
+  const url = start({ DEV_LOGIN: "true", ALLOWED_EMAILS: "me@example.com" });
+  expect((await post(`${url}/v1/session`, { dev: true })).status).toBe(401);
+  expect((await post(`${url}/v1/chat/completions`, chat, token)).status).toBe(401);
 });
 
 test("the server picks the model, not the phone", async () => {
