@@ -26,11 +26,13 @@ Sem esta configuração, o botão avisa que falta configurar.
 1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), cria um projeto e configura a tela de consentimento.
 2. Cria um ID do cliente OAuth do tipo **Android**: pacote `com.gymmr.app` e o SHA-1 que sai em `./gradlew signingReport`.
 3. Cria outro do tipo **Aplicativo da Web**. É o ID deste que o app usa.
-4. Põe no `local.properties`, que não vai pro git:
+4. O ID do projeto `gymmr` já está no `gradle.properties`. Ele não é segredo. Pra usar outro, põe no `local.properties`, que não vai pro git:
 
 ```
 google.webClientId=SEU_ID.apps.googleusercontent.com
 ```
+
+O APK do CI é assinado com uma chave guardada no cache do GitHub Actions, e o SHA-1 dela aparece no log do job "Debug APK". É esse que vai no cliente Android. Se o repositório ficar 7 dias sem build, o cache some, a chave muda e o SHA-1 precisa ser trocado no Google Cloud.
 
 No celular o token do Google só é lido. Quem confere é o servidor.
 
