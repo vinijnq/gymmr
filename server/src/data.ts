@@ -4,8 +4,8 @@ import { type Limits, limitsOf } from "./catalog";
 /** What goes between the phone and here, and what is kept. The shapes are the ones in `training/Plan.kt`. */
 
 const Text = (most: number) => z.string().trim().max(most);
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const Id = z.string().min(1).max(80);
+export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const Id = z.string().min(1).max(80);
 
 export const DAYS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] as const;
 
@@ -86,7 +86,6 @@ export function trainingDays(athlete: Athlete): { days: number[]; times: number;
 }
 
 export const needsDoctor = (athlete: Athlete) => fact(athlete, "clearance") === "NeedsDoctor";
-export const bodyWeight = (athlete: Athlete) => number(athlete, "weightKg") ?? 70;
 
 export type BigLift = { exercise: string; kg: number; reps: number };
 export function bigLifts(athlete: Athlete): BigLift[] {

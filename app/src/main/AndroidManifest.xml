@@ -34,6 +34,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Where the camera leaves the photo of a meal, which is erased as soon as it is read. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photos" />
+        </provider>
+
         <service android:name=".notify.PushService" android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

@@ -15,6 +15,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 COPY catalog ./catalog
+COPY food ./food
 COPY src ./src
 COPY bank ./bank
 COPY --from=art /art/sprites ./sprites

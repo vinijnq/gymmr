@@ -14,7 +14,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 
 /**
- * When the phone says it is time to train. It lives on the phone alone, so it works without a server.
+ * When the phone says it is time for something. It lives on the phone alone, so it works without a server.
  *
  * @param minutes the time of day, in minutes after midnight.
  */
@@ -27,6 +27,9 @@ data class Reminder(val on: Boolean, val days: Set<DayOfWeek>, val minutes: Int)
         .firstOrNull { it.dayOfWeek in days && it.isAfter(now) }
 
     companion object {
+        /** Three times a week shows a trend in two weeks, and mornings are when a scale is most alike. */
+        val WeighIn = Reminder(on = false, days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), minutes = 7 * 60)
+
         /** What the onboarding already knows: the days that work, at the usual time of day. */
         fun suggested(profile: Profile) = Reminder(
             on = false,
@@ -44,9 +47,15 @@ data class Reminder(val on: Boolean, val days: Set<DayOfWeek>, val minutes: Int)
     }
 }
 
-/** Keeps the reminder and the one alarm that stands for its next time. */
-object Reminders {
-    private fun prefs(context: Context) = context.getSharedPreferences("reminder", Context.MODE_PRIVATE)
+/** Keeps each reminder and the one alarm that stands for its next time. */
+enum class Reminders(private val file: String, val channel: String, val title: String, val body: String) {
+    Training("reminder", Notices.TRAINING, "Hora do treino", "Hoje é dia. Bora?"),
+    Weight("reminder-weight", Notices.WEIGHT, "Hora de se pesar", "Leva uns segundos. Em jejum e depois do banheiro, o número engana menos.");
+
+    /** The first one had the action to itself before there were others. */
+    val action = if (ordinal == 0) ReminderReceiver.REMIND else "${ReminderReceiver.REMIND}.$name"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(file, Context.MODE_PRIVATE)
 
     fun saved(context: Context): Reminder? = prefs(context).takeIf { it.contains("minutes") }?.let { prefs ->
         Reminder(
@@ -71,18 +80,23 @@ object Reminders {
     }
 
     /**
-     * Sets the alarm for the next time, replacing the one before. It may run a few minutes late, which
-     * spares asking for permission to set exact alarms.
+     * Sets the alarm for the next time after [now], replacing the one before. It may run a few minutes late,
+     * which spares asking for permission to set exact alarms.
      */
     fun schedule(context: Context, now: ZonedDateTime = ZonedDateTime.now()) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val pending = PendingIntent.getBroadcast(
-            context, 0,
-            Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.REMIND),
+            context, ordinal,
+            Intent(context, ReminderReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val next = saved(context)?.next(now)
         if (next == null) alarms.cancel(pending)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), pending)
+    }
+
+    companion object {
+        fun scheduleAll(context: Context) = entries.forEach { it.schedule(context) }
+        fun clearAll(context: Context) = entries.forEach { it.clear(context) }
     }
 }

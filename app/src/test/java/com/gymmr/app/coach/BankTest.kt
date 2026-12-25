@@ -46,7 +46,7 @@ class BankTest {
             about(Fields.DidNotWork, listOf(strong)) +
             about(Fields.Worked, listOf(12, 18, 24, 36, 48, 60, 72, 84, 96, 120, 180, 240).map { Profile().with(Fields.Experience, it.toDouble()) }) +
             listOf(Profile(), hurt).flatMap { plan(it, later = true) + plan(it, asked = chat, later = true) }.map { it.opener } +
-            Fields.All.map { it.question }
+            Fields.Asked.map { it.question }
     }
 
     @Test

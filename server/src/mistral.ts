@@ -12,25 +12,37 @@ export type Tool = { name: string; description: string; parameters: object };
 /** An object where every field is there and nothing else is, which is what strict tools ask for. */
 export const shape = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 
+type Asking = {
+  /** How long it thinks. Low is quicker and cheaper, and enough when the tools do the sums. */
+  effort: "low" | "high";
+  /** Whether it has to call something, may, or has to answer now. */
+  choice: "any" | "auto" | "none";
+  signal: AbortSignal;
+  onThought?: (text: string) => void;
+  /** Every piece of what it says to the person, as it comes. */
+  onText?: (text: string) => void;
+};
+
 /**
  * Asks once and reads the answer as it streams.
  *
- * @param onThought every piece of its thinking, as it comes. Only to tell how far it is: it may be about somebody's health.
+ * `onThought` gets every piece of its thinking, as it comes. Only to tell how far it is: it may be about somebody's health.
+ *
  * @returns what the model wrote, its thinking included, for the next question to carry along: without it the
  *   model loses track of what it was doing. And the tools it called.
  */
-async function ask(config: Config, messages: Message[], tools: Tool[], signal: AbortSignal, onThought: (text: string) => void): Promise<{ blocks: Block[]; calls: Call[] }> {
+async function ask(config: Config, messages: Message[], tools: Tool[], { effort, choice, signal, onThought, onText }: Asking): Promise<{ blocks: Block[]; calls: Call[] }> {
   const answer = await fetch(`${config.MISTRAL_URL}/v1/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${config.MISTRAL_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify({
       model: CHAT_MODEL,
-      reasoning_effort: "high",
+      reasoning_effort: effort,
       max_tokens: MAX_REPLY_TOKENS,
       stream: true,
       messages,
       tools: tools.map((tool) => ({ type: "function", function: { ...tool, strict: true } })),
-      tool_choice: "any",
+      tool_choice: choice,
       parallel_tool_calls: true,
     }),
     signal,
@@ -42,6 +54,7 @@ async function ask(config: Config, messages: Message[], tools: Tool[], signal: A
   const blocks: Block[] = [];
   const calls = new Map<number, Call>();
   const write = (type: string, text: string) => {
+    if (type === "text") onText?.(text);
     let last = blocks.at(-1);
     if (last?.type !== type) blocks.push((last = type === "thinking" ? { type, thinking: [{ type: "text", text: "" }] } : { type, text: "" }));
     if (last.thinking) last.thinking[0]!.text += text;
@@ -60,7 +73,7 @@ async function ask(config: Config, messages: Message[], tools: Tool[], signal: A
         if (block.type === "thinking") {
           const thought = (block.thinking ?? []).map((part) => part.text ?? "").join("");
           write("thinking", thought);
-          onThought(thought);
+          onThought?.(thought);
         }
         if (block.type === "text" && block.text) write("text", block.text);
       }
@@ -111,25 +124,62 @@ export async function work(
 ): Promise<void> {
   const talk = [...messages];
   for (let round = 0; round < rounds; round++) {
-    const { blocks, calls } = await ask(config, talk, tools, signal, onThought);
+    const answer = await ask(config, talk, tools, { effort: "high", choice: "any", signal, onThought });
     signal.throwIfAborted();
-    talk.push({
-      role: "assistant",
-      content: blocks.length ? blocks : "",
-      ...(calls.length && { tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) }),
-    });
-    for (const call of calls) {
-      let input: unknown;
-      try {
-        input = JSON.parse(call.arguments);
-      } catch {
-        talk.push({ role: "tool", tool_call_id: call.id, name: call.name, content: "ERRO: o JSON veio cortado. Manda de novo, inteiro." });
-        continue;
-      }
-      talk.push({ role: "tool", tool_call_id: call.id, name: call.name, content: use(call.name, input) });
-    }
+    answered(talk, answer, use);
     if (done()) return;
-    if (!calls.length) talk.push({ role: "user", content: next() });
+    if (!answer.calls.length) talk.push({ role: "user", content: next() });
   }
   throw new Error("the plan never got finished");
+}
+
+/** Runs what the model called and writes all of it down for the next question. */
+function answered(talk: Message[], { blocks, calls }: { blocks: Block[]; calls: Call[] }, use: (name: string, input: unknown) => string) {
+  talk.push({
+    role: "assistant",
+    content: blocks.length ? blocks : "",
+    ...(calls.length && { tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) }),
+  });
+  for (const call of calls) {
+    let input: unknown;
+    try {
+      input = JSON.parse(call.arguments);
+    } catch {
+      talk.push({ role: "tool", tool_call_id: call.id, name: call.name, content: "ERRO: o JSON veio cortado. Manda de novo, inteiro." });
+      continue;
+    }
+    talk.push({ role: "tool", tool_call_id: call.id, name: call.name, content: use(call.name, input) });
+  }
+}
+
+/**
+ * Answers somebody, using tools on the way when it has to. What it says comes out as it is written.
+ *
+ * @param onText `fresh` marks the start of a new answer: what came before was only on the way to a tool.
+ */
+export async function reply(
+  config: Config,
+  messages: Message[],
+  tools: Tool[],
+  use: (name: string, input: unknown) => string,
+  { effort, signal, onText, rounds = 12 }: { effort: Asking["effort"]; signal: AbortSignal; onText: (text: string, fresh: boolean) => void; rounds?: number },
+): Promise<void> {
+  const talk = [...messages];
+  for (let round = 1; ; round++) {
+    let fresh = true;
+    const answer = await ask(config, talk, tools, {
+      // With no rounds left it has to say something with what it already has.
+      effort, signal, choice: round < rounds ? "auto" : "none",
+      onText: (text) => {
+        onText(text, fresh);
+        fresh = false;
+      },
+    });
+    signal.throwIfAborted();
+    if (!answer.calls.length || round >= rounds) {
+      if (fresh) throw new Error("mistral said nothing");
+      return;
+    }
+    answered(talk, answer, use);
+  }
 }

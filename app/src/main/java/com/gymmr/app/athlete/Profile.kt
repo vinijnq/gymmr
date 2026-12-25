@@ -13,6 +13,12 @@ enum class Author { Athlete, Coach }
 @Serializable
 data class Fact(val value: JsonElement, val sure: Boolean = true, val by: Author = Author.Athlete)
 
+/** Why somebody has no numbers in the app. The [id] is the server's, see `REASONS` in `server/food/ferramentas`. */
+enum class Reason(val id: String) {
+    Minor("menor_de_idade"), Pregnancy("gravidez_ou_amamentacao"), Eating("transtorno_alimentar"), Underweight("baixo_peso"),
+    Illness("doenca_ou_remedio"), Asked("pedido_da_pessoa"),
+}
+
 /** What came of something the AI understood. */
 sealed interface Learning {
     class Kept(val profile: Profile) : Learning
@@ -108,11 +114,28 @@ data class Profile(
         return kg / (meters * meters) >= 18.5
     }
 
+    /** Why calories, goals and weight are better left out for this person, or null when they are fine. */
+    val withoutNumbers: Reason?
+        get() = when {
+            get(Fields.Age)?.let { it < 18 } == true -> Reason.Minor
+            get(Fields.Pregnant).let { it == Pregnancy.Pregnant || it == Pregnancy.Breastfeeding } -> Reason.Pregnancy
+            get(Fields.EatingField) == Eating.Disorder -> Reason.Eating
+            else -> null
+        }
+
+    /** Whether the health questions a diet needs were answered. */
+    val healthTold: Boolean
+        get() = listOf(Fields.Conditions, Fields.Medicines, Fields.EatingField).all(::has) && (has(Fields.Pregnant) || get(Fields.SexField) == Sex.Male)
+
+    /** Whether something was said that somebody else should look after along with the diet. */
+    val needsCare: Boolean
+        get() = get(Fields.Conditions).orEmpty().any { it != Condition.None } || get(Fields.Medicines).orEmpty().any { it != Medicine.None }
+
     /** Questions that make no sense given what is already known. */
     private fun pointless(field: Field<*>) = when (field) {
         Fields.Paused, Fields.PastSplit, Fields.Worked, Fields.DidNotWork, Fields.Loves, Fields.Hates -> get(Fields.Experience) == 0.0
         Fields.CurrentLifts -> get(Fields.Experience)?.let { it < 3 } == true
-        Fields.TargetWeight -> !canAimForWeight
+        Fields.TargetWeight -> !canAimForWeight || withoutNumbers != null
         Fields.Clear -> get(Fields.Injuries).isNullOrEmpty() && get(Fields.Surgeries).isNullOrEmpty()
         Fields.TargetDate -> !has(Fields.TargetWeight)
         else -> false
@@ -132,14 +155,14 @@ data class Profile(
     }
 
     /** What is not known, whether or not it was skipped. */
-    val unknown get() = Fields.All.filter { !has(it) && !pointless(it) }
+    val unknown get() = Fields.Asked.filter { !has(it) && !pointless(it) }
 
     val hasQuickAnswers get() = Fields.Quick.all(::has)
 
     /** From 0 to 1, how much of what makes sense to know is known. */
     val completeness: Float
         get() {
-            val known = Fields.All.count(::has)
+            val known = Fields.Asked.count(::has)
             return known / (known + unknown.size).toFloat()
         }
 }

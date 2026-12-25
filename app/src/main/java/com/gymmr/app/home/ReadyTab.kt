@@ -54,9 +54,11 @@ class ReadyActions(
 /**
  * Today and Training before there is a plan. Without a gym they ask for one. With it, everything a plan needs
  * is here, and it is one button away.
+ *
+ * @param more what goes at the end of Today, about weight and food.
  */
 @Composable
-fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: ReadyActions) {
+fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: ReadyActions, more: @Composable () -> Unit = {}) {
     SceneScreen(
         scene = Scene.Sunset,
         actor = if (gym.saved) Actor.Athlete else Actor.Dog,
@@ -93,6 +95,7 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
         } else {
             if (gym.saved) GymCard(gym, actions)
             ProfileCard(profile, actions)
+            Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(20.dp)) { more() }
         }
         if (gym.saved && tab == Tab.Training) {
             Spacer(Modifier.height(20.dp))

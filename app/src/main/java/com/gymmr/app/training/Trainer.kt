@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.food.FoodServer
+import com.gymmr.app.food.Pantry
 import com.gymmr.app.onboarding.Stage
 import java.io.IOException
 import java.time.LocalDate
@@ -58,13 +60,15 @@ class Trainer(
     private val server: TrainingServer?,
     val sprites: Sprites,
     private val scope: CoroutineScope,
+    private val food: FoodServer? = null,
 ) {
     /** Null when nothing is being made. */
     var making by mutableStateOf<Making?>(null)
         private set
     var trouble by mutableStateOf<Trouble?>(null)
 
-    private val one = Mutex()
+    /** Held by whoever is telling the server something, so that nothing goes there while it is erasing. */
+    val line = Mutex()
     private var work: Job? = null
 
     /** Looks after everything for as long as it is not cancelled. [online] says when the connection comes back. */
@@ -79,7 +83,7 @@ class Trainer(
     suspend fun sync() {
         val server = server ?: return
         try {
-            val kept = one.withLock {
+            val kept = line.withLock {
                 if (store.erasing) {
                     server.erase()
                     store.erasing = false
@@ -118,10 +122,18 @@ class Trainer(
         if (!untouched()) return
         val kept = server.read()
         val athlete = kept.athlete ?: return
+        // One from before the food has none to give.
+        val eaten = try {
+            food?.read()?.takeIf { !it.empty }
+        } catch (e: OldServer) {
+            null
+        }
         if (!untouched()) return
         store.profile = athlete.profile
         store.gym = athlete.gym
-        store.book = Book(agreed = true).with(kept)
+        // Each was agreed to on its own, and somebody may only have wanted the diet.
+        store.book = Book(agreed = kept.months.isNotEmpty() || kept.logs.isNotEmpty()).with(kept)
+        if (eaten != null) store.pantry = Pantry(agreed = true).with(eaten)
         store.stage = Stage.Done
     }
 
@@ -164,7 +176,7 @@ class Trainer(
     }
 
     private suspend fun follow(server: TrainingServer) {
-        val before = one.withLock { exchange(server) }
+        val before = line.withLock { exchange(server) }
         val had = before.months.firstOrNull()?.id
         var tries = 0
         while (true) {

@@ -1,18 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { exercise } from "./catalog";
 import type { Coach } from "./coach";
 import { addDays, Athlete, localTime, Log } from "./data";
+import { live } from "./job";
 import type { Quota } from "./quota";
 import type { Store } from "./store";
 
 type Env = { Variables: { person: string } };
 
-/** Under a minute, which is when phones and proxies give up on a silent connection. */
-const HEARTBEAT_MS = 15_000;
 /** What the phone gets back: enough for its history and to put a new phone where the old one was. */
 const HISTORY_DAYS = 120;
 
@@ -20,7 +18,7 @@ const HISTORY_DAYS = 120;
  * The plan, the workouts and the profile behind them. Everything here is about whoever the session says it
  * is: no path or body names a person, so nobody can ask for somebody else.
  */
-export function training(store: Store, coach: Coach, plans: Quota, forget: (person: string) => void) {
+export function training(store: Store, coach: Coach, plans: Quota, others: { changed: (person: string, athlete: Athlete) => void; forget: (person: string) => void }) {
   const app = new Hono<Env>();
 
   app.get("/", (c) => {
@@ -37,6 +35,7 @@ export function training(store: Store, coach: Coach, plans: Quota, forget: (pers
     const athlete = Athlete.safeParse(await c.req.json().catch(() => null));
     if (!athlete.success) return c.json({ error: "bad_request" }, 400);
     store.saveAthlete(c.var.person, athlete.data);
+    others.changed(c.var.person, athlete.data);
     return c.json({ ok: true });
   });
 
@@ -59,27 +58,13 @@ export function training(store: Store, coach: Coach, plans: Quota, forget: (pers
       if (!plans.take(person, 1)) return c.json({ error: "quota" }, 429);
       job = coach.startMonth(person);
     }
-    const running = job;
-    return streamSSE(c, async (stream) => {
-      let gone = false;
-      let leave = () => {};
-      stream.onAbort(() => {
-        gone = true;
-        leave();
-      });
-      const beat = setInterval(() => void stream.write(": still here\n\n"), HEARTBEAT_MS);
-      leave = running.follow((step) => {
-        if (!gone) void stream.writeSSE({ data: JSON.stringify(step) });
-      });
-      await running.over;
-      clearInterval(beat);
-      leave();
-    });
+    return live(c, job);
   });
 
   app.delete("/", (c) => {
+    // First whatever may still write something.
+    others.forget(c.var.person);
     coach.erase(c.var.person);
-    forget(c.var.person);
     return c.json({ ok: true });
   });
 

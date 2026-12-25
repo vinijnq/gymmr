@@ -1,25 +1,18 @@
 package com.gymmr.app.onboarding
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,9 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.AthleteStore
@@ -43,6 +35,8 @@ import com.gymmr.app.athlete.placeAndDetail
 import com.gymmr.app.body.BodyMap
 import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.CareCard
+import com.gymmr.app.food.off
+import com.gymmr.app.food.say
 import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.Card
@@ -52,17 +46,23 @@ import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.SceneScreen
+import com.gymmr.app.ui.Sheet
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
-import com.gymmr.app.ui.clickableQuietly
-import com.gymmr.app.ui.column
 import com.gymmr.app.ui.pressable
 import com.gymmr.app.ui.veil
+import kotlinx.coroutines.flow.first
 
-/** Everything the app understood, by topic. What it is only guessing says so, and any of it can be changed. */
+import com.gymmr.app.ui.veil
+
+/**
+ * Everything the app understood, by topic. What it is only guessing says so, and any of it can be changed.
+ *
+ * @param onWeight opens the history of the weight, which is where it changes once there is one.
+ */
 @Composable
-fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onDone: () -> Unit) {
+fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onDone: () -> Unit, onWeight: (() -> Unit)? = null) {
     var editing by remember { mutableStateOf<Field<*>?>(null) }
     val profile = store.profile
     val scene = Stage.Summary.scene
@@ -92,14 +92,14 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
             Unanswered(if (left.size == 1) "Ficou faltando 1 resposta" else "Ficaram faltando ${left.size} respostas", left, scene.accent) { editing = it }
             Portrait(profile, scene.accent)
             Topic.entries.forEach { topic ->
-                val known = Fields.All.filter { it.topic == topic && profile.has(it) }
+                val known = Fields.All.filter { it.topic == topic && profile.has(it) && (store.off == null || it !in Fields.Numbers) }
                 if (known.isEmpty()) return@forEach
                 Label(topic.label)
                 Spacer(Modifier.height(10.dp))
                 Card {
                     known.forEachIndexed { index, field ->
                         if (index > 0) Divider()
-                        FactRow(profile, field, scene.accent) { editing = field }
+                        FactRow(profile, field, scene.accent) { if (field == Fields.Weight && onWeight != null) onWeight() else editing = field }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -189,36 +189,21 @@ private fun FactRow(profile: Profile, field: Field<*>, accent: Color, onClick: (
 /** One field over whatever is on the screen. */
 @Composable
 fun <T : Any> FieldEditor(field: Field<T>, profile: Profile, accent: Color, onClose: () -> Unit, onChange: (Profile) -> Unit) {
-    BackHandler(onBack = onClose)
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), Alignment.BottomCenter) {
-        val tallest = maxHeight * 0.86f
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickableQuietly(onClose))
-        Column(
-            Modifier.fillMaxWidth().heightIn(max = tallest).clip(SheetShape).background(LocalGround.current).background(Colors.Card)
-                .clickableQuietly {}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.column()) {
-                Text(field.question, Modifier.semantics { heading() }, Type.Title)
-                Spacer(Modifier.height(18.dp))
-                if (field.id == Fields.Priority.id) {
-                    var picked by remember { mutableStateOf(profile[Fields.Priority].orEmpty()) }
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        MusclePicker(profile[Fields.SexField], picked, figureHeight(rest = 400.dp), accent) { picked = it }
-                        Spacer(Modifier.height(12.dp))
-                        Button("Salvar", { onChange(profile.with(Fields.Priority, picked)) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty())
-                    }
-                } else {
-                    Answer(field, profile[field], accent, ready = "Salvar", onAnswer = { onChange(profile.with(field, it)) })
-                }
-                Row(Modifier.padding(top = 8.dp)) {
-                    if (profile.has(field) && !profile.sure(field)) TextButton("Tá certo", { onChange(profile.confirm(field)) }, color = Colors.White)
-                    if (profile.has(field) && field !in Fields.Quick) TextButton("Apagar", { onChange(profile.without(field).skip(field)) })
-                    TextButton("Fechar", onClose)
-                }
+    Sheet(field.question, onClose) {
+        if (field.id == Fields.Priority.id) {
+            var picked by remember { mutableStateOf(profile[Fields.Priority].orEmpty()) }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                MusclePicker(profile[Fields.SexField], picked, figureHeight(rest = 400.dp), accent) { picked = it }
+                Spacer(Modifier.height(12.dp))
+                Button("Salvar", { onChange(profile.with(Fields.Priority, picked)) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty())
             }
+        } else {
+            Answer(field, profile[field], accent, ready = "Salvar", onAnswer = { onChange(profile.with(field, it)) })
+        }
+        Row(Modifier.padding(top = 8.dp)) {
+            if (profile.has(field) && !profile.sure(field)) TextButton("Tá certo", { onChange(profile.confirm(field)) }, color = Colors.White)
+            if (profile.has(field) && field !in Fields.Quick) TextButton("Apagar", { onChange(profile.without(field).skip(field)) })
+            TextButton("Fechar", onClose)
         }
     }
 }
-
-private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)

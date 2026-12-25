@@ -9,6 +9,15 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
+import com.gymmr.app.food.DietGoals
+import com.gymmr.app.food.Eaten
+import com.gymmr.app.food.Meal
+import com.gymmr.app.food.MenuDay
+import com.gymmr.app.food.Nutrients
+import com.gymmr.app.food.Pantry
+import com.gymmr.app.food.PlannedMeal
+import com.gymmr.app.food.Portion
+import com.gymmr.app.food.WeighIn
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.gym.Has
@@ -84,6 +93,30 @@ object Sample {
             second.workouts.filter { it.day < day.dayOfWeek.value - 1 || (doneToday && it.day == day.dayOfWeek.value - 1) }.map { log("b${it.day}", it, second, less = 0.0) }
         return Book(agreed = true, months = listOf(month, before), logs = logs)
     }
+
+    /** Nine times on the scale in four weeks, going down slowly. */
+    fun weighIns(day: LocalDate = Day) = listOf(0 to 80.4, 2 to 79.6, 5 to 80.1, 9 to 79.2, 13 to 79.5, 16 to 78.8, 20 to 78.9, 24 to 78.1, 27 to 78.3)
+        .map { (after, kg) -> WeighIn(day.minusDays(27L - after).toString(), kg) }
+
+    private val Lunch = PlannedMeal(
+        "almoço", "12:30", listOf(Portion("arroz", "5 colheres de sopa", 125.0), Portion("feijão", "1 concha", 90.0), Portion("frango grelhado", "1 filé grande", 150.0)),
+        "patinho moído no lugar do frango", Nutrients(560, 57.0, 56.0, 9.0),
+    )
+
+    /** Somebody halfway through a day of a diet. */
+    fun pantry(day: LocalDate = Day) = Pantry(
+        agreed = true,
+        weights = weighIns(day),
+        meals = listOf(
+            Meal("r1", day.toString(), "café da manhã", listOf(Eaten("Pão francês", 50.0, 150, "medida"), Eaten("Ovo de galinha cozido", 100.0, 146, "medida")), Nutrients(296, 17.3, 29.8, 11.1), 270, 330),
+            Meal("r2", day.toString(), "almoço", listOf(Eaten("Arroz tipo 1 cozido", 125.0, 160, "foto"), Eaten("Feijão carioca cozido", 90.0, 68, "foto"), Eaten("Frango, peito, grelhado", 150.0, 238, "foto")), Nutrients(466, 55.2, 47.4, 4.3), 370, 590),
+        ),
+        goals = DietGoals("cut", 2_100, 160.0, 225.0, 62.0, 30.0, 2_500, -0.4, 12, day.minusDays(20).toString(), day.plusDays(3).toString(), "Déficit pequeno, pra perna continuar subindo enquanto a gordura desce."),
+        menu = listOf(
+            MenuDay("Dia de treino", listOf(PlannedMeal("café da manhã", "07:30", listOf(Portion("pão francês", "1", 50.0), Portion("ovos", "2", 100.0)), "", Nutrients(296, 17.3, 29.8, 11.1)), Lunch, Lunch.copy(name = "janta", time = "20:00"))),
+            MenuDay("Dia de descanso", listOf(Lunch)),
+        ),
+    )
 
     fun session(day: LocalDate = Day, workout: Int = 2, now: Long = System.currentTimeMillis()): Session {
         val week = month(day).weeks[1]

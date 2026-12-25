@@ -1,35 +1,15 @@
 import type { Config } from "./config";
-import { addDays, bodyWeight, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, weekday } from "./data";
+import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, weekday } from "./data";
+import { off } from "./health";
+import { Job } from "./job";
 import { evolution, muscleWeek } from "./numbers";
 import { adjustWeek, type Facts, firstMonday, makeMonth, type Progress, reviewMonth, WEEKS } from "./planner";
 import type { Store } from "./store";
+import { bodyOn } from "./weight";
 
 type Step = Parameters<Progress>[0] | { step: "done" } | { step: "error"; error: string };
 
-/** A plan being made. The phone may hang up and come back, and it goes on by itself. */
-class Job {
-  readonly stop = new AbortController();
-  readonly steps: Step[] = [];
-  private readonly listeners = new Set<(step: Step) => void>();
-  over: Promise<void> = Promise.resolve();
-
-  tell(step: Step) {
-    this.steps.push(step);
-    for (const listener of this.listeners) listener(step);
-  }
-
-  /** Whether somebody is looking at it being made. */
-  get watched() {
-    return this.listeners.size > 0;
-  }
-
-  /** Gets everything so far and whatever comes next, until the returned function is called. */
-  follow(listener: (step: Step) => void): () => void {
-    this.steps.forEach(listener);
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-}
+type PlanJob = Job<Step>;
 
 /** The hour of Sunday, where the person is, when the week is read. Late enough for a workout on that day to count. */
 const SUNDAY_HOUR = 20;
@@ -40,7 +20,7 @@ const TRIES = 6;
 
 /** Makes the plans: when somebody asks, and by itself every Sunday. One at a time for each person. */
 export class Coach {
-  private readonly jobs = new Map<string, Job>();
+  private readonly jobs = new Map<string, PlanJob>();
   private readonly failed = new Map<string, { week: string; tries: number; next: number }>();
 
   constructor(
@@ -61,8 +41,10 @@ export class Coach {
   }
 
   private facts(person: string, today: string): Facts {
+    const athlete = this.store.athlete(person)!;
+    const diet = this.store.diet(person);
     return {
-      athlete: this.store.athlete(person)!, today, months: this.store.months(person),
+      athlete, weights: this.store.weights(person), numbersOff: off(athlete, diet) !== undefined, phase: diet.goals?.fase, today, months: this.store.months(person),
       logs: this.store.logs(person, addDays(today, -180)), muscles: this.store.muscles(person),
     };
   }
@@ -70,18 +52,17 @@ export class Coach {
   /** Saves workouts and counts every muscle again for the weeks they are in. */
   record(person: string, logs: Log[]) {
     for (const log of logs) this.store.saveLog(person, log);
-    const athlete = this.store.athlete(person);
-    const body = athlete ? bodyWeight(athlete) : 70;
+    const body = bodyOn(this.store.athlete(person), this.store.weights(person));
     for (const week of new Set(logs.map((log) => log.week))) {
       const all = this.store.logs(person, addDays(week, -1)).filter((log) => log.week === week);
       this.store.saveMuscles(person, week, muscleWeek(all, body));
     }
   }
 
-  private run(person: string, make: (job: Job) => Promise<void>): Job {
+  private run(person: string, make: (job: PlanJob) => Promise<void>): PlanJob {
     const running = this.jobs.get(person);
     if (running) return running;
-    const job = new Job();
+    const job = new Job<Step>();
     this.jobs.set(person, job);
     job.over = make(job)
       .then(() => job.tell({ step: "done" }))
@@ -97,7 +78,7 @@ export class Coach {
   }
 
   /** Makes the next month, starting now. A month that has not been trained yet is replaced instead of closed. */
-  startMonth(person: string): Job {
+  startMonth(person: string): PlanJob {
     const athlete = this.store.athlete(person)!;
     const { day } = localTime(this.now(), athlete.zone);
     return this.run(person, async (job) => {
@@ -106,7 +87,7 @@ export class Coach {
     });
   }
 
-  private async month(person: string, start: string, today: string, job: Job) {
+  private async month(person: string, start: string, today: string, job: PlanJob) {
     const facts = this.facts(person, today);
     const last = facts.months[0];
     if (last && !last.review) {
@@ -125,7 +106,7 @@ export class Coach {
     const muscles = evolution(
       facts.logs.filter((log) => log.week < addDays(month.start, WEEKS * 7)),
       facts.muscles.filter((week) => week.week < addDays(month.start, WEEKS * 7)),
-      month.start, addDays(month.start, -WEEKS * 7), bodyWeight(facts.athlete),
+      month.start, addDays(month.start, -WEEKS * 7), bodyOn(facts.athlete, facts.weights),
     );
     const logs = facts.logs.filter((log) => log.week >= month.start && log.week < addDays(month.start, WEEKS * 7));
     const text = await reviewMonth(this.config, facts, month, muscles, signal);
@@ -159,7 +140,7 @@ export class Coach {
     }
   }
 
-  private async sunday(person: string, due: string, today: string, job: Job) {
+  private async sunday(person: string, due: string, today: string, job: PlanJob) {
     const facts = this.facts(person, today);
     const month = facts.months[0];
     if (!month) return;

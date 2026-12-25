@@ -42,6 +42,15 @@ describe("registro", () => {
     expect(now.diary.length).toBe(1);
     expect(now.diary[0]!.total.kcal).toBeCloseTo(128, 1);
   });
+  test("id de refeição apagada não volta, e campo vazio pode vir zerado", () => {
+    const now = state();
+    registrar_comida(now, plate as never);
+    registrar_comida(now, plate as never);
+    now.diary.pop();
+    const zeros = { base_g: 0, kcal: 0, proteina_g: 0, carbo_g: 0, gordura_g: 0, fibra_g: 0, alcool_g: 0 };
+    expect(run(now, "registrar_comida", { ...plate, substitui: "", itens: [{ ...eat("arroz", 3, 100), valores: zeros }] })).toContain("OK, registro r3");
+    expect(run(now, "registrar_comida", { ...plate, itens: [eat("whey", 0, 30, "rotulo", zeros)] })).toContain("sem alimento_id precisa de valores");
+  });
   test("recusa rótulo que não fecha, dia que não chegou e registro que não existe", () => {
     const wrong = eat("whey", null, 30, "rotulo", { base_g: 30, kcal: 120, proteina_g: 24, carbo_g: 30, gordura_g: 1.5, fibra_g: 0, alcool_g: 0 });
     expect(registrar_comida(state(), { ...plate, itens: [wrong] } as never)).toContain("impossíveis");

@@ -6,6 +6,8 @@ import { timingSafeEqual } from "node:crypto";
 import { Bank } from "./bank";
 import { Coach } from "./coach";
 import type { Config } from "./config";
+import { Dietitian } from "./diet";
+import { food } from "./food";
 import { LINES, PICKS } from "./lines";
 import { CHAT_MODEL, MAX_REPLY_TOKENS } from "./mistral";
 import { Push } from "./push";
@@ -63,7 +65,7 @@ const Speech = z.object({ input: z.string().min(1).max(4_000), voice: z.enum(VOI
  * Stands between the app and the AI: Mistral thinks and listens, Fish Audio speaks. Nothing anybody says is
  * stored or logged here, since what goes through may be about somebody's health. The bank only has our own lines.
  *
- * Under `/v1/training` is the one thing that is kept: what the plans are made of, for each account.
+ * What is kept is under `/v1/training` and `/v1/food`: what the plans and the diet are made of, for each account.
  */
 export function createApp(
   config: Config,
@@ -77,6 +79,8 @@ export function createApp(
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
   const push = new Push(config);
   const coach = new Coach(config, store, (person, title, body) => push.send(title, body, person), now);
+
+  const dietitian = new Dietitian(config, store, (person, title, body) => push.send(title, body, person), now);
 
   const app = new Hono<{ Variables: { person: string } }>();
 
@@ -124,7 +128,14 @@ export function createApp(
     return c.json({ ok: true });
   });
 
-  app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), (person) => push.forget(person)));
+  app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), {
+    changed: (person, athlete) => dietitian.learned(person, athlete),
+    forget: (person) => {
+      dietitian.forget(person);
+      push.forget(person);
+    },
+  }));
+  app.route("/v1/food", food(store, dietitian, new Quota(config.DAILY_MEALS), new Quota(config.DAILY_DIETS)));
   app.route("/v1/exercises", sprites(config.SPRITES));
 
   /** Sends a request on and streams the answer back as it comes. */

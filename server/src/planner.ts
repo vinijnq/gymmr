@@ -1,19 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CATALOG, type Exercise, exercise, type Limits, MUSCLE_NAMES, refusal } from "./catalog";
+import type { Weight } from "../food/ferramentas/ferramentas";
 import type { Config } from "./config";
 import {
-  addDays, type Athlete, bodyWeight, DAYS, equipmentOf, type Evolution, fact, type Item, limitsFor, type Log, mondayOf, type Month, trainingDays,
+  addDays, type Athlete, DAYS, equipmentOf, type Evolution, fact, type Item, limitsFor, type Log, mondayOf, type Month, trainingDays,
   type Week, weekday, type Workout,
 } from "./data";
 import { type Message, shape, type Tool, work } from "./mistral";
 import { exerciseNumbers, minutesOf, type MuscleWeek, round, startingNumbers, strongest } from "./numbers";
+import { bodyOn, weightWords } from "./weight";
 
 export const WEEKS = 4;
 
 /** Everything the AI gets to know before it plans. */
 export type Facts = {
   athlete: Athlete;
+  /** Every time on the scale, from the oldest on. */
+  weights: Weight[];
+  /** Whether this person is better off without numbers about their body. Then nothing about weight goes to the AI. */
+  numbersOff: boolean;
+  /** Where the diet is headed, as `PHASES` calls it. */
+  phase?: string;
   /** The last months of workouts, from the oldest on. */
   logs: Log[];
   muscles: (MuscleWeek & { week: string })[];
@@ -39,7 +47,7 @@ class Room {
     this.limits = limitsFor(facts.athlete, recent.flatMap((log) => log.pains.map((pain) => pain.place)));
     this.equipment = equipmentOf(facts.athlete);
     this.allowed = CATALOG.filter((one) => !this.refusal(one));
-    this.best = strongest(facts.athlete, facts.logs);
+    this.best = strongest(facts.athlete, facts.logs, bodyOn(facts.athlete, facts.weights));
     this.week = trainingDays(facts.athlete);
   }
 
@@ -116,6 +124,7 @@ class Room {
   brief(): string {
     const { athlete, logs, muscles, months, today } = this.facts;
     const known = Object.fromEntries(USEFUL.flatMap((id) => {
+      if (this.facts.numbersOff && WEIGHT.includes(id)) return [];
       const value = fact(athlete, id);
       return value === undefined ? [] : [[athlete.profile.facts[id]!.sure ? id : `${id} (palpite)`, value]];
     }));
@@ -125,10 +134,11 @@ class Room {
     return [
       `CATÁLOGO (só estes existem, e todos cabem na academia e nos limites da pessoa)\nid | nome | trabalha | ajuda | carga\n${this.allowed.map(line).join("\n")}`,
       `PESSOA: ${JSON.stringify(known)}`,
+      bodyWords(this.facts),
       `LIMITES QUE O APP NÃO SABE CONFERIR (tu cuida): ${this.limits.unclear.join("; ") || "nenhum"}`,
       `CARGAS QUE A PESSOA DISSE NO COMEÇO\n${startingNumbers(athlete).join("\n") || "nenhuma"}`,
       `MESES ANTERIORES\n${past.join("\n") || "nenhum, este é o primeiro"}`,
-      `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyWeight(athlete)).join("\n") || "ainda não treinou pelo app"}`,
+      `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyOn(athlete, this.facts.weights)).join("\n") || "ainda não treinou pelo app"}`,
       `SÉRIES POR MÚSCULO EM CADA SEMANA\n${muscleWords(muscles, addDays(today, -56)) || "nada ainda"}`,
       `HOJE: ${DAYS[weekday(today)]}, ${today}. A pessoa treina ${this.week.times} vezes por semana, tem ${this.week.minutes} minutos e pode em: ${this.week.days.map((day) => DAYS[day]).join(", ")}.`,
     ].join("\n\n");
@@ -144,9 +154,19 @@ const line = (one: Exercise) => `${one.id} | ${one.name} | ${names(one.main)} | 
 
 /** What of the profile matters to training. The rest stays out of it. */
 const USEFUL = [
-  "goals", "age", "sex", "weightKg", "heightCm", "targetWeightKg", "targetMonth", "trainingMonths", "pausedMonths", "injuries", "surgeries", "avoids",
+  "goals", "age", "sex", "heightCm", "targetWeightKg", "targetMonth", "trainingMonths", "pausedMonths", "injuries", "surgeries", "avoids",
   "clearance", "priorityMuscles", "loves", "hates", "split", "worked", "didNotWork", "sleepHours", "sports", "job", "whyNow", "quitBefore", "tone",
 ];
+
+/** What says something about somebody's weight, even without saying how much it is. */
+const WEIGHT = ["heightCm", "targetWeightKg", "targetMonth"];
+
+const PHASE_NAMES: Record<string, string> = { cut: "perdendo gordura (cut)", bulk: "ganhando massa (bulk)", manutencao: "manutenção", recomposicao: "recomposição" };
+
+function bodyWords({ athlete, weights, numbersOff, phase, today }: Facts): string {
+  if (numbersOff) return "PESO: esta pessoa não usa número de corpo no app. Não fala de peso, caloria nem de emagrecer ou engordar.";
+  return `PESO: ${weightWords(athlete, weights, today)}.${phase ? `\nDIETA: ${PHASE_NAMES[phase] ?? phase}.` : ""}`;
+}
 
 function muscleWords(weeks: (MuscleWeek & { week: string })[], since: string): string {
   const all = new Map<string, string[]>();
@@ -232,6 +252,7 @@ COMO MONTAR
 - Iniciante ou parado há meses: poucos exercícios, movimentos simples, volume baixo, corpo todo ou superior e inferior. Mais séries só com mais estrada.
 - Exercício composto antes do isolado. O que a pessoa ama entra quando couber, o que ela odeia fica de fora se tiver outro que sirva.
 - As 4 semanas progridem, com quase os mesmos exercícios pra dar pra comparar: a carga ou as repetições sobem até a terceira, e a quarta alivia se a pessoa vem cansada, ou aperta se ela está sobrando.
+- O peso é a média da semana e a tendência, porque a balança de um dia só mostra água. Quem está perdendo peso segura a carga e recupera pior, então não empilha série. Quem está ganhando aguenta mais. Carga que cai junto com o peso caindo rápido pede treino mais curto, não mais.
 - Mês novo continua do anterior: sobe o que respondeu, muda o que travou, e troca parte dos exercícios quando fizer sentido.
 - O treino tem que caber no tempo da pessoa, contando o descanso. Quem já treina há mais de seis meses usa o tempo que tem, uns 80 a 100% dele. O app conta 1 minuto por exercício pra se ajeitar, mais 4 segundos por repetição, mais o descanso de cada série.
 - "trocas" são um ou dois exercícios pro mesmo músculo, de preferência com outro aparelho, pra quando ele estiver ocupado. Com a carga certa pra eles, não a mesma.
@@ -395,8 +416,8 @@ export async function reviewMonth(config: Config, facts: Facts, month: Month, mu
       { role: "system", content: RULES },
       {
         role: "user",
-        content: `MÊS ${month.number}, "${month.title}": ${month.why}\n\nTREINOS: ${logs.filter((log) => log.end !== "Stopped").length} de ${month.weeks.flatMap((week) => week.workouts).length}\n` +
-          `MÚSCULOS: ${evolutionWords(muscles)}\n\nEXERCÍCIOS\n${exerciseNumbers(logs, bodyWeight(facts.athlete)).join("\n")}\n\n` +
+        content: `MÊS ${month.number}, "${month.title}": ${month.why}\n\n${bodyWords(facts)}\n\nTREINOS: ${logs.filter((log) => log.end !== "Stopped").length} de ${month.weeks.flatMap((week) => week.workouts).length}\n` +
+          `MÚSCULOS: ${evolutionWords(muscles)}\n\nEXERCÍCIOS\n${exerciseNumbers(logs, bodyOn(facts.athlete, facts.weights)).join("\n")}\n\n` +
           "TAREFA: conta pra pessoa como foi o mês e chama fechar_mes. O que mais evoluiu com o número, o que ficou pra trás, e o que o próximo mês vai fazer sobre isso. Até quatro frases, sem inventar número.",
       },
     ],

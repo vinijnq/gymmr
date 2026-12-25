@@ -126,7 +126,11 @@ private fun RulerAnswer(label: String, kind: Number, value: Double?, accent: Col
 private fun SeveralAnswer(kind: Choices<*>, value: List<*>?, accent: Color, ready: String, onAnswer: (Any) -> Unit) {
     var picked by remember(kind) { mutableStateOf(value.orEmpty()) }
     Column {
-        Chips<Any>(kind.options, { (it as Option).label }, { it in picked }, accent) { picked = picked.toggle(it, kind.max) }
+        Chips<Any>(kind.options, { (it as Option).label }, { it in picked }, accent) {
+            // "Nenhuma" and something else cannot both be true.
+            fun none(one: Any?) = (one as? Option)?.name == "None"
+            picked = if (none(it)) listOf(it) else picked.filterNot(::none).toggle(it, kind.max)
+        }
         Ready(ready, enabled = picked.isNotEmpty()) { onAnswer(picked) }
     }
 }

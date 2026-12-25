@@ -52,6 +52,10 @@ const Env = z.object({
   DAILY_LISTEN_SECONDS: quota(1_800),
   // Months somebody can ask for. Each one is a long answer at the highest effort.
   DAILY_PLANS: quota(6),
+  // Times somebody can tell the AI what they ate, corrections included. Each is a few short answers at the lowest effort.
+  DAILY_MEALS: quota(60),
+  // Diets made, talked over and reviewed. Making one is a long answer at the highest effort.
+  DAILY_DIETS: quota(10),
 });
 
 export type Config = z.infer<typeof Env>;
