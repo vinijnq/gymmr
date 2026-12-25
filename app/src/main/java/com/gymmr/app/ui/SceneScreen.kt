@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.sp
  * [footer] stays in reach at the bottom.
  *
  * @param sun how high it stands, which is how screens say how far along somebody is.
+ * @param tall a fixed height for the landscape, for screens with the logo in the [bar], which needs clear sky.
  * @param id changes when the content becomes another page, which starts from the top again.
  */
 @Composable
@@ -52,6 +54,7 @@ fun SceneScreen(
     id: Any,
     bar: @Composable RowScope.() -> Unit,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    tall: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val ground by animateColorAsState(Color(scene.front), tween(700), label = "ground")
@@ -61,7 +64,7 @@ fun SceneScreen(
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             // Without room for both, the answers win over the view.
             val spare = maxHeight / LocalDensity.current.fontScale
-            val view = if (spare < 520.dp) 84.dp else (maxHeight * 0.27f).coerceAtMost(260.dp)
+            val view = tall ?: if (spare < 520.dp) 84.dp else (maxHeight * 0.27f).coerceAtMost(260.dp)
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 key(id) {
                     val scroll = rememberScrollState()

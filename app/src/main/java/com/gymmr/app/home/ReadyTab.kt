@@ -55,7 +55,7 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
     SceneScreen(
         scene = Scene.Sunset,
         actor = if (gym.saved) Actor.Athlete else Actor.Dog,
-        sun = if (gym.saved) 1f else 0.45f,
+        sun = if (gym.saved) 0.2f else 0f,
         title = when {
             gym.saved -> "Pronto pra montar o treino"
             tab == Tab.Training -> "Teu treino vai morar aqui"
@@ -67,6 +67,7 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
             "Me diz que aparelhos ela tem e eu monto o treino com o que existe lá."
         },
         id = tab,
+        tall = 276.dp,
         bar = { AccountBar(account, actions.onSignOut, actions.onErase) },
     ) {
         if (profile[Fields.Clear] == Clearance.NeedsDoctor) {

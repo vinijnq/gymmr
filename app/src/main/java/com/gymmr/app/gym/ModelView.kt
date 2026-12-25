@@ -1,6 +1,7 @@
 package com.gymmr.app.gym
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.res.AssetManager
 import android.util.Log
 import android.view.Choreographer
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.gymmr.app.BuildConfig
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.IndirectLight
@@ -52,6 +54,27 @@ private val canRender: Boolean by lazy {
 }
 
 /**
+ * Remembers whether 3D ever took the app down on this phone. When a driver refuses a shader Filament aborts
+ * the process, and nothing can catch that. So a note is left before the first frame and taken away once a
+ * model is on screen: finding it there when starting means the last try ended the app, and the pictures stay.
+ */
+internal class Attempt(context: Context) {
+    private val notes = context.getSharedPreferences("model-view", Context.MODE_PRIVATE)
+
+    // Per version, so an update gets another chance.
+    private val key = "trying-${BuildConfig.VERSION_CODE}"
+    val allowed = !notes.getBoolean(key, false)
+
+    /** Written right away, because the process may be gone before a background write happens. */
+    @SuppressLint("ApplySharedPref")
+    fun begin() {
+        notes.edit().putBoolean(key, true).commit()
+    }
+
+    fun survived() = notes.edit().remove(key).apply()
+}
+
+/**
  * A piece of equipment turning slowly in the light of the sunset, over whatever is behind it.
  *
  * @param nudge extra turn in degrees, for the model to follow the finger.
@@ -60,7 +83,10 @@ private val canRender: Boolean by lazy {
 @Composable
 fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     if (!canRender) return
-    val assets = LocalContext.current.assets
+    val app = LocalContext.current.applicationContext
+    val assets = app.assets
+    val attempt = remember { Attempt(app) }
+    if (!attempt.allowed) return
     val shown by rememberUpdatedState(onShown)
     var studio by remember { mutableStateOf<Studio?>(null) }
 
@@ -68,6 +94,7 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
         factory = { context ->
             TextureView(context).also {
                 it.isOpaque = false
+                attempt.begin()
                 studio = Studio(it, nudge)
             }
         },
@@ -80,15 +107,19 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
     val here = studio ?: return
     LifecycleStartEffect(here) {
         here.play()
-        onStopOrDispose { here.pause() }
+        onStopOrDispose {
+            here.pause()
+            attempt.survived()
+        }
     }
     LaunchedEffect(here, item) {
         shown(false)
         val model = withContext(Dispatchers.IO) { assets.model(item) } ?: return@LaunchedEffect
         here.show(model, item.turn)
-        // Give it a couple of frames to be really there.
-        delay(120)
+        // Really drawn, not just asked for: shaders compile with the first frames.
+        here.drawn(3)
         shown(true)
+        attempt.survived()
     }
 }
 
@@ -116,6 +147,7 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
     private var playing = false
     private var start = 0L
     private var turn = 0f
+    private var rendered = 0
 
     init {
         viewer.cameraFocalLength = 60f
@@ -125,7 +157,8 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
             clear = true
             clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
-        viewer.view.antiAliasing = View.AntiAliasing.FXAA
+        // Multisampling below already smooths the edges.
+        viewer.view.antiAliasing = View.AntiAliasing.NONE
         viewer.view.multiSampleAntiAliasingOptions = viewer.view.multiSampleAntiAliasingOptions.apply { enabled = true }
         viewer.view.ambientOcclusionOptions = viewer.view.ambientOcclusionOptions.apply { enabled = true }
 
@@ -199,11 +232,19 @@ private class Studio(view: TextureView, private val nudge: () -> Float) : Choreo
         choreographer.removeFrameCallback(this)
     }
 
+    /** Waits until [frames] more frames went all the way through the driver. */
+    suspend fun drawn(frames: Int) {
+        val until = rendered + frames
+        while (rendered < until) delay(32)
+        engine.flushAndWait()
+    }
+
     override fun doFrame(frameTimeNanos: Long) {
         if (!playing) return
         choreographer.postFrameCallback(this)
         place()
         viewer.render(frameTimeNanos)
+        rendered++
     }
 
     /** Fits the model whichever way it faces, and turns it back and forth around its best side. */
