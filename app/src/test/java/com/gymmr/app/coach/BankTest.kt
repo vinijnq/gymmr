@@ -27,20 +27,25 @@ class BankTest {
     /** What the coach may open a conversation with, for everybody the screens can describe. */
     private fun openers(): List<String> {
         fun about(field: com.gymmr.app.athlete.Field<*>, profiles: List<Profile>) =
-            profiles.mapNotNull { profile -> hunches(profile).find { it.field == field }?.opener }
+            // Half of a question that goes in pairs may be settled already.
+            profiles.flatMap { profile -> listOf(profile, profile.skip(Fields.WhyNow), profile.skip(Fields.QuitBefore), profile.skip(Fields.DidNotWork)) }
+                .mapNotNull { profile -> plan(profile).find { field in it.fields }?.opener }
         val pains = BodyPart.entries.filter { it.one != null }.flatMap { part -> if (part.sided) Side.entries.map(part::name) else listOf(part.name(null)) }
         val hates = Muscle.entries.flatMap { muscle ->
             Exercises.map { Profile().with(Fields.Priority, listOf(muscle)).with(Fields.Hates, listOf(it.name)) }
         }
         val strong = Profile().with(Fields.Experience, 24.0).with(Fields.Weight, 100.0).with(Fields.Goals, listOf(Goal.GetStronger))
             .with(Fields.CurrentLifts, listOf(Lift(BigLift.BenchPress, 40.0, 8)))
-        return about(Fields.WhyNow, listOf(Profile())) +
+        val chat = Fields.Chat.map { it.id }.toSet()
+        val hurt = Profile().with(Fields.Injuries, listOf("Joelho, dói correndo")).with(Fields.Avoids, emptyList())
+        return about(Fields.WhyNow, listOf(Profile(), Profile().with(Fields.Experience, 6.0))) +
             about(Fields.Avoids, pains.map { Profile().with(Fields.Injuries, listOf(it)) } + hates) +
             about(Fields.QuitBefore, ((3..24) + listOf(30, 36, 48, 60)).map { Profile().with(Fields.Paused, it.toDouble()) }) +
             about(Fields.QuitBefore, (5..7).map { Profile().with(Fields.TimesPerWeek, it.toDouble()).with(Fields.Experience, 0.0) }) +
             about(Fields.Sports, (6..12).map { Profile().with(Fields.Sleep, it / 2.0) }) +
             about(Fields.DidNotWork, listOf(strong)) +
             about(Fields.Worked, listOf(12, 18, 24, 36, 48, 60, 72, 84, 96, 120, 180, 240).map { Profile().with(Fields.Experience, it.toDouble()) }) +
+            listOf(Profile(), hurt).flatMap { plan(it, later = true) + plan(it, asked = chat, later = true) }.map { it.opener } +
             Fields.All.map { it.question }
     }
 

@@ -27,6 +27,9 @@ import kotlinx.serialization.json.putJsonObject
  */
 sealed class Kind<T : Any> {
     abstract val schema: JsonObject
+
+    /** What [read] takes, in words, for the AI to fix what was refused. */
+    abstract val expects: String
     abstract fun read(json: JsonElement): T?
     abstract fun write(value: T): JsonElement
     abstract fun say(value: T): String
@@ -46,6 +49,8 @@ class Number(
         put("minimum", range.start)
         put("maximum", range.endInclusive)
     }
+
+    override val expects = "um número de ${range.start.formatted()} a ${range.endInclusive.formatted()}, sem aspas"
 
     fun snap(value: Double) = ((value / step).roundToInt() * step).coerceIn(range)
 
@@ -71,6 +76,7 @@ private val JsonElement.text get() = (this as? JsonPrimitive)?.takeIf { it.isStr
 
 class Choice<T : Option>(val options: List<T>) : Kind<T>() {
     override val schema = buildJsonObject { oneOf(options) }
+    override val expects = "uma destas: ${options.joinToString { it.name }}"
     override fun read(json: JsonElement) = options.find { it.name == json.text }
     override fun write(value: T) = JsonPrimitive(value.name)
     override fun say(value: T) = value.label
@@ -82,6 +88,8 @@ class Choices<T : Option>(val options: List<T>, val max: Int) : Kind<List<T>>() 
         put("type", "array")
         putJsonObject("items") { oneOf(options) }
     }
+
+    override val expects = "uma lista de 1 a $max destas, a principal primeiro: ${options.joinToString { it.name }}"
 
     override fun read(json: JsonElement): List<T>? = (json as? JsonArray)
         ?.map { item -> options.find { it.name == item.text } ?: return null }
@@ -98,6 +106,21 @@ class Words(val none: String) : Kind<List<String>>() {
         putJsonObject("items") { put("type", "string") }
     }
 
+    override val expects = "uma lista de textos curtos, ou [] se a pessoa disse que não tem"
+
+    /**
+     * Adds to what is there. More about the same thing takes its place: "Joelho" gives way to "Joelho, dói
+     * correndo".
+     */
+    fun merge(old: List<String>, new: List<String>) = new.fold(old) { all, item ->
+        val same = all.indexOfFirst { it.contains(item, ignoreCase = true) || item.contains(it, ignoreCase = true) }
+        when {
+            same < 0 -> all + item
+            item.length > all[same].length -> all.toMutableList().also { it[same] = item }
+            else -> all
+        }
+    }.take(MAX_WORDS)
+
     override fun read(json: JsonElement): List<String>? = (json as? JsonArray)
         ?.map { it.text?.trim()?.take(MAX_LENGTH) ?: return null }
         ?.filter { it.isNotEmpty() }?.distinctBy { it.lowercase(Portuguese) }?.take(MAX_WORDS)
@@ -113,6 +136,7 @@ class Words(val none: String) : Kind<List<String>>() {
 
 data object Note : Kind<String>() {
     override val schema = buildJsonObject { put("type", "string") }
+    override val expects = "uma frase curta"
     override fun read(json: JsonElement) = json.text?.trim()?.take(240)?.takeIf { it.isNotEmpty() }
     override fun write(value: String) = JsonPrimitive(value)
     override fun say(value: String) = value
@@ -124,6 +148,8 @@ class Deadline(private val now: () -> YearMonth = YearMonth::now) : Kind<YearMon
         put("type", "string")
         put("description", "Mês no formato AAAA-MM")
     }
+
+    override val expects = "um mês depois do atual e até daqui a três anos, no formato AAAA-MM"
 
     override fun read(json: JsonElement) = try {
         json.text?.let(YearMonth::parse)?.takeIf { it > now() && it <= now().plusYears(3) }
@@ -152,6 +178,8 @@ data object Week : Kind<List<Availability>>() {
         put("description", "Sete itens, de segunda a domingo")
         putJsonObject("items") { oneOf(Availability.entries) }
     }
+
+    override val expects = "sete itens, de segunda a domingo, cada um ${Availability.entries.joinToString(" ou ") { it.name }}"
 
     override fun read(json: JsonElement): List<Availability>? = (json as? JsonArray)?.takeIf { it.size == 7 }
         ?.map { day -> Availability.entries.find { it.name == day.text } ?: return null }
@@ -189,6 +217,8 @@ data object Lifts : Kind<List<Lift>>() {
             put("additionalProperties", false)
         }
     }
+
+    override val expects = "uma lista com exercise (${BigLift.entries.joinToString { it.name }}), kg de 0 a 500 e reps de 1 a 50. Sem carga ou sem repetições, não anota"
 
     override fun read(json: JsonElement): List<Lift>? = (json as? JsonArray)?.map { item ->
         val lift = item as? JsonObject ?: return null

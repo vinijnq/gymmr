@@ -45,7 +45,8 @@ const Env = z.object({
   SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   // Where the coach's own lines are kept once somebody heard them.
   BANK_FOLDER: z.string().default("data/voice"),
-  // Per person and per day. An onboarding takes around 7 turns, a thousand characters and 2 minutes.
+  // Per person and per day. An onboarding takes around 15 turns, since each answer is noted,
+  // answered and sometimes answered again, a thousand characters and 2 minutes.
   DAILY_TURNS: quota(1_000),
   DAILY_SPEECH_CHARS: quota(30_000),
   DAILY_LISTEN_SECONDS: quota(1_800),

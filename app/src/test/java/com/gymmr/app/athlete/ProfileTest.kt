@@ -49,6 +49,19 @@ class ProfileTest {
         assertEquals(5.0, profile.learn(Fields.Sleep, json("5"), sure = true)?.get(Fields.Sleep))
     }
 
+    /** "It worked to train at lunch" is not "I train at lunch now". */
+    @Test
+    fun whatIsSettledOnlyChangesWhenItIsTakenBack() {
+        val profile = Profile().with(Fields.Time, TimeOfDay.Night).with(Fields.Goals, listOf(Goal.GetStronger)).with(Fields.Loves, listOf("Supino"))
+        assertTrue("replaces" in (profile.take(Fields.Time, json("\"Midday\""), sure = true) as Learning.Refused).why)
+        assertEquals(TimeOfDay.Midday, (profile.take(Fields.Time, json("\"Midday\""), sure = true, replace = true) as Learning.Kept).profile[Fields.Time])
+        val both = (profile.take(Fields.Goals, json("""["GainMuscle"]"""), sure = true) as Learning.Kept).profile
+        assertEquals(listOf(Goal.GetStronger, Goal.GainMuscle), both[Fields.Goals])
+        assertTrue(both.take(Fields.Goals, json("""["FeelGood"]"""), sure = true) is Learning.Refused)
+        assertTrue(profile.take(Fields.Loves, json("[]"), sure = true) is Learning.Refused)
+        assertEquals(Learning.Known, profile.take(Fields.Loves, json("""["supino"]"""), sure = true))
+    }
+
     @Test
     fun aGuessStaysAGuessUntilConfirmed() {
         val guessed = Profile().learn(Fields.Minutes, json("70"), sure = false)!!
@@ -60,17 +73,18 @@ class ProfileTest {
     fun anUnhealthyTargetIsNotTakenDown() {
         val profile = Profile().with(Fields.Height, 168.0)
         assertNull(profile.learn(Fields.TargetWeight, json("45"), sure = true))
+        assertTrue(profile.take(Fields.TargetWeight, json("45"), sure = true) is Learning.Unhealthy)
         assertNotNull(profile.learn(Fields.TargetWeight, json("60"), sure = true))
     }
 
     @Test
     fun onlyQuestionsThatMakeSenseAreMissing() {
         val beginner = Profile().with(Fields.Experience, 0.0)
-        assertFalse(Fields.CurrentLifts in beginner.missing)
-        assertFalse(Fields.Clear in beginner.missing)
-        assertTrue(Fields.Clear in beginner.with(Fields.Injuries, listOf("Joelho")).missing)
-        assertFalse(Fields.Sleep in beginner.skip(Fields.Sleep).missing)
-        assertTrue(Fields.Sleep in beginner.skip(Fields.Sleep).askAgain().missing)
+        assertFalse(Fields.CurrentLifts in beginner.missing())
+        assertFalse(Fields.Clear in beginner.missing())
+        assertTrue(Fields.Clear in beginner.with(Fields.Injuries, listOf("Joelho")).missing())
+        assertFalse(Fields.Sleep in beginner.skip(Fields.Sleep).missing())
+        assertTrue(Fields.Sleep in beginner.skip(Fields.Sleep).askAgain().missing())
     }
 
     @Test

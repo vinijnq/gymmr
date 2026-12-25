@@ -41,9 +41,10 @@ import com.gymmr.app.coach.Brain
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.Learned
-import com.gymmr.app.coach.Turn
+import com.gymmr.app.coach.Checked
+import com.gymmr.app.coach.Notes
+import com.gymmr.app.coach.Person
 import com.gymmr.app.coach.Voice
-import com.gymmr.app.coach.isBareNo
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Has
 import com.gymmr.app.onboarding.Stage
@@ -85,15 +86,26 @@ class OnboardingTest {
     private val brain = ScriptedBrain()
     private val voice = FakeVoice()
 
+    /** What the AI makes of one message. */
+    private class Turn(
+        val say: String, val learned: List<Learned> = emptyList(), val replaces: Set<String> = emptySet(), val unknown: List<String> = emptyList(),
+        val stop: Boolean = false,
+    )
+
     /** Answers in order. With nothing left to say it is out of reach. */
     private class ScriptedBrain : Brain {
         val turns = ArrayDeque<Turn>()
         val heard = mutableListOf<String?>()
-        override suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
+        val checked = mutableListOf<Checked>()
+        override suspend fun turn(
+            profile: Profile, conversation: Conversation, checked: Checked?, guess: Checked?, keep: (Notes) -> Checked,
+            onSay: (String) -> Unit, onSaid: (String) -> Unit,
+        ): String {
             heard += conversation.lines.lastOrNull()?.text
             val turn = turns.removeFirstOrNull() ?: throw IOException("Offline")
+            this.checked += checked ?: keep(Notes(turn.learned, turn.replaces, turn.unknown, stop = turn.stop))
             onSaid(turn.say)
-            return turn
+            return turn.say
         }
     }
 
@@ -269,12 +281,12 @@ class OnboardingTest {
     }
 
     private fun chat(prefix: String) {
-        store.profile = quickAnswers().with(Fields.Injuries, listOf("Ombro direito, dói no treino"))
+        // Everything the screens ask, but for two things the chat then picks up.
+        store.profile = Person.screens(pains = listOf("Ombro direito, dói no treino")).without(Fields.Experience).without(Fields.Minutes)
         store.stage = Stage.Notice
         brain.turns += Turn(
             "O ombro te parou, entendi. Ele dói em algum movimento?",
-            listOf(fact("trainingMonths", "24"), fact("injuries", """["Ombro"]""")),
-            asking = "injuries", replies = listOf("Acima da cabeça", "No supino", "Não dói mais"),
+            listOf(fact("trainingMonths", "24"), fact("injuries", """["Ombro direito, desde agosto"]""")),
         )
         open()
         tap("Aceito, bora conversar")
@@ -292,12 +304,14 @@ class OnboardingTest {
     fun oneAnswerFillsInTwoFieldsAndPullsTheNextQuestion() {
         chat("chat")
         assertEquals(24.0, saved.profile[Fields.Experience])
-        assertEquals(listOf("Ombro"), saved.profile[Fields.Injuries])
+        assertEquals(listOf("Ombro direito, dói no treino, desde agosto"), saved.profile[Fields.Injuries])
         assertEquals(2, voice.said.size)
+        // It was asked and not answered, so it is still what the question is about.
+        assertEquals(listOf("avoids"), saved.conversation.asking)
 
         // A field with a few answers is picked right there, with no need for the AI to read it.
-        brain.turns += Turn("Anotado. Quanto tempo tu tem por treino?", listOf(fact("injuries", """["Ombro, dói acima da cabeça"]""")), asking = "minutes")
-        brain.turns += Turn("Uma hora rende bem. Quantas horas tu dorme?", asking = "sleepHours")
+        brain.turns += Turn("Anotado. Quanto tempo tu tem por treino?", listOf(fact("avoids", """["Desenvolvimento"]""")))
+        brain.turns += Turn("Uma hora rende bem. E o que te trouxe pra cá?")
         tap("Acima da cabeça")
         compose.onNodeWithText("60 minutos").performScrollTo().performClick()
         assertEquals(60.0, saved.profile[Fields.Minutes])
@@ -314,7 +328,7 @@ class OnboardingTest {
         Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Seis horas é pouco pra crescer. E o trabalho, é mais sentado?", listOf(fact("sleepHours", "6")), asking = "job")
+        brain.turns += Turn("Seis horas é pouco pra crescer. O que te trouxe pra cá?", listOf(fact("sleepHours", "6")))
         open()
         compose.mainClock.autoAdvance = false
         tapLabel("Falar")
@@ -329,41 +343,25 @@ class OnboardingTest {
         assertEquals(6.0, saved.profile[Fields.Sleep])
     }
 
+    /** Whoever leaves early finds what is missing first thing in the summary, and can answer it there. */
     @Test
-    fun theCoachNeverLeavesASilence() {
-        store.profile = quickAnswers()
+    fun stoppingEarlyLeavesTheRestInTheSummary() {
+        store.profile = Person.screens()
         store.stage = Stage.Chat
-        brain.turns += Turn("Entendi, saúde em primeiro lugar.", listOf(fact("whyNow", "\"Saúde\"")))
+        brain.turns += Turn("Fechou, o que faltou tu completa no resumo.", stop = true)
         open()
-        tap("Por saúde")
-        val next = saved.profile.missing.first()
-        compose.onNodeWithText(next.question).assertIsDisplayed()
-        assertEquals(next.id, saved.conversation.asking)
-
-        // What came up once does not come up again, even without an answer.
-        brain.turns += Turn("Tranquilo.")
-        compose.onNode(hasSetTextAction()).performTextInput("sei lá")
+        compose.onNodeWithText("Faltam", substring = true).assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("tenho que ir")
         tapLabel("Enviar")
-        assertNotEquals(next.id, saved.conversation.asking)
-    }
-
-    @Test
-    fun aBareNoOnlyAnswersWhatWasAsked() {
-        store.profile = quickAnswers()
-        store.stage = Stage.Chat
-        brain.turns += Turn("Que músculo tu quer priorizar?", asking = "priorityMuscles")
-        brain.turns += Turn("Fechou. Faz outro esporte?", listOf(fact("surgeries", "[]")), asking = "sports")
-        brain.turns += Turn("Fechou. E alguma cirurgia?", listOf(fact("sports", "[]")), asking = "surgeries")
-        open()
-        tap("Por saúde")
-        listOf("nada", "não").forEach {
-            compose.onNode(hasSetTextAction()).performTextInput(it)
-            tapLabel("Enviar")
-        }
-        assertFalse(saved.profile.has(Fields.Surgeries))
-        assertEquals(emptyList<String>(), saved.profile[Fields.Sports])
-        listOf("Não, nada", "nenhuma!", "não tenho").forEach { assertTrue(it, it.isBareNo()) }
-        listOf("não sei", "não, mas operei o joelho", "nada de perna").forEach { assertFalse(it, it.isBareNo()) }
+        compose.onNodeWithText("Responder o que falta").assertIsDisplayed()
+        snap("chat-stopped")
+        tap("Ver meu resumo")
+        compose.onNodeWithText("Ficaram faltando", substring = true).assertIsDisplayed()
+        snap("summary-missing")
+        tap("Divisão que já fez")
+        tap("ABC")
+        assertEquals("ABC", saved.profile.say(Fields.PastSplit))
+        compose.onNodeWithText("Outros esportes").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -380,7 +378,7 @@ class OnboardingTest {
     fun warningSignsGetTheSameAdviceWhateverTheAiSays() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Entendi. Quanto tempo tu tem por treino?", asking = "minutes")
+        brain.turns += Turn("Entendi. Quanto tempo tu tem por treino?")
         open()
         compose.onNode(hasSetTextAction()).performTextInput("às vezes sinto uma pressão no peito")
         tapLabel("Enviar")

@@ -40,7 +40,7 @@ import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
-import com.gymmr.app.coach.hunches
+import com.gymmr.app.coach.plan
 import com.gymmr.app.gym.GymInvite
 import com.gymmr.app.gym.GymScreen
 import com.gymmr.app.ui.Actor
@@ -310,7 +310,7 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            remember(profile) { hunches(profile).take(3) }.forEach { hunch ->
+            remember(profile) { plan(profile).take(3) }.forEach { hunch ->
                 Row(
                     Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, Colors.Border, CardShape).padding(16.dp, 13.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

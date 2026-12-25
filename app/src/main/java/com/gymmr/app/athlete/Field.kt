@@ -99,6 +99,7 @@ object Fields {
     val Clear = Field(
         "clearance", Topic.Limits, "Liberação médica", Choice(Clearance.entries), "Algum médico já te liberou pra treinar?",
         "Pergunta se tiver lesão, cirurgia, dor ou doença. NeedsDoctor se algo que contou pede médico antes.",
+        essential = true,
     )
     val Avoids = Field(
         "avoids", Topic.Limits, "Movimentos que evita", Words("Nenhum"), "Tem algum movimento que tu evita?",

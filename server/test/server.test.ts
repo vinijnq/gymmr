@@ -153,6 +153,14 @@ test("only our own functions go through, and phones from before them still work"
   expect(seen.at(-1)?.body).toMatchObject({ messages, tool_choice: "none" });
 });
 
+test("the name of a cache goes through, and one that could be about a person does not", async () => {
+  const url = `${api}/v1/chat/completions`;
+  await post(url, { ...chat, prompt_cache_key: "gymmr-notes" }, token);
+  expect(seen.at(-1)?.body).toMatchObject({ prompt_cache_key: "gymmr-notes" });
+  expect((await post(url, { ...chat, prompt_cache_key: "rafa@example.com" }, token)).status).toBe(200);
+  expect(JSON.stringify(seen.at(-1)?.body)).not.toContain("rafa");
+});
+
 test("quotas run out", async () => {
   const url = start({ DAILY_TURNS: "2" });
   const session = await devToken(url);

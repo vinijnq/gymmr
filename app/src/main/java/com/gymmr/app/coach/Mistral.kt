@@ -65,11 +65,16 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
      * Streams an answer: text, which [onText] gets as it is written, and calls to [tools], which come whole
      * at the end. Thinking is left out.
      *
+     * @param cache a name for the requests that start the same way, so that Mistral reads that part only once. It is
+     * the same for everybody and never says anything about anybody.
      * @param choice `auto` leaves it to the model, `any` makes it call a tool and `none` keeps it to text.
      * @param parallel whether it may call several tools at once.
      * @param onText everything written so far, and whether that is all of it.
      */
-    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", parallel: Boolean = false, onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
+    suspend fun chat(
+        messages: JsonArray, tools: JsonArray, choice: String = "auto", parallel: Boolean = false, cache: String? = null,
+        onText: (String, Boolean) -> Unit = { _, _ -> },
+    ): Reply {
         val body = buildJsonObject {
             put("model", CHAT_MODEL)
             // The least there is: the model always thinks, and somebody is waiting.
@@ -80,6 +85,7 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
             put("tools", tools)
             put("tool_choice", choice)
             put("parallel_tool_calls", parallel)
+            cache?.let { put("prompt_cache_key", it) }
         }
         val text = StringBuilder()
         val calls = sortedMapOf<Int, ToolCall>()
