@@ -257,7 +257,7 @@ class Coach(
 
     private companion object {
         const val TAG = "Coach"
-        const val MAX_LENGTH = 1_200
+        const val MAX_LENGTH = 20_000
         const val LOST = "Perdi a conexão com a IA. Dá pra tentar de novo ou seguir sem ela."
     }
 }

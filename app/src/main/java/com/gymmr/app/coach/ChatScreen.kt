@@ -45,11 +45,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -171,25 +174,38 @@ private fun Lines(coach: Coach, modifier: Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.column().padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             conversation.lines.forEachIndexed { index, line ->
-                when (line.speaker) {
-                    Speaker.Coach -> Said(line.text, latest = index == conversation.lines.lastIndex && coach.saying == null)
-                    Speaker.Athlete -> Mine(line)
-                    Speaker.Care -> CareCard(line.text)
+                key(index) {
+                    when (line.speaker) {
+                        Speaker.Coach -> Said(line.text, latest = index == conversation.lines.lastIndex && coach.saying == null)
+                        Speaker.Athlete -> Mine(line)
+                        Speaker.Care -> CareCard(line.text)
+                    }
                 }
             }
             val saying = coach.saying
-            if (saying != null) Said(saying, latest = true) else if (coach.thinking) Thinking()
+            if (saying != null) {
+                // The place the line will have, so that it goes on being written once it becomes one.
+                key(conversation.lines.size) { Said(saying, latest = true, live = true) }
+            } else if (coach.thinking) {
+                Thinking()
+            }
         }
     }
 }
 
 private val CoachStyle = Type.Body.copy(fontSize = 19.sp, lineHeight = 27.sp)
 
+/** @param live whether it is still arriving. It comes a few words at a time, and this lets them flow. */
 @Composable
-private fun Said(text: String, latest: Boolean) {
+private fun Said(text: String, latest: Boolean, live: Boolean = false) {
+    var shown by remember { mutableIntStateOf(if (live) 0 else Int.MAX_VALUE) }
+    LaunchedEffect(text) {
+        while (shown < text.length) withFrameNanos { shown += 1 + (text.length - shown) / 16 }
+    }
     Text(
-        text,
-        Modifier.padding(end = 24.dp).semantics { if (latest) liveRegion = LiveRegionMode.Polite },
+        text.take(shown),
+        // Read out once it is all there, and not again with every letter.
+        Modifier.padding(end = 24.dp).semantics { if (latest && shown >= text.length) liveRegion = LiveRegionMode.Polite },
         CoachStyle.copy(color = if (latest) Colors.White else Colors.Gray),
     )
 }

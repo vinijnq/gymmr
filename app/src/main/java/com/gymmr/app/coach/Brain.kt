@@ -37,30 +37,70 @@ interface Brain {
 }
 
 /** The AI answered, but not with something that can be used. */
-class GarbledAnswer(message: String, cause: Throwable) : IOException(message, cause)
+class GarbledAnswer(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 class MistralBrain(private val mistral: Mistral, private val today: () -> LocalDate = LocalDate::now) : Brain {
 
     override suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
-        val say = SayReader(onSay, onSaid)
-        val answer = StringBuilder()
-        mistral.chat(messages(profile, conversation), Schema) { piece ->
-            answer.append(piece)
-            say.read(answer)
-        }
-        return try {
-            Json.parseToJsonElement(answer.toString()).jsonObject.toTurn()
-        } catch (e: SerializationException) {
-            throw GarbledAnswer("The answer was cut short", e)
-        } catch (e: IllegalArgumentException) {
-            throw GarbledAnswer("The answer does not follow the schema", e)
-        } catch (e: NoSuchElementException) {
-            throw GarbledAnswer("The answer is missing something", e)
+        val messages = messages(profile, conversation)
+        fun hear(text: String, whole: Boolean) = if (whole) onSaid(text) else onSay(text)
+        val reply = mistral.chat(messages, Tools, onText = ::hear)
+        val call = reply.calls.firstOrNull()
+        return when {
+            call != null && reply.text.isNotEmpty() -> call.read(reply.text)
+            // Every now and then one half goes missing. The other one is good, so only what is missing is asked for.
+            call != null -> {
+                val said = mistral.chat(messages.after(call), Tools, choice = "none", onText = ::hear).text
+                if (said.isEmpty()) throw GarbledAnswer("It took notes and said nothing")
+                call.read(said)
+            }
+            reply.text.isNotEmpty() -> {
+                val notes = mistral.chat(messages(profile, conversation, answered = reply.text), Tools, choice = "any").calls.firstOrNull()
+                notes?.read(reply.text) ?: Turn(reply.text)
+            }
+            else -> throw GarbledAnswer("An empty answer")
         }
     }
 
-    /** The rules never change, and what does change goes last, so Mistral can reuse its cache. */
-    private fun messages(profile: Profile, conversation: Conversation): JsonArray = buildJsonArray {
+    private fun ToolCall.read(said: String): Turn = try {
+        Json.parseToJsonElement(arguments).jsonObject.toTurn(said)
+    } catch (e: SerializationException) {
+        throw GarbledAnswer("The notes were cut short", e)
+    } catch (e: IllegalArgumentException) {
+        throw GarbledAnswer("The notes do not follow the schema", e)
+    } catch (e: NoSuchElementException) {
+        throw GarbledAnswer("The notes are missing something", e)
+    }
+
+    /** The same conversation once the notes are taken, for the model to say what it did not. */
+    private fun JsonArray.after(call: ToolCall) = JsonArray(
+        this + buildJsonObject {
+            put("role", "assistant")
+            put("content", "")
+            putJsonArray("tool_calls") {
+                addJsonObject {
+                    put("id", call.id)
+                    put("type", "function")
+                    putJsonObject("function") {
+                        put("name", call.name)
+                        put("arguments", call.arguments)
+                    }
+                }
+            }
+        } + buildJsonObject {
+            put("role", "tool")
+            put("tool_call_id", call.id)
+            put("name", call.name)
+            put("content", "Anotado. Agora fala com a pessoa.")
+        },
+    )
+
+    /**
+     * The rules never change, and what does change goes last, so Mistral can reuse its cache.
+     *
+     * @param answered what the model just said, when only its notes are missing.
+     */
+    private fun messages(profile: Profile, conversation: Conversation, answered: String? = null): JsonArray = buildJsonArray {
         fun message(role: String, content: String) = addJsonObject {
             put("role", role)
             put("content", content)
@@ -71,7 +111,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         said.forEach { line ->
             if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.text)
         }
-        message("user", "${state(profile, conversation)}\n\nMENSAGEM DA PESSOA:\n${last?.text ?: "(a conversa está começando agora)"}")
+        message("user", "${state(profile, conversation)}\n\nMENSAGEM DA PESSOA:\n${last?.text ?: "(a conversa está começando agora)"}" + answered?.let { "\n\nTU JÁ RESPONDEU: $it\nAgora só chama anotar." }.orEmpty())
     }
 
     private fun state(profile: Profile, conversation: Conversation): String {
@@ -86,8 +126,8 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         """.trimIndent()
     }
 
-    private fun JsonObject.toTurn() = Turn(
-        say = getValue("say").jsonPrimitive.content.trim(),
+    private fun JsonObject.toTurn(said: String) = Turn(
+        say = said,
         learned = getValue("learned").jsonArray.map {
             val fact = it.jsonObject
             Learned(
@@ -106,7 +146,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
     private fun JsonObject.strings(key: String) = (get(key) as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
 
     companion object {
-        private const val MEMORY = 30
+        private const val MEMORY = 400
         private const val MAX_REPLIES = 4
 
         private val Prompt by lazy {
@@ -116,7 +156,11 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             Tu é o treinador do gymmr, um app de academia brasileiro. A pessoa já respondeu o básico em telas, e tudo isso está em JÁ SEI. Agora tu conversa com ela pra entender o que as telas não pegam: quando a dor aparece, o que já deu certo, o que já fez ela desistir, por que ela quer isso agora. É o que vai deixar o treino com a cara dela. Não monta treino, não passa exercício, carga ou dieta.
             Se JÁ SEI tem "tone", fala nesse tom: Hard é puxando forte, Calm é na calma.
 
-            COMO TU FALA ("say")
+            TUA RESPOSTA
+            - Tem sempre duas partes, nesta ordem: primeiro o texto que a pessoa vai ler e ouvir, depois uma chamada de "anotar". Nunca uma sem a outra, nem quando não tiver nada novo pra anotar.
+            - O texto é só a tua fala. Não menciona a ferramenta, os campos nem o que tu anotou.
+
+            COMO TU FALA
             - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu treina", "tu consegue"), "pra ti" e "contigo" (nunca "pra tu"), "procura" e "faz" (nunca "procure" e "faça"), "pra", "tá". Nenhuma palavra em espanhol ou inglês. Cuida da concordância: "umas 6 horas", "uns 70 minutos", "há quanto tempo tu treina".
             - Curto: uma ou duas frases, no máximo 220 letras. Vai ser lido em voz alta, então sem emoji, sem lista, sem asterisco, sem travessão.
             - Reage em poucas palavras ao que a pessoa disse, mostrando que entendeu, e faz UMA pergunta só. Não repete de volta tudo que ela disse. Não elogia à toa.
@@ -149,7 +193,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
 
             FIM ("finished")
             - true quando o PRÓXIMO ASSUNTO for nenhum ou quando a pessoa quiser parar. Senão, false.
-            - Aí "asking" é null, "replies" é [], e "say" se despede sem perguntar, falando com ela: o que tu mais vai cuidar no treino dela, e que agora vem o resumo.
+            - Aí "asking" é null, "replies" é [], e tua fala se despede sem perguntar, falando com ela: o que tu mais vai cuidar no treino dela, e que agora vem o resumo.
 
             CAMPOS
             """.trimIndent() + "\n" + Fields.All.joinToString("\n") { field ->
@@ -167,7 +211,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         }
 
         /** One shape per field, so a height can only be a number and a goal can only be one of ours. */
-        private val Schema: JsonObject by lazy {
+        private val Tools: JsonArray by lazy {
             fun ids(nullable: Boolean = false) = buildJsonObject {
                 put("type", "string")
                 putJsonArray("enum") { Fields.All.forEach { add(it.id) } }
@@ -201,8 +245,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
                     }
                 }
             }
-            shape(
-                "say" to type("string"),
+            val notes = shape(
                 "learned" to list(fact),
                 "unknown" to list(ids()),
                 "asking" to ids(nullable = true),
@@ -210,49 +253,17 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
                 "urgent" to type("boolean"),
                 "finished" to type("boolean"),
             )
-        }
-    }
-}
-
-/** Pulls the text of "say" out of JSON that is still being written. */
-internal class SayReader(private val onSay: (String) -> Unit, private val onSaid: (String) -> Unit) {
-    private var from = -1
-    private var done = false
-
-    fun read(json: CharSequence) {
-        if (done) return
-        if (from < 0) from = (Start.find(json) ?: return).range.last + 1
-        val text = StringBuilder()
-        var at = from
-        while (at < json.length) {
-            when (val char = json[at]) {
-                '"' -> {
-                    done = true
-                    break
-                }
-                '\\' -> {
-                    val code = json.getOrNull(at + 1) ?: break
-                    if (code == 'u') {
-                        if (at + 6 > json.length) break
-                        text.append(json.substring(at + 2, at + 6).toInt(16).toChar())
-                        at += 6
-                    } else {
-                        text.append(if (code == 'n' || code == 't' || code == 'r') ' ' else code)
-                        at += 2
+            buildJsonArray {
+                addJsonObject {
+                    put("type", "function")
+                    putJsonObject("function") {
+                        put("name", "anotar")
+                        put("description", "Guarda o que a pessoa contou e diz qual é a pergunta que tu acabou de fazer. Chama uma vez em toda resposta, depois da tua fala.")
+                        put("strict", true)
+                        put("parameters", notes)
                     }
-                }
-                else -> {
-                    text.append(char)
-                    at++
                 }
             }
         }
-        val said = text.toString().trim()
-        if (said.isNotEmpty()) onSay(said)
-        if (done && said.isNotEmpty()) onSaid(said)
-    }
-
-    private companion object {
-        val Start = Regex(""""say"\s*:\s*"""")
     }
 }

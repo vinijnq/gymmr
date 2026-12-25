@@ -56,7 +56,11 @@ const post = (url: string, body: unknown, bearer?: string) =>
     body: JSON.stringify(body),
   });
 const devToken = async (url: string) => ((await (await post(`${url}/v1/session`, { dev: true })).json()) as { token: string }).token;
-const chat = { messages: [{ role: "user", content: "oi" }], response_format: { type: "json_schema" } };
+const chat = {
+  messages: [{ role: "user", content: "oi" }],
+  tools: [{ type: "function", function: { name: "anotar", parameters: { type: "object" } } }],
+  tool_choice: "auto",
+};
 
 beforeAll(async () => {
   api = start();
@@ -129,14 +133,25 @@ test("dev login does not get past the list", async () => {
 });
 
 test("the server picks the model, not the phone", async () => {
-  const answer = await post(`${api}/v1/chat/completions`, { ...chat, model: "mistral-large-4", max_tokens: 1e6, tools: [{}] }, token);
+  const answer = await post(`${api}/v1/chat/completions`, { ...chat, model: "mistral-large-4", max_tokens: 1e6, reasoning_effort: "max" }, token);
   expect(await answer.text()).toContain("[DONE]");
   expect(seen[0]?.key).toBe("Bearer secret-key");
-  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-nano", reasoning_effort: "low", max_tokens: 3000, stream: true });
+  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-flash", reasoning_effort: "low", max_tokens: 128_000, stream: true });
+});
+
+test("only our own functions go through, and phones from before them still work", async () => {
+  const url = `${api}/v1/chat/completions`;
+  expect((await post(url, { ...chat, tools: [{ type: "web_search" }] }, token)).status).toBe(400);
+  expect((await post(url, { messages: chat.messages }, token)).status).toBe(400);
+  expect((await post(url, { messages: chat.messages, response_format: { type: "json_schema" } }, token)).status).toBe(200);
+  const call = { id: "a", type: "function", function: { name: "anotar", arguments: "{}" } };
+  const messages = [...chat.messages, { role: "assistant", content: "", tool_calls: [call] }, { role: "tool", tool_call_id: "a", name: "anotar", content: "ok" }];
+  await post(url, { ...chat, messages, tool_choice: "none" }, token);
+  expect(seen.at(-1)?.body).toMatchObject({ messages, tool_choice: "none" });
 });
 
 test("speech is short, in Portuguese and in a preset voice", async () => {
-  expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(701), voice_id: "voice_480" }, token)).status).toBe(400);
+  expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(4_001), voice_id: "voice_480" }, token)).status).toBe(400);
   expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "someone-elses" }, token)).status).toBe(400);
   await post(`${api}/v1/audio/speech`, { input: "Bora", voice_id: "voice_480" }, token);
   expect(seen[0]?.body).toMatchObject({ model: "voxtral-mini-tts-3-1", language: "pt", response_format: "pcm" });

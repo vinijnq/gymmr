@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,12 +34,20 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
-const val CHAT_MODEL = "mistral-5-nano"
+const val CHAT_MODEL = "mistral-5-flash"
 const val SPEECH_MODEL = "voxtral-mini-tts-3-1"
 const val LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1"
 
 /** Gabriela, the only preset voice whose language is Portuguese. */
 const val COACH_VOICE = "voice_480"
+
+/** Far more than a turn ever takes. A tight limit cuts the answer in half whenever the model thinks for longer. */
+private const val MAX_REPLY_TOKENS = 128_000
+
+class ToolCall(val id: String, val name: String, val arguments: String)
+
+/** What came back: words for the person, and calls for the app. Either may be missing. */
+class Reply(val text: String, val calls: List<ToolCall>)
 
 /** Where Mistral answers, and with which credentials. */
 interface Door {
@@ -53,28 +62,58 @@ interface Door {
  */
 class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
 
-    /** Streams an answer that follows [schema], giving [onPiece] the text as it comes. Thinking is left out. */
-    suspend fun chat(messages: JsonArray, schema: JsonObject, onPiece: (String) -> Unit) {
+    /**
+     * Streams an answer: text, which [onText] gets as it is written, and calls to [tools], which come whole
+     * at the end. Thinking is left out.
+     *
+     * @param choice `auto` leaves it to the model, `any` makes it call a tool and `none` keeps it to text.
+     * @param onText everything written so far, and whether that is all of it.
+     */
+    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
         val body = buildJsonObject {
             put("model", CHAT_MODEL)
+            // The least there is: the model always thinks, and somebody is waiting.
             put("reasoning_effort", "low")
-            put("max_tokens", 3000)
+            put("max_tokens", MAX_REPLY_TOKENS)
             put("stream", true)
             put("messages", messages)
-            putJsonObject("response_format") {
-                put("type", "json_schema")
-                putJsonObject("json_schema") {
-                    put("name", "turn")
-                    put("strict", true)
-                    put("schema", schema)
-                }
-            }
+            put("tools", tools)
+            put("tool_choice", choice)
+            put("parallel_tool_calls", false)
+        }
+        val text = StringBuilder()
+        val calls = sortedMapOf<Int, ToolCall>()
+        var said = false
+        fun finishText() {
+            if (!said && text.isNotBlank()) onText(text.toString().trim(), true)
+            said = said || text.isNotBlank()
         }
         stream("/v1/chat/completions", body) { event ->
-            val content = event["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("delta")?.jsonObject?.get("content")
-            content?.text()?.takeIf { it.isNotEmpty() }?.let(onPiece)
+            val delta = event["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("delta")?.jsonObject ?: return@stream
+            delta["content"]?.text()?.takeIf { it.isNotEmpty() }?.let {
+                text.append(it)
+                if (!said && text.isNotBlank()) onText(text.toString().trim(), false)
+            }
+            (delta["tool_calls"] as? JsonArray)?.forEach { item ->
+                // Words come before the call, so by now they are all there.
+                finishText()
+                val call = item.jsonObject
+                val function = call["function"]?.jsonObject
+                val index = call["index"]?.jsonPrimitive?.intOrNull ?: 0
+                val before = calls[index]
+                calls[index] = ToolCall(
+                    call["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() && it != "null" } ?: before?.id.orEmpty(),
+                    function?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() } ?: before?.name.orEmpty(),
+                    before?.arguments.orEmpty() + function?.get("arguments")?.arguments().orEmpty(),
+                )
+            }
         }
+        finishText()
+        return Reply(text.toString().trim(), calls.values.toList())
     }
+
+    /** Usually JSON inside a string, but allowed to be the object itself. */
+    private fun JsonElement.arguments() = if (this is JsonPrimitive) contentOrNull else toString()
 
     /** Content is plain text, or a list of blocks where only some are part of the answer. */
     private fun JsonElement.text(): String? = when (this) {
@@ -140,7 +179,7 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
         private val Http by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
                 .build()
         }
 
