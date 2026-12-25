@@ -141,6 +141,7 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
             // Whoever skipped the chat still has to be told where their words go.
             BackHandler(onBack = home)
             NoticeStep(
+                store.profile,
                 onBack = home,
                 onAccept = { store.conversation = store.conversation.copy(accepted = true, offline = false) },
                 onSkip = home,

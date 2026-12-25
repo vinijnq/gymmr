@@ -59,7 +59,7 @@ class MistralTest {
         )
         val seen = mutableListOf<String>()
         val said = mutableListOf<String>()
-        val turn = brain.turn(Profile(), listOf(Line(Speaker.Athlete, "Treino há 2 anos")), { seen += it }, { said += it })
+        val turn = brain.turn(Profile(), Conversation(listOf(Line(Speaker.Athlete, "Treino há 2 anos"))), { seen += it }, { said += it })
 
         assertEquals("""Entendi, o "ombro" te parou. Dói quando?""", turn.say)
         assertEquals(listOf(turn.say), said)
@@ -77,7 +77,7 @@ class MistralTest {
     @Test
     fun knownAnswersGoAlongAndNamesDoNot() = runBlocking {
         server.enqueue(events(piece("""{"say":"Oi","learned":[],"unknown":[],"asking":null,"replies":[],"urgent":false,"finished":false}"""), "[DONE]"))
-        brain.turn(Profile().with(Fields.Sleep, 7.0), emptyList(), {}, {})
+        brain.turn(Profile().with(Fields.Sleep, 7.0), Conversation(), {}, {})
         val sent = server.takeRequest().body!!.utf8()
         assertTrue("""\"sleepHours\":7.0""" in sent)
     }
@@ -93,7 +93,7 @@ class MistralTest {
         )
         broken.forEach { response ->
             server.enqueue(response)
-            assertThrows(IOException::class.java) { runBlocking { brain.turn(Profile(), emptyList(), {}, {}) } }
+            assertThrows(IOException::class.java) { runBlocking { brain.turn(Profile(), Conversation(), {}, {}) } }
         }
     }
 

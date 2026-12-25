@@ -65,7 +65,7 @@ internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?,
     }
 
     Step(
-        Stage.Tone, "Como eu falo contigo?", if (voice != null) "Toca pra ouvir os dois." else "Escolhe o teu.", onBack,
+        Stage.Tone, store.profile, "Como eu falo contigo?", if (voice != null) "Toca pra ouvir os dois." else "Escolhe o teu.", onBack,
         ready = tone != null,
         onNext = {
             speech?.cancel()

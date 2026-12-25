@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Choice
+import com.gymmr.app.athlete.Choices
 import com.gymmr.app.athlete.Field
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Number
@@ -258,7 +259,6 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     if (!coach.thinking && !conversation.finished) {
         val field = conversation.question
         val values = field?.let { quickAnswers(it, coach) }.orEmpty()
-        val started = conversation.lines.any { it.speaker == Speaker.Athlete }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,7 +266,6 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
             values.forEach { (label, pick) -> Chip(label, pick) }
             conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
             if (field != null) Chip("Pular", { coach.skip() }, quiet = true)
-            if (!started) Chip("Não faltou nada", onDone)
         }
     }
     Writing(coach)
@@ -277,6 +276,7 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
 private fun quickAnswers(field: Field<*>, coach: Coach): List<Pair<String, () -> Unit>> = when (val kind = field.kind) {
     is Number -> kind.presets.map { value -> kind.say(value) to { coach.answer(field as Field<Double>, value) } }
     is Choice<*> -> kind.options.map { option -> option.label to { coach.answer(field as Field<Any>, option as Any) } }
+    is Choices<*> -> kind.options.map { option -> option.label to { coach.answer(field as Field<Any>, listOf(option)) } }
     else -> emptyList()
 }
 

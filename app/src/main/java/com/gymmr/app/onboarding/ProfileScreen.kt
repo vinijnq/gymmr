@@ -2,7 +2,9 @@ package com.gymmr.app.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,8 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,6 +39,8 @@ import com.gymmr.app.athlete.Field
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Topic
+import com.gymmr.app.athlete.placeAndDetail
+import com.gymmr.app.body.BodyMap
 import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.CareCard
 import com.gymmr.app.ui.Actor
@@ -81,18 +86,25 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
                 CareCard(Alarm.ADVICE)
                 Spacer(Modifier.height(24.dp))
             }
+            Portrait(profile, scene.accent)
             Topic.entries.forEach { topic ->
                 val known = Fields.All.filter { it.topic == topic && profile.has(it) }
-                val open = profile.unknown.filter { it.topic == topic }
-                if (known.isEmpty() && open.isEmpty()) return@forEach
+                if (known.isEmpty()) return@forEach
                 Label(topic.label)
                 Spacer(Modifier.height(10.dp))
                 Card {
-                    (known + open).forEachIndexed { index, field ->
+                    known.forEachIndexed { index, field ->
                         if (index > 0) Divider()
                         FactRow(profile, field, scene.accent) { editing = field }
                     }
                 }
+                Spacer(Modifier.height(24.dp))
+            }
+            if (profile.unknown.isNotEmpty()) {
+                Label("Ainda não sei")
+                Text("Toca pra contar, se quiser.", style = Type.Small)
+                Spacer(Modifier.height(12.dp))
+                Chips(profile.unknown, { it.label }, { false }, scene.accent) { editing = it }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -105,18 +117,62 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
     } }
 }
 
+/** The person as the app sees them: what grows in the color of the scene, what hurts in white. */
+@Composable
+private fun Portrait(profile: Profile, accent: Color) {
+    val focus = profile[Fields.Priority].orEmpty()
+    val pains = profile[Fields.Injuries].orEmpty()
+    val places = pains.map { placeAndDetail(it).first }.distinct()
+    if (focus.isEmpty() && places.isEmpty()) return
+    Card(Modifier.semantics(mergeDescendants = true) {}) {
+        Row(Modifier.padding(14.dp, 18.dp, 18.dp, 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            BodyMap(
+                sex = profile[Fields.SexField],
+                tall = 190.dp,
+                paint = { part, side ->
+                    val place = focus.indexOf(part.muscle)
+                    when {
+                        part.one != null && places.any { it.equals(part.name(side), ignoreCase = true) } -> Colors.White
+                        place >= 0 -> focusColor(place, accent)
+                        else -> null
+                    }
+                },
+                modifier = Modifier.weight(1.25f),
+                joints = true,
+                captions = false,
+            )
+            Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
+                if (focus.isNotEmpty()) Legend("Foco", focus.joinToString(", ") { it.label }, accent)
+                if (places.isNotEmpty()) Legend("Cuidado", places.joinToString(", "), Colors.White)
+            }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun Legend(title: String, text: String, color: Color) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(9.dp).background(color, CircleShape))
+            Text(title, style = Type.Small)
+        }
+        Text(text, style = Type.Strong)
+    }
+}
+
 @Composable
 private fun FactRow(profile: Profile, field: Field<*>, accent: Color, onClick: () -> Unit) {
-    val value = profile.say(field)
+    val value = profile.say(field) ?: return
     Row(
         Modifier.fillMaxWidth().pressable(label = "Mudar", onClick = onClick).semantics(mergeDescendants = true) {}.padding(18.dp, 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(field.label, style = Type.Small)
-            Text(value ?: "Não sei ainda", style = if (value == null) Type.Muted else Type.Strong)
+            Text(value, style = Type.Strong)
         }
-        if (value != null && !profile.sure(field)) {
+        if (!profile.sure(field)) {
             Text("palpite", Modifier.background(accent, RoundedCornerShape(8.dp)).padding(8.dp, 2.dp), Type.Small.copy(color = Colors.Black))
         }
     }
@@ -137,7 +193,16 @@ fun <T : Any> FieldEditor(field: Field<T>, profile: Profile, accent: Color, onCl
             Column(Modifier.column()) {
                 Text(field.question, Modifier.semantics { heading() }, Type.Title)
                 Spacer(Modifier.height(18.dp))
-                Answer(field, profile[field], accent, ready = "Salvar", onAnswer = { onChange(profile.with(field, it)) })
+                if (field.id == Fields.Priority.id) {
+                    var picked by remember { mutableStateOf(profile[Fields.Priority].orEmpty()) }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        MusclePicker(profile[Fields.SexField], picked, figureHeight(rest = 400.dp), accent) { picked = it }
+                        Spacer(Modifier.height(12.dp))
+                        Button("Salvar", { onChange(profile.with(Fields.Priority, picked)) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty())
+                    }
+                } else {
+                    Answer(field, profile[field], accent, ready = "Salvar", onAnswer = { onChange(profile.with(field, it)) })
+                }
                 Row(Modifier.padding(top = 8.dp)) {
                     if (profile.has(field) && !profile.sure(field)) TextButton("Tá certo", { onChange(profile.confirm(field)) }, color = Colors.White)
                     if (profile.has(field) && field !in Fields.Quick) TextButton("Apagar", { onChange(profile.without(field).skip(field)) })

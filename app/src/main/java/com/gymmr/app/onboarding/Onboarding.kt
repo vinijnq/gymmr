@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,15 +29,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Availability
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Number
+import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
+import com.gymmr.app.coach.hunches
 import com.gymmr.app.gym.GymInvite
 import com.gymmr.app.gym.GymScreen
 import com.gymmr.app.ui.Actor
@@ -44,7 +48,7 @@ import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
-import com.gymmr.app.ui.Icon
+import com.gymmr.app.ui.FitText
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.Ruler
@@ -59,32 +63,35 @@ import com.gymmr.app.ui.veil
 /** From the first question to a profile, and a gym if there is one at hand. Every step is saved on the way. */
 @Composable
 fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
-    // The chat and what comes before it only exist where there is an AI to talk to.
-    val stage = store.stage.let { if (ai.brain == null && (it == Stage.Notice || it == Stage.Chat)) Stage.Summary else it }
+    val hasAi = ai.brain != null
+    val stage = store.stage.let { if (it.fits(store.profile, hasAi)) it else Stage.Summary }
     fun go(to: Stage) {
         store.stage = to
     }
-    val previous = when {
-        stage == Stage.Summary && ai.brain == null -> Stage.Tone
+    // What fits changes with the answers, so it is looked up when leaving and not before.
+    fun next() = go(Stage.entries.first { it > stage && it.fits(store.profile, hasAi) })
+    val previous = Stage.entries.lastOrNull {
         // Going back must not open a chat that was never agreed to.
-        stage == Stage.Summary && !store.conversation.accepted -> Stage.Notice
-        else -> Stage.entries.getOrNull(stage.ordinal - 1)
+        it < stage && it.fits(store.profile, hasAi) && (it != Stage.Chat || store.conversation.accepted)
     }
     val back: (() -> Unit)? = previous?.let { { go(it) } }
     BackHandler(enabled = back != null) { back?.invoke() }
 
     when (stage) {
-        Stage.Goal -> GoalStep(store, firstName) { go(Stage.You) }
-        Stage.You -> YouStep(store, back) { go(Stage.Measures) }
-        Stage.Measures -> MeasuresStep(store, back) { go(Stage.Week) }
-        Stage.Week -> WeekStep(store, back) { go(Stage.Experience) }
-        Stage.Experience -> ExperienceStep(store, back) { go(Stage.Pain) }
-        Stage.Pain -> PainStep(store, back) { go(Stage.Exercises) }
-        Stage.Exercises -> ExercisesStep(store, onBack = { go(Stage.Pain) }, onDone = { go(Stage.Routine) })
-        Stage.Routine -> RoutineStep(store, back) { go(Stage.Tone) }
-        Stage.Tone -> ToneStep(store, ai.voice, back) { go(if (ai.brain != null) Stage.Notice else Stage.Summary) }
+        Stage.Goal -> GoalStep(store, firstName, ::next)
+        Stage.You -> YouStep(store, back, ::next)
+        Stage.Target -> TargetStep(store, back, ::next)
+        Stage.Focus -> FocusStep(store, back, ::next)
+        Stage.Experience -> ExperienceStep(store, back, ::next)
+        Stage.Strength -> StrengthStep(store, back, ::next)
+        Stage.Exercises -> ExercisesStep(store, onBack = { back?.invoke() }, onDone = ::next)
+        Stage.Pain -> PainStep(store, back, ::next)
+        Stage.Week -> WeekStep(store, back, ::next)
+        Stage.Routine -> RoutineStep(store, back, ::next)
+        Stage.Food -> FoodStep(store, back, ::next)
+        Stage.Tone -> ToneStep(store, ai.voice, back, ::next)
         Stage.Notice -> NoticeStep(
-            back,
+            store.profile, back,
             onAccept = {
                 store.conversation = store.conversation.copy(accepted = true, offline = false)
                 go(Stage.Chat)
@@ -105,13 +112,11 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
     }
 }
 
-private val QuickSteps = listOf(
-    Stage.Goal, Stage.You, Stage.Measures, Stage.Week, Stage.Experience, Stage.Pain, Stage.Exercises, Stage.Routine, Stage.Tone,
-)
-
+/** @param profile what is known by now, which decides how many steps there are. */
 @Composable
 internal fun Step(
     stage: Stage,
+    profile: Profile,
     title: String,
     subtitle: String?,
     onBack: (() -> Unit)?,
@@ -119,18 +124,20 @@ internal fun Step(
     onNext: () -> Unit,
     scene: Scene = stage.scene,
     sun: Float? = null,
+    nextText: String = "Continuar",
     content: @Composable () -> Unit,
 ) {
-    val at = QuickSteps.indexOf(stage) + 1
+    val steps = Stage.quick(profile)
+    val at = steps.indexOf(stage) + 1
     SceneScreen(
         scene = scene,
         actor = Actor.Athlete,
-        sun = sun ?: (at / (QuickSteps.size + 1f)),
+        sun = sun ?: (at / (steps.size + 1f)),
         title = title,
         subtitle = subtitle,
         id = stage,
-        bar = { StepBar(onBack, at, QuickSteps.size, scene.accent) },
-        footer = { Button("Continuar", onNext, Modifier.fillMaxWidth(), enabled = ready) },
+        bar = { StepBar(onBack, at, steps.size, scene.accent) },
+        footer = { Button(nextText, onNext, Modifier.fillMaxWidth(), enabled = ready) },
         content = { content() },
     )
 }
@@ -148,7 +155,7 @@ private fun RowScope.StepBar(onBack: (() -> Unit)?, at: Int, of: Int, accent: Co
 private fun GoalStep(store: AthleteStore, firstName: String, onNext: () -> Unit) {
     var goals by remember { mutableStateOf(store.profile[Fields.Goals].orEmpty()) }
     Step(
-        Stage.Goal,
+        Stage.Goal, store.profile,
         if (firstName.isBlank()) "O que tu quer da academia?" else "$firstName, o que tu quer da academia?",
         "Escolhe até duas. A primeira manda mais.",
         onBack = null,
@@ -182,67 +189,86 @@ private fun GoalStep(store: AthleteStore, firstName: String, onNext: () -> Unit)
     }
 }
 
+/** Everything about the body in one go, because each of these takes a second. */
 @Composable
 private fun YouStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
-    val kind = Fields.Age.kind as Number
-    var age by remember { mutableStateOf(store.profile[Fields.Age] ?: kind.start) }
     var sex by remember { mutableStateOf(store.profile[Fields.SexField]) }
+    val rulers = remember {
+        listOf(Fields.Age, Fields.Height, Fields.Weight).map { field ->
+            val kind = field.kind as Number
+            Triple(field, kind, mutableDoubleStateOf(store.profile[field] ?: kind.start))
+        }
+    }
+    val accent = Stage.You.scene.accent
     Step(
-        Stage.You, "Quem vai treinar?", null, onBack,
+        Stage.You, store.profile, "Quem vai treinar?", "Arrasta as réguas. Mais ou menos já serve.", onBack,
         ready = sex != null,
         onNext = {
-            store.profile = store.profile.with(Fields.Age, age).with(Fields.SexField, sex ?: Sex.Unsaid)
+            store.profile = rulers.fold(store.profile.with(Fields.SexField, sex ?: Sex.Unsaid)) { profile, (field, _, value) ->
+                profile.with(field, value.doubleValue)
+            }
             onNext()
         },
     ) {
-        Column {
-            Label("Idade")
-            Ruler("Idade", kind, age, Stage.You.scene.accent, { age = it })
-            Spacer(Modifier.height(28.dp))
-            Label("Sexo")
-            Text("Entra na conta das calorias.", style = Type.Small)
-            Spacer(Modifier.height(12.dp))
-            Chips(Sex.entries, { it.label }, { it == sex }, Stage.You.scene.accent) { sex = it }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OneOf(Sex.entries, { if (it == Sex.Unsaid) "Não dizer" else it.label }, sex, accent) { sex = it }
+            rulers.forEach { (field, kind, value) ->
+                Ruler(field.label, kind, value.doubleValue, accent, { value.doubleValue = it }, compact = true)
+            }
         }
     }
 }
 
+/** A few short options side by side, one of them picked. */
 @Composable
-private fun MeasuresStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
-    val weights = Fields.Weight.kind as Number
-    val heights = Fields.Height.kind as Number
-    var weight by remember { mutableStateOf(store.profile[Fields.Weight] ?: weights.start) }
-    var height by remember { mutableStateOf(store.profile[Fields.Height] ?: heights.start) }
-    Step(
-        Stage.Measures, "Teu corpo hoje", "Desliza a régua. Mais ou menos já serve.", onBack,
-        ready = true,
-        onNext = {
-            store.profile = store.profile.with(Fields.Weight, weight).with(Fields.Height, height)
-            onNext()
-        },
-    ) {
-        Column {
-            Label("Peso")
-            Ruler("Peso", weights, weight, Stage.Measures.scene.accent, { weight = it })
-            Spacer(Modifier.height(28.dp))
-            Label("Altura")
-            Ruler("Altura", heights, height, Stage.Measures.scene.accent, { height = it })
+internal fun <T> OneOf(options: List<T>, label: (T) -> String, picked: T?, accent: Color, onPick: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            val on = option == picked
+            Box(
+                Modifier
+                    .weight(1f)
+                    .pressable(shape = CircleShape, role = Role.RadioButton) { onPick(option) }
+                    .semantics { selected = on }
+                    .background(if (on) accent else Colors.Card)
+                    .border(1.dp, if (on) Color.Transparent else Colors.Border, CircleShape)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(horizontal = 4.dp),
+                Alignment.Center,
+            ) {
+                FitText(label(option), Type.Strong.copy(color = if (on) Colors.Black else Colors.White, textAlign = TextAlign.Center))
+            }
         }
     }
+}
+
+/** How often is a good start, for whoever has not decided. */
+private fun suggestedTimes(profile: Profile): Double {
+    val months = profile[Fields.Experience] ?: 0.0
+    val stopped = profile[Fields.Paused] ?: 0.0
+    return if (months < 6 || stopped >= 3) 3.0 else if (months < 36) 4.0 else 5.0
+}
+
+private fun timesMean(times: Double, profile: Profile) = when {
+    times == 1.0 -> "Um por semana mantém. Dois já fazem crescer."
+    times <= 3 -> "Dá pra treinar o corpo todo em cada um."
+    times >= 5 && suggestedTimes(profile) == 3.0 -> "É bastante pra começar. Dá pra subir aos poucos."
+    times >= 6 -> "Quase todo dia. O descanso vai entrar na conta."
+    else -> "Dá pra pegar cada músculo duas vezes na semana."
 }
 
 @Composable
 private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
     val counts = Fields.TimesPerWeek.kind as Number
     var days by remember { mutableStateOf(store.profile[Fields.Days] ?: AnyDay) }
-    var times by remember { mutableStateOf(store.profile[Fields.TimesPerWeek]) }
+    var times by remember { mutableDoubleStateOf(store.profile[Fields.TimesPerWeek] ?: suggestedTimes(store.profile)) }
     val possible = days.count { it != Availability.No }
-    val tooMany = (times ?: 0.0) > possible
+    val tooMany = times > possible
     Step(
-        Stage.Week, "Como é tua semana?", "Toca no dia pra trocar entre dá, talvez e nunca.", onBack,
-        ready = times != null && !tooMany,
+        Stage.Week, store.profile, "Como é tua semana?", "Toca no dia pra trocar entre dá, talvez e nunca.", onBack,
+        ready = !tooMany,
         onNext = {
-            store.profile = store.profile.with(Fields.Days, days).with(Fields.TimesPerWeek, times ?: counts.start)
+            store.profile = store.profile.with(Fields.Days, days).with(Fields.TimesPerWeek, times)
             onNext()
         },
     ) {
@@ -251,27 +277,12 @@ private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> U
             Spacer(Modifier.height(28.dp))
             Label("Quantos treinos por semana?")
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-                counts.presets.forEach { count ->
-                    val on = count == times
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .pressable(shape = CircleShape, role = Role.RadioButton) { times = count }
-                            .semantics { selected = on }
-                            .background(if (on) Stage.Week.scene.accent else Colors.Card)
-                            .border(1.dp, Colors.Border, CircleShape)
-                            .defaultMinSize(minHeight = 48.dp),
-                        Alignment.Center,
-                    ) {
-                        Text("${count.toInt()}", style = Type.Strong.copy(color = if (on) Colors.Black else Colors.White))
-                    }
-                }
-            }
-            if (tooMany) {
-                Spacer(Modifier.height(12.dp))
-                Text(if (possible == 0) "Libera pelo menos um dia." else "Só cabem $possible com os dias que tu marcou.", style = Type.Small)
-            }
+            OneOf(counts.presets, { "${it.toInt()}" }, times, Stage.Week.scene.accent) { times = it }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (possible == 0) "Libera pelo menos um dia." else if (tooMany) "Só cabem $possible com os dias que tu marcou." else timesMean(times, store.profile),
+                style = Type.Small,
+            )
         }
     }
 }
@@ -279,38 +290,38 @@ private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> U
 @Composable
 internal fun Label(text: String) = Text(text, Modifier.semantics { heading() }, Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.12f))
 
-/** Says where the answers go before any of them does. Health is the sensitive part, so it is named. */
+/** What the coach is curious about, and where the answers go. Health is the sensitive part, so it is named. */
 @Composable
-internal fun NoticeStep(onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit) {
+internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit) {
     val accent = Stage.Notice.scene.accent
     SceneScreen(
         scene = Stage.Notice.scene,
         actor = Actor.Dog,
         sun = 0.15f,
-        title = "Faltou alguma coisa?",
-        subtitle = "Conta pro treinador com IA, falando ou escrevendo.",
+        title = "Quero te conhecer",
+        subtitle = "Conversa rápida, falando ou escrevendo.",
         id = Stage.Notice,
         bar = { if (onBack != null) IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {
             Button("Aceito, bora conversar", onAccept, Modifier.fillMaxWidth())
-            TextButton("Não faltou nada", onSkip, Modifier.align(Alignment.CenterHorizontally))
+            TextButton("Pular a conversa", onSkip, Modifier.align(Alignment.CenterHorizontally))
         },
     ) {
-        val points = listOf(
-            "Teu perfil e a conversa vão pra IA da Mistral" to "Inclusive lesão, dor e alergia. Ela pode guardar um tempo.",
-            "Teu nome e teu e-mail ficam aqui" to "A gente não manda junto.",
-            "Tu manda no que conta" to "Dá pra corrigir no fim e apagar tudo deste celular.",
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            points.forEach { (title, text) ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Icon(Icons.Check, color = accent, size = 24.dp)
-                    Column {
-                        Text(title, style = Type.Strong)
-                        Text(text, style = Type.Small)
-                    }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            remember(profile) { hunches(profile).take(3) }.forEach { hunch ->
+                Row(
+                    Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, Colors.Border, CardShape).padding(16.dp, 13.dp),
+                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).background(accent, CircleShape))
+                    Text(hunch.topic, style = Type.Strong)
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia, e ela pode guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo deste celular quando quiser.",
+                style = Type.Small,
+            )
         }
     }
 }

@@ -54,7 +54,7 @@ class Coach(
         if (turn != null || brain == null) return
         val last = conversation.lines.lastOrNull()
         when {
-            last == null -> open(OPENING)
+            last == null -> open()
             last.speaker == Speaker.Athlete && !conversation.offline -> think()
         }
     }
@@ -62,14 +62,27 @@ class Coach(
     /** More to talk about, after having finished once. */
     fun resume() {
         store.profile = store.profile.askAgain()
-        store.conversation = conversation.copy(finished = false, offline = false, asking = null, replies = emptyList())
-        if (conversation.lines.isEmpty()) open(OPENING) else if (conversation.lines.last().text != MORE) open(MORE)
+        store.conversation = conversation.copy(finished = false, offline = false, asked = emptySet(), from = conversation.lines.size)
+        open()
     }
 
-    /** The first words are ours: the screens already asked the questions, so this only leaves the door open. */
-    private fun open(words: String) {
-        say(Line(Speaker.Coach, words))
-        speak(words)
+    /**
+     * The first words are ours, so they come at once: something the answers so far give away, that a coach
+     * would want to know more about.
+     */
+    private fun open() {
+        val topic = nextTopic(store.profile, asked = emptySet())
+        if (topic == null) {
+            store.conversation = conversation.copy(finished = true, asking = null, replies = emptyList())
+            return
+        }
+        if (conversation.lines.lastOrNull()?.text != topic.opener) say(Line(Speaker.Coach, topic.opener))
+        ask(topic)
+        speak(topic.opener)
+    }
+
+    private fun ask(topic: Hunch) {
+        store.conversation = conversation.copy(asking = topic.field.id, replies = topic.replies, asked = conversation.asked + topic.field.id)
     }
 
     /** What the person wrote, said or picked from the suggestions. */
@@ -149,8 +162,16 @@ class Coach(
         thinking = true
         turn = scope.launch {
             try {
-                val answer = brain.turn(store.profile, conversation.lines, onSay = { saying = it }, onSaid = ::speak)
-                accept(answer)
+                accept(
+                    try {
+                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::speak)
+                    } catch (e: GarbledAnswer) {
+                        // It was there and said nonsense, which it seldom does twice.
+                        Log.w(TAG, "Asking again", e)
+                        saying = null
+                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::speak)
+                    },
+                )
             } catch (e: IOException) {
                 Log.w(TAG, "The AI is out of reach", e)
                 speech?.cancel()
@@ -185,8 +206,21 @@ class Coach(
             asking = asking?.id,
             // Fields with a control of their own do not need suggestions.
             replies = answer.replies.takeIf { asking == null || asking.isFreeText }.orEmpty().takeUnless { answer.finished }.orEmpty(),
-            finished = answer.finished || profile.missing.isEmpty(),
+            asked = conversation.asked + setOfNotNull(asking?.id),
+            finished = answer.finished,
         )
+        if (!conversation.finished && '?' !in answer.say) leadOn()
+    }
+
+    /** The AI answered and then went quiet. A coach would not, so the next question is asked for it. */
+    private fun leadOn() {
+        val topic = nextTopic(store.profile, conversation.asked).takeIf { conversation.questionsLeft > 0 }
+        if (topic == null) {
+            store.conversation = conversation.copy(finished = true, asking = null, replies = emptyList())
+        } else {
+            say(Line(Speaker.Coach, topic.opener))
+            ask(topic)
+        }
     }
 
     private fun noteOnLastAnswer(learned: List<String>) {
@@ -224,8 +258,6 @@ class Coach(
     private companion object {
         const val TAG = "Coach"
         const val MAX_LENGTH = 1_200
-        const val OPENING = "Faltou alguma coisa? Uma dor, tua rotina, o que tu quiser contar."
-        const val MORE = "Quer me contar mais alguma coisa?"
         const val LOST = "Perdi a conexão com a IA. Dá pra tentar de novo ou seguir sem ela."
     }
 }

@@ -28,59 +28,61 @@ import kotlinx.serialization.json.putJsonObject
 /** Decides what to say next. */
 interface Brain {
     /**
-     * @param lines the conversation so far, ending with what the person just said.
+     * @param conversation what was said so far, ending with what the person just said.
      * @param onSay what the answer reads so far, as it is being written.
      * @param onSaid the whole answer, which is ready well before the rest of the turn.
      * @throws IOException if there is no answer to be had.
      */
-    suspend fun turn(profile: Profile, lines: List<Line>, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn
+    suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn
 }
+
+/** The AI answered, but not with something that can be used. */
+class GarbledAnswer(message: String, cause: Throwable) : IOException(message, cause)
 
 class MistralBrain(private val mistral: Mistral, private val today: () -> LocalDate = LocalDate::now) : Brain {
 
-    override suspend fun turn(profile: Profile, lines: List<Line>, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
+    override suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
         val say = SayReader(onSay, onSaid)
         val answer = StringBuilder()
-        mistral.chat(messages(profile, lines), Schema) { piece ->
+        mistral.chat(messages(profile, conversation), Schema) { piece ->
             answer.append(piece)
             say.read(answer)
         }
         return try {
             Json.parseToJsonElement(answer.toString()).jsonObject.toTurn()
         } catch (e: SerializationException) {
-            throw IOException("The answer was cut short", e)
+            throw GarbledAnswer("The answer was cut short", e)
         } catch (e: IllegalArgumentException) {
-            throw IOException("The answer does not follow the schema", e)
+            throw GarbledAnswer("The answer does not follow the schema", e)
         } catch (e: NoSuchElementException) {
-            throw IOException("The answer is missing something", e)
+            throw GarbledAnswer("The answer is missing something", e)
         }
     }
 
     /** The rules never change, and what does change goes last, so Mistral can reuse its cache. */
-    private fun messages(profile: Profile, lines: List<Line>): JsonArray = buildJsonArray {
+    private fun messages(profile: Profile, conversation: Conversation): JsonArray = buildJsonArray {
         fun message(role: String, content: String) = addJsonObject {
             put("role", role)
             put("content", content)
         }
         message("system", Prompt)
-        val said = lines.filter { it.speaker != Speaker.Care }.takeLast(MEMORY)
+        val said = conversation.lines.filter { it.speaker != Speaker.Care }.takeLast(MEMORY)
         val last = said.lastOrNull()?.takeIf { it.speaker == Speaker.Athlete }
         said.forEach { line ->
             if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.text)
         }
-        message("user", "${state(profile)}\n\nMENSAGEM DA PESSOA:\n${last?.text ?: "(a conversa está começando agora)"}")
+        message("user", "${state(profile, conversation)}\n\nMENSAGEM DA PESSOA:\n${last?.text ?: "(a conversa está começando agora)"}")
     }
 
-    private fun state(profile: Profile): String {
+    private fun state(profile: Profile, conversation: Conversation): String {
         val known = buildJsonObject {
             Fields.All.forEach { field -> profile.raw(field)?.let { put(if (profile.sure(field)) field.id else "${field.id} (palpite)", it) } }
         }
-        val (essential, extra) = profile.missing.partition { it.essential }
+        val next = nextTopic(profile, conversation.asked).takeIf { conversation.questionsLeft > 0 }
         return """
             HOJE: ${today()}
             JÁ SEI: $known
-            FALTA, ESSENCIAL: ${essential.joinToString { it.id }.ifEmpty { "nada" }}
-            FALTA, EXTRA: ${extra.joinToString { it.id }.ifEmpty { "nada" }}
+            PRÓXIMO ASSUNTO: ${next?.let { "${it.field.id}. ${it.note}" } ?: "nenhum, encerra a conversa"}
         """.trimIndent()
     }
 
@@ -111,11 +113,11 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             """
             Pensa pouco e responde logo: a pessoa está esperando.
 
-            Tu é o treinador do gymmr, um app de academia brasileiro. A pessoa já respondeu o principal em telas: meta, corpo, semana, tempo de treino, dores, exercícios que ama e odeia, rotina e o tom que ela quer de ti. Aqui é o fim: ela conta o que faltou, e tu conversa e anota. Não monta treino, não passa exercício, carga ou dieta.
+            Tu é o treinador do gymmr, um app de academia brasileiro. A pessoa já respondeu o básico em telas, e tudo isso está em JÁ SEI. Agora tu conversa com ela pra entender o que as telas não pegam: quando a dor aparece, o que já deu certo, o que já fez ela desistir, por que ela quer isso agora. É o que vai deixar o treino com a cara dela. Não monta treino, não passa exercício, carga ou dieta.
             Se JÁ SEI tem "tone", fala nesse tom: Hard é puxando forte, Calm é na calma.
 
             COMO TU FALA ("say")
-            - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu treina", "tu consegue"), "pra", "tá". Nenhuma palavra em espanhol ou inglês. Cuida da concordância: "umas 6 horas", "uns 70 minutos", "há quanto tempo tu treina".
+            - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu treina", "tu consegue"), "pra ti" e "contigo" (nunca "pra tu"), "procura" e "faz" (nunca "procure" e "faça"), "pra", "tá". Nenhuma palavra em espanhol ou inglês. Cuida da concordância: "umas 6 horas", "uns 70 minutos", "há quanto tempo tu treina".
             - Curto: uma ou duas frases, no máximo 220 letras. Vai ser lido em voz alta, então sem emoji, sem lista, sem asterisco, sem travessão.
             - Reage em poucas palavras ao que a pessoa disse, mostrando que entendeu, e faz UMA pergunta só. Não repete de volta tudo que ela disse. Não elogia à toa.
             - Não supõe o gênero da pessoa. Nada de "bem-vindo" nem "cansado".
@@ -123,18 +125,18 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             - Se a pessoa perguntar algo, responde em uma frase e volta pra tua pergunta.
 
             O QUE PERGUNTAR ("asking")
-            - Isto não é um questionário. Reage, anota e faz no máximo uma pergunta de acompanhamento sobre o que a pessoa acabou de contar, principalmente dor, lesão ou limite.
-            - Se não tiver o que aprofundar, só pergunta se faltou mais alguma coisa, com "asking" null.
-            - Quando a pergunta for sobre um campo, "asking" é esse campo, sempre um dos que estão em FALTA.
-            - Nunca pergunta o que está em JÁ SEI, nem o que tu acabou de anotar em "learned" ou "unknown" agora.
+            - Quem conduz é tu. Toda fala tua termina numa pergunta, até a conversa acabar. Nunca pergunta "faltou alguma coisa?" nem "quer contar mais?".
+            - A pergunta é sobre o PRÓXIMO ASSUNTO, e "asking" é o campo dele. Só tem uma exceção: se a pessoa acabou de contar uma dor nova de músculo ou junta, pergunta quando ela aparece. Pros sinais de SAÚDE não: esses são com o médico, e tu segue pro PRÓXIMO ASSUNTO.
+            - Liga a pergunta com o que está em JÁ SEI, pra ser só dela: "Com o joelho assim e foco em perna, o agachamento já te travou?" vale mais que "tem algum movimento que tu evita?".
+            - Se a resposta foi vaga ("depende", "sei lá"), aceita e segue pro PRÓXIMO ASSUNTO. Nunca repete uma pergunta.
 
             O QUE ANOTAR ("learned")
             - Tudo que a mensagem contar, em todos os campos que ela preencher, não só no que tu perguntou. "Treino há 2 anos mas parei por causa do ombro" preenche trainingMonths e injuries, e a próxima pergunta é sobre o ombro.
             - Só o que a pessoa disse ou o que dá pra concluir direto. Nunca inventa nem completa com o que é comum.
             - "sure" é true quando ela disse com clareza, false quando tu está deduzindo ou ela falou por alto. Faz a conta quando der: "parei em agosto" vira meses até HOJE.
-            - Pra completar uma lista que já existe em JÁ SEI, manda a lista inteira com o item novo.
+            - Pra completar uma lista que já existe em JÁ SEI, manda a lista inteira com o item novo. Dor no mesmo lugar é o mesmo item, com mais detalhe.
             - Lista vazia quer dizer que a pessoa disse que não tem. "Não tenho lesão" é injuries com [].
-            - Textos curtos em português, começando com maiúscula: "Ombro direito, dói acima da cabeça".
+            - Textos curtos em português, começando com maiúscula: "Ombro direito, dói acima da cabeça", sempre com a vírgula depois do lugar.
             - "unknown" são os campos que a pessoa disse que não sabe ou não quer responder. Não insiste neles.
 
             SAÚDE ("urgent")
@@ -143,10 +145,11 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             - Se parecer transtorno alimentar ou a pessoa quiser um peso baixo demais, não incentiva: fala com carinho que vale conversar com um profissional de saúde.
 
             BOTÕES ("replies")
-            - Se o campo de "asking" for de lista ou texto livre, de duas a quatro respostas prováveis, curtas, na voz da pessoa, até 28 letras: "Não tenho lesão". Nos outros campos, [] porque o app já mostra os controles.
+            - Se o campo de "asking" for de lista ou texto livre, sempre três ou quatro respostas prováveis e diferentes entre si, curtas, na voz da pessoa, até 28 letras: "Falta de tempo". Têm que responder exatamente a pergunta que tu fez. Nos outros campos, [] porque o app já mostra os controles.
 
             FIM ("finished")
-            - true quando a pessoa disser que não faltou nada ou quiser parar. Aí "asking" é null, e tu se despede em uma frase dizendo que vai mostrar o resumo.
+            - true quando o PRÓXIMO ASSUNTO for nenhum ou quando a pessoa quiser parar. Senão, false.
+            - Aí "asking" é null, "replies" é [], e "say" se despede sem perguntar, falando com ela: o que tu mais vai cuidar no treino dela, e que agora vem o resumo.
 
             CAMPOS
             """.trimIndent() + "\n" + Fields.All.joinToString("\n") { field ->

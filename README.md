@@ -4,7 +4,7 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
 
 <p>
   <img src="app/src/test/screenshots/landing.png" width="200" alt="Landing">
-  <img src="app/src/test/screenshots/onboarding-week.png" width="200" alt="Dias da semana no onboarding">
+  <img src="app/src/test/screenshots/onboarding-focus.png" width="200" alt="Escolha dos músculos no boneco">
   <img src="app/src/test/screenshots/chat.png" width="200" alt="Conversa com o treinador">
   <img src="app/src/test/screenshots/gym-swipe.png" width="200" alt="Aparelhos da academia">
 </p>
@@ -85,11 +85,22 @@ Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALL
 - `athlete/Field.kt` é a lista de tudo que o app quer saber. Cada campo tem um tipo, e dele saem a validação, o que a IA pode preencher, o controle na tela e o texto do resumo. **Pra perguntar algo novo, basta somar um campo.**
 - `athlete/Profile.kt` guarda as respostas, o que é palpite e o que a pessoa pulou. Um palpite da IA nunca troca o que a pessoa disse.
 - `gym/Gym.kt` é a academia, separada do perfil. "Não sei" conta como não ter.
-- O cadastro pergunta o principal em telas (`onboarding/`): tempo de treino, um boneco da dor, exercícios que ama e odeia, rotina e o tom do treinador. A conversa com a IA vem só no fim, pra quem quiser contar o que faltou.
+- O cadastro são telas curtas (`onboarding/`), e quais aparecem depende das respostas (`Stage.fits`): quem nunca treinou não vê cargas nem exercícios, e peso alvo só aparece pra quem quer mudar o seu e tem pra onde ir com saúde.
+- `coach/Hunch.kt` acha no perfil o que um bom treinador puxaria: uma dor sem explicação, foco num músculo e ódio do exercício dele, muitos treinos pra quem está começando. **É o código que escolhe o próximo assunto, e a IA que conversa.** Cada assunto aparece uma vez só, e a conversa tem até 6 respostas.
 - Tudo fica no celular, separado por conta. "Apagar meus dados" está no menu da conta.
-- Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também.
+- Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também, e tocar no peito já liga ele.
 
 Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, a sombra do 3D sai de `art/shadows.mjs`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
+
+## Boneco
+
+`body/BodyMap.kt` desenha o corpo de frente e de costas, de homem ou de mulher, com cada músculo separado. A tela só diz a cor de cada parte:
+
+```kotlin
+BodyMap(sex, tall = 380.dp, paint = { part, side -> cores[part.muscle] }, onTap = { part, side -> ... })
+```
+
+Hoje ele serve pro foco, pra dor e pro resumo. Pra um ranking por músculo, é a mesma chamada com a cor da divisão: os 15 músculos estão em `Muscle`, e as cargas do cadastro em `Fields.CurrentLifts`. Os desenhos saem de `art/body.mjs` e a licença está em `licenses/BODY-MIT.txt`.
 
 ## Identidade
 

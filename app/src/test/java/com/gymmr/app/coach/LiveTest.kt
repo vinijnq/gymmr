@@ -29,7 +29,7 @@ class LiveTest {
     @Test
     fun oneAnswerFillsInSeveralFields() = runBlocking {
         val lines = listOf(Line(Speaker.Coach, "Há quanto tempo tu treina?"), Line(Speaker.Athlete, "Treino há 2 anos mas parei por causa do ombro"))
-        val turn = MistralBrain(mistral).turn(Profile(), lines, {}, {})
+        val turn = MistralBrain(mistral).turn(Profile(), Conversation(lines), {}, {})
         var profile = Profile()
         turn.learned.forEach { fact -> Fields[fact.field]?.let { field -> profile.learn(field, fact.value, fact.sure)?.let { profile = it } } }
         assertEquals(24.0, profile[Fields.Experience])
