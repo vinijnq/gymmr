@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.auth.Account
+import com.gymmr.app.session.Announcer
 import com.gymmr.app.session.SessionScreen
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
@@ -42,9 +43,18 @@ import com.gymmr.app.ui.pressable
 
 enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Dieta") }
 
-/** @param waiting what Today and Training show while there is no workout to show, or null once there is. */
+/**
+ * @param announcer what talks during a workout, if anything does.
+ * @param waiting what Today and Training show while there is no workout to show, or null once there is.
+ */
 @Composable
-fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit, waiting: (@Composable (Tab) -> Unit)? = null) {
+fun HomeScreen(
+    plan: Plan,
+    account: Account,
+    onSignOut: () -> Unit,
+    announcer: Announcer? = null,
+    waiting: (@Composable (Tab) -> Unit)? = null,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var training by rememberSaveable { mutableStateOf(false) }
     var setsDone by rememberSaveable { mutableIntStateOf(0) }
@@ -53,7 +63,7 @@ fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit, waiting: (@C
     val meals = Eaten(plan, eaten)
 
     if (training) {
-        SessionScreen(plan.workout, setsDone, onSetsDone = { setsDone = it }, onClose = { training = false })
+        SessionScreen(plan.workout, setsDone, onSetsDone = { setsDone = it }, onClose = { training = false }, announcer = announcer)
         return
     }
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }

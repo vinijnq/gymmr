@@ -40,6 +40,8 @@ import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
 import com.gymmr.app.onboarding.ProfileScreen
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.onboarding.VoiceStep
+import com.gymmr.app.session.Announcer
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -55,7 +57,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }, ai: Ai = remember { Ai.connect(session) }) {
+fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }, ai: Ai = connectedAi(session)) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val account = session.account
@@ -103,19 +105,27 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
     )
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat }
+@Composable
+private fun connectedAi(session: SessionStore): Ai {
+    val context = LocalContext.current
+    return remember(session) { Ai.connect(context.applicationContext, session) }
+}
+
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Voice }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
 private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
+    val voice = ai.voice?.takeIf { it.speaks }
+    val announcer = remember(voice, store) { voice?.let { Announcer(it, store) } }
     AskForPush()
     val home = { page = Page.Home }
     when (page) {
         Page.Home -> {
             // Workouts are still samples, so nobody gets to see them. Meals are too, and say so in the README.
             val plan = remember { samplePlan() }
-            HomeScreen(plan, account, onSignOut) { tab ->
+            HomeScreen(plan, account, onSignOut, announcer) { tab ->
                 ReadyTab(
                     tab, store.profile, store.gym, account,
                     ReadyActions(
@@ -123,8 +133,12 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
                         onCheckGym = { page = Page.CheckGym },
                         onProfile = { page = Page.Profile },
                         onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
-                        onErase = store::eraseEverything,
+                        onErase = {
+                            store.eraseEverything()
+                            ai.voice?.forget()
+                        },
                         onSignOut = onSignOut,
+                        onVoice = { page = Page.Voice }.takeIf { voice != null },
                     ),
                 )
             }
@@ -134,6 +148,10 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
         Page.Profile -> {
             BackHandler(onBack = home)
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home)
+        }
+        Page.Voice -> {
+            BackHandler(onBack = home)
+            VoiceStep(store, voice, onBack = home, doneText = "Pronto", onDone = home)
         }
         Page.Chat -> if (store.conversation.accepted) {
             ChatScreen(store, ai, onBack = home, onDone = home, more = true)

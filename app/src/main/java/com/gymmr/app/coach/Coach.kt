@@ -43,7 +43,7 @@ class Coach(
 
     val conversation get() = store.conversation
     val canListen get() = voice != null && !conversation.offline
-    val canSpeak get() = voice != null
+    val canSpeak get() = voice?.speaks == true
 
     private var turn: Job? = null
     private var speech: Job? = null
@@ -78,7 +78,7 @@ class Coach(
         }
         if (conversation.lines.lastOrNull()?.text != topic.opener) say(Line(Speaker.Coach, topic.opener))
         ask(topic)
-        speak("[emotion=curious]" + topic.opener)
+        speak(Feeling.curious(topic.opener))
     }
 
     private fun ask(topic: Hunch) {
@@ -252,12 +252,12 @@ class Coach(
     }
 
     private fun speak(text: String) {
-        val voice = voice ?: return
+        val voice = voice?.takeIf { it.speaks } ?: return
         if (store.muted) return
         speech?.cancel()
         speech = scope.launch {
             try {
-                voice.say(text)
+                voice.say(text, store.voice)
             } catch (e: IOException) {
                 // It is all written on the screen anyway.
                 Log.w(TAG, "Could not speak", e)

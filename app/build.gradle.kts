@@ -77,6 +77,8 @@ android {
 // Robolectric spends most of a test run on a single thread, so the classes are split between two processes.
 tasks.withType<Test>().configureEach {
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+    // What the server records ahead has to match what the app says.
+    inputs.files("../server/bank/app.json", "../server/src/lines/exercises.ts").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // The interface is ours. Any dependency that drags Material in loses it here.

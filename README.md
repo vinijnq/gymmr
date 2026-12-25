@@ -57,28 +57,47 @@ No celular o token do Google só é lido. Quem confere é o servidor.
 
 ## IA
 
-O treinador do onboarding usa o Mistral 5 Flash pra conversar, o Voxtral TTS 3.1 pra falar e o Voxtral Mini Transcribe Realtime 3.1 pra ouvir. Os nomes na API estão em `coach/Mistral.kt` e em `server/src/app.ts`, que é quem manda quando tem servidor. A fala vem em streaming como texto comum, e o que a IA entendeu vem junto numa chamada da ferramenta `anotar`. A fala traz marcas de emoção e ritmo pro Voxtral (`[emotion=curious]`), que o app tira do texto da tela e filtra por uma lista (`coach/Feeling.kt`). O raciocínio fica em `low`, o mínimo que o modelo aceita. O app chega neles de dois jeitos, configurados no `local.properties`:
+O treinador usa o Mistral 5 Flash pra conversar, o Voxtral Mini Transcribe Realtime 3.1 pra ouvir e o Fish Audio S3 Pro, pelo OpenRouter, pra falar. O texto da conversa vem em streaming, e o que a IA entendeu vem junto numa chamada da ferramenta `anotar`. A fala traz marcas entre colchetes pro S3 Pro (`[calm, warm]`, `[emphasis]mais uma[/emphasis]`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`). O raciocínio fica em `low`, o mínimo que o modelo aceita. O app chega na IA de dois jeitos, configurados no `local.properties`:
 
 ```
 server.url=https://api.seudominio.com
 mistral.testKey=SUA_CHAVE
 ```
 
-- **`server.url`** é o jeito certo. A chave da Mistral fica só no servidor.
-- **`mistral.testKey`** vai direto na Mistral, e só existe no debug. Dá pra extrair a chave do APK, então ele não pode circular.
+- **`server.url`** é o jeito certo. As chaves ficam só no servidor.
+- **`mistral.testKey`** vai direto na Mistral, e só existe no debug. O treinador conversa e ouve, mas não fala: a voz só existe pelo servidor. Dá pra extrair a chave do APK, então ele não pode circular.
 - **Sem nenhum dos dois**, o cadastro é só o das telas, sem a conversa no fim.
 
 ### Servidor
 
-Hono e Bun, em `server/`. Guarda a chave, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. Não grava nem registra o que passa por ele.
+Hono e Bun, em `server/`. Guarda as chaves, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. Não grava nem registra o que as pessoas falam ou escrevem.
 
 ```
 cd server
-cp .env.example .env    # preenche a chave da Mistral, o segredo da sessão e os e-mails liberados
+cp .env.example .env    # preenche as chaves da Mistral e do OpenRouter, o segredo da sessão e os e-mails liberados
 docker compose up
 ```
 
 Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+
+### Voz
+
+São três vozes, em `server/src/voices.ts`. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.
+
+**Banco de falas.** Tudo que dá pra saber antes (contagem, descanso, incentivo, dicas de cada exercício, as aberturas do cadastro) o servidor grava antes, nas três vozes. Os textos estão em `server/src/lines/`, e os que nascem no app ficam em `server/bank/app.json`, que sai do próprio Kotlin:
+
+```
+UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
+```
+
+- Com `OPENROUTER_API_KEY` preenchida, a gravação começa sozinha quando o servidor sobe. Ela pula o que já existe, continua de onde parou, espera quando o OpenRouter pede e deixa 100 pedidos grátis por dia pra conversa.
+- O andamento fica em `/voice-bank` no endereço do servidor, e no log com `voice bank:`.
+- Os áudios ficam em `/app/data/voice`, no mesmo volume do push, e nunca no git.
+- Mudar uma frase grava só ela de novo. `BANK_RECORD=false` para a gravação, e o que já existe continua tocando.
+
+**Na hora.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
+
+**Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` faz a conversa voltar a ter voz. O que já foi gravado continua tocando sem custo. Se faltar gravar alguma coisa, `BANK_MODEL=fish-audio/s3-pro` termina o banco pagando.
 
 ## Perfil e academia
 

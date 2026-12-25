@@ -1,25 +1,17 @@
 package com.gymmr.app.coach
 
 import android.annotation.SuppressLint
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.util.Base64
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -37,8 +29,14 @@ import okhttp3.WebSocketListener
 
 /** Says things out loud and writes down what it hears. */
 interface Voice {
+    /** Whether it can talk, and not only listen. */
+    val speaks: Boolean get() = true
+
     /** Returns once everything was said. Cancelling it cuts the sentence short. */
-    suspend fun say(text: String)
+    suspend fun say(text: String, voice: CoachVoice)
+
+    /** Says one of the lines the server has recorded for [moment], or nothing if it has none. */
+    suspend fun cue(moment: String, voice: CoachVoice)
 
     /**
      * Writes down what the person says until [stop] is called, giving [onText] the words so far.
@@ -49,60 +47,28 @@ interface Voice {
     suspend fun listen(onText: (String) -> Unit): String
 
     fun stop()
+
+    /** Drops everything it kept of what was said. */
+    fun forget()
 }
 
-class MistralVoice(private val mistral: Mistral) : Voice {
+/** Voxtral listens and Fish Audio speaks. */
+class CoachSenses(private val mistral: Mistral, private val speech: Speech?) : Voice {
     @Volatile
     private var recording: AtomicBoolean? = null
 
-    override suspend fun say(text: String) = coroutineScope {
-        val chunks = Channel<FloatArray>(Channel.UNLIMITED)
-        launch {
-            try {
-                mistral.speech(text) { chunks.send(it.samples()) }
-            } finally {
-                chunks.close()
-            }
-        }
-        withContext(Dispatchers.IO) { play(chunks) }
+    override val speaks get() = speech != null
+
+    override suspend fun say(text: String, voice: CoachVoice) {
+        speech?.say(text, voice)
     }
 
-    private suspend fun play(chunks: Channel<FloatArray>) {
-        val format = AudioFormat.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-            .setSampleRate(SPEECH_RATE)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .build()
-        val smallest = AudioTrack.getMinBufferSize(SPEECH_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-            )
-            .setAudioFormat(format)
-            .setBufferSizeInBytes(maxOf(smallest, SPEECH_RATE * Float.SIZE_BYTES / 2))
-            .build()
-        var written = 0
-        try {
-            track.play()
-            for (samples in chunks) {
-                // Small bites, so that cutting it short does not have to wait for a whole chunk.
-                for (from in samples.indices step BITE) {
-                    val size = minOf(BITE, samples.size - from)
-                    track.write(samples, from, size, AudioTrack.WRITE_BLOCKING)
-                    written += size
-                    delay(1)
-                }
-            }
-            track.stop()
-            val end = System.nanoTime() + 3_000_000_000
-            while (track.playbackHeadPosition < written && System.nanoTime() < end) delay(40)
-        } finally {
-            withContext(NonCancellable) {
-                track.pause()
-                track.flush()
-                track.release()
-            }
-        }
+    override suspend fun cue(moment: String, voice: CoachVoice) {
+        speech?.pick(moment)?.let { speech.say(it, voice) }
+    }
+
+    override fun forget() {
+        speech?.forget()
     }
 
     override fun stop() {
@@ -184,8 +150,6 @@ class MistralVoice(private val mistral: Mistral) : Voice {
     }
 
     private companion object {
-        const val SPEECH_RATE = 24_000
-        const val BITE = 2_400
         const val LISTEN_RATE = 16_000
 
         /** A tenth of a second. */
@@ -211,11 +175,6 @@ class MistralVoice(private val mistral: Mistral) : Voice {
                 put("language", "pt")
                 putJsonArray("context_bias") { Jargon.forEach { add(it) } }
             }
-        }
-
-        fun String.samples(): FloatArray {
-            val floats = ByteBuffer.wrap(Base64.decode(this, Base64.DEFAULT)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-            return FloatArray(floats.remaining()).also(floats::get)
         }
     }
 }

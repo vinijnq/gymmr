@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.onboarding.Stage
@@ -30,6 +31,7 @@ class AthleteStore(context: Context, email: String) {
     var gym by Saved("gym", Gym.serializer()) { Gym() }
     var conversation by Saved("conversation", Conversation.serializer()) { Conversation() }
     var stage by Saved("stage", Stage.serializer()) { Stage.Goal }
+    var voice by Saved("voice", CoachVoice.serializer()) { CoachVoice.Female }
     var muted by Saved("muted", Boolean.serializer()) { false }
 
     fun eraseEverything() {

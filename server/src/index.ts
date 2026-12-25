@@ -1,6 +1,9 @@
 import { websocket } from "@hono/bun";
 import { createApp } from "./app";
+import { Bank } from "./bank";
 import { readConfig } from "./config";
+import { LINES } from "./lines";
+import { Sessions } from "./session";
 
 const config = readConfig(process.env);
 if (config.ALLOWED_EMAILS.size) {
@@ -11,5 +14,9 @@ if (config.ALLOWED_EMAILS.size) {
   console.warn("ALLOWED_EMAILS is empty: nobody can sign in.");
 }
 
-const server = Bun.serve({ port: config.PORT, idleTimeout: 60, fetch: createApp(config).fetch, websocket });
+const bank = new Bank(config, LINES);
+const server = Bun.serve({ port: config.PORT, idleTimeout: 60, fetch: createApp(config, new Sessions(config), bank).fetch, websocket });
 console.log(`gymmr server on ${server.url}`);
+
+if (!config.OPENROUTER_API_KEY) console.warn("OPENROUTER_API_KEY is empty: the coach has no voice.");
+else if (config.BANK_RECORD) void bank.record();

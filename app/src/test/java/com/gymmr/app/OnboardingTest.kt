@@ -38,8 +38,9 @@ import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.Brain
-import com.gymmr.app.coach.Learned
+import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
+import com.gymmr.app.coach.Learned
 import com.gymmr.app.coach.Turn
 import com.gymmr.app.coach.Voice
 import com.gymmr.app.coach.isBareNo
@@ -100,9 +101,13 @@ class OnboardingTest {
         val said = mutableListOf<String>()
         var words: ((String) -> Unit)? = null
         var ending = CompletableDeferred<String>()
-        override suspend fun say(text: String) {
+        val voices = mutableListOf<CoachVoice>()
+        override suspend fun say(text: String, voice: CoachVoice) {
             said += text
+            voices += voice
         }
+        override suspend fun cue(moment: String, voice: CoachVoice) = Unit
+        override fun forget() = Unit
         override suspend fun listen(onText: (String) -> Unit): String {
             words = onText
             return ending.await()
@@ -198,6 +203,11 @@ class OnboardingTest {
         tap("Puxa forte")
         shot("tone")
         tap("Continuar")
+        tap("Masculina 1")
+        tapLabel("Ouvir a voz masculina 2")
+        shot("voice")
+        assertEquals(CoachVoice.SPOKEN_SAMPLE to CoachVoice.MaleTwo, voice.said.last() to voice.voices.last())
+        tap("Continuar")
         shot("notice")
     }
 
@@ -223,6 +233,8 @@ class OnboardingTest {
         assertEquals(listOf("Agachamento livre"), profile[Fields.Hates])
         assertEquals(Tone.Hard, profile[Fields.CoachTone])
         assertEquals(60.0, profile[Fields.Minutes])
+        // Hearing one is not picking it.
+        assertEquals(CoachVoice.MaleOne, saved.voice)
     }
 
     @Test
@@ -373,7 +385,7 @@ class OnboardingTest {
         tapLabel("Enviar")
         compose.onNodeWithText(Alarm.ADVICE).assertExists()
         assertEquals(Clearance.NeedsDoctor, saved.profile[Fields.Clear])
-        assertTrue(voice.said.last().startsWith("[emotion=calm]"))
+        assertTrue(voice.said.last().startsWith("[calm, slow, reassuring]"))
         snap("chat-care")
     }
 
@@ -567,6 +579,9 @@ class OnboardingTest {
         snap("large-text-food")
         tap("Continuar")
         compose.onNodeWithText("Puxa forte").performScrollTo().performClick()
+        tap("Continuar")
+        compose.onNodeWithText("Masculina 2").performScrollTo().performClick()
+        snap("large-text-voice")
         tap("Continuar")
         tap("Aceito, bora conversar")
         snap("large-text-chat")

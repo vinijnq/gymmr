@@ -3,13 +3,16 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
+import { Bank } from "./bank";
 import type { Config } from "./config";
+import { LINES, PICKS } from "./lines";
 import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
+import { speak } from "./speech";
+import { VOICE_NAMES } from "./voices";
 
 const CHAT_MODEL = "mistral-5-flash";
-const SPEECH_MODEL = "voxtral-mini-tts-3-1";
 const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
 
 /** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
@@ -51,13 +54,13 @@ const Chat = z
     response_format: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((chat) => chat.tools || chat.response_format);
-const Speech = z.object({ input: z.string().min(1).max(4_000), voice_id: z.string().regex(/^voice_\d+$/) });
+const Speech = z.object({ input: z.string().min(1).max(4_000), voice: z.enum(VOICE_NAMES) });
 
 /**
- * Stands between the app and Mistral. The paths are Mistral's own, so the app speaks one protocol, and
- * nothing anybody says is stored or logged here: what goes through may be about somebody's health.
+ * Stands between the app and the AI: Mistral thinks and listens, Fish Audio speaks. Nothing anybody says is
+ * stored or logged here, since what goes through may be about somebody's health. The bank only has our own lines.
  */
-export function createApp(config: Config, sessions = new Sessions(config)) {
+export function createApp(config: Config, sessions = new Sessions(config), bank = new Bank(config, LINES)) {
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
@@ -73,6 +76,9 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
   app.use(bodyLimit({ maxSize: 8 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Open to anybody, so that it can be followed from a browser: it is only numbers.
+  app.get("/voice-bank", (c) => c.json(bank.progress()));
 
   app.post("/v1/session", async (c) => {
     const login = Login.safeParse(await c.req.json().catch(() => null));
@@ -137,15 +143,29 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     );
   });
 
+  /** What the app can pick from without knowing the words, by moment. */
+  app.get("/v1/audio/lines", (c) => c.json(PICKS));
+
+  /** A recording as MP3 if there is one, and otherwise PCM as it is made. The content type says which. */
   app.post("/v1/audio/speech", async (c) => {
     const say = Speech.safeParse(await c.req.json().catch(() => null));
     if (!say.success) return c.json({ error: "bad_request" }, 400);
-    if (!speech.take(c.var.person, say.data.input.length)) return c.json({ error: "quota" }, 429);
-    return forward(
-      "/v1/audio/speech",
-      { ...say.data, model: SPEECH_MODEL, language: "pt", response_format: "pcm", stream: true },
-      c.req.raw.signal,
-    );
+    const { input: text, voice } = say.data;
+    const recording = bank.find(text, voice);
+    if (recording) return new Response(Bun.file(recording), { headers: { "content-type": "audio/mpeg" } });
+
+    if (!config.OPENROUTER_API_KEY) return c.json({ error: "speech_off" }, 503);
+    if (!speech.take(c.var.person, text.length)) return c.json({ error: "quota" }, 429);
+    bank.makeWay();
+    const answer = await speak(config, { model: config.SPEECH_MODEL, text, voice, format: "pcm" }, c.req.raw.signal);
+    if (!answer.ok) {
+      console.error(`openrouter speech ${answer.status}`);
+      await answer.body?.cancel();
+      return c.json({ error: "upstream" }, answer.status === 429 ? 429 : 502);
+    }
+    // It carries the sample rate: audio/pcm;rate=44100;channels=1
+    const type = answer.headers.get("content-type") ?? "application/octet-stream";
+    return new Response(answer.body, { headers: { "content-type": type, "cache-control": "no-store" } });
   });
 
   app.get(

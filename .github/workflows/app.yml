@@ -2,10 +2,10 @@ name: App
 
 on:
   pull_request:
-    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", "server/bank/**", "server/src/lines/**", ".github/workflows/app.yml"]
   push:
     branches: [main]
-    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", "server/bank/**", "server/src/lines/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 # A new push makes the run for the previous one pointless.

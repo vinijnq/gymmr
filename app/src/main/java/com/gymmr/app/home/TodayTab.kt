@@ -162,9 +162,14 @@ private fun CoachBlock(workout: Workout) {
     }
 }
 
-/** The logo, and the way out. @param onErase leaves nothing about this account on the phone. */
+/**
+ * The logo, and the way out.
+ *
+ * @param onErase leaves nothing about this account on the phone.
+ * @param onVoice picks another voice for the coach.
+ */
 @Composable
-fun RowScope.AccountBar(account: Account, onSignOut: () -> Unit, onErase: (() -> Unit)? = null) {
+fun RowScope.AccountBar(account: Account, onSignOut: () -> Unit, onErase: (() -> Unit)? = null, onVoice: (() -> Unit)? = null) {
     var menuOpen by remember { mutableStateOf(false) }
     Wordmark()
     Spacer(Modifier.weight(1f))
@@ -184,12 +189,12 @@ fun RowScope.AccountBar(account: Account, onSignOut: () -> Unit, onErase: (() ->
                 Type.Strong,
             )
         }
-        if (menuOpen) AccountMenu(account, onDismiss = { menuOpen = false }, onSignOut = onSignOut, onErase = onErase)
+        if (menuOpen) AccountMenu(account, onDismiss = { menuOpen = false }, onSignOut = onSignOut, onErase = onErase, onVoice = onVoice)
     }
 }
 
 @Composable
-private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -> Unit, onErase: (() -> Unit)?) {
+private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -> Unit, onErase: (() -> Unit)?, onVoice: (() -> Unit)?) {
     var sure by remember { mutableStateOf(false) }
     Popup(
         alignment = Alignment.TopEnd,
@@ -205,6 +210,7 @@ private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -
                 Text(account.email, style = Type.Small)
             }
             Spacer(Modifier.height(4.dp))
+            if (onVoice != null) TextButton("Voz do treinador", onVoice, color = Colors.White)
             TextButton("Sair da conta", onSignOut)
             if (onErase != null) {
                 TextButton(

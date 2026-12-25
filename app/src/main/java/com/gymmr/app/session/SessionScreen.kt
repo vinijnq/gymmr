@@ -55,7 +55,7 @@ private const val REST_SECONDS = 90L
 
 /** One set at a time, readable from the floor of the gym. The sun climbs with every set. */
 @Composable
-fun SessionScreen(workout: Workout, setsDone: Int, onSetsDone: (Int) -> Unit, onClose: () -> Unit) {
+fun SessionScreen(workout: Workout, setsDone: Int, onSetsDone: (Int) -> Unit, onClose: () -> Unit, announcer: Announcer? = null) {
     val sun by animateFloatAsState(setsDone / workout.totalSets.toFloat(), tween(1200), label = "sun")
     var restUntil by rememberSaveable { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -67,6 +67,9 @@ fun SessionScreen(workout: Workout, setsDone: Int, onSetsDone: (Int) -> Unit, on
         }
     }
     val rest = ((restUntil - now + 999) / 1000).coerceAtLeast(0)
+    LaunchedEffect(setsDone, rest > 0, rest in 1..10) {
+        announcer?.announce(workout, setsDone, rest = if (rest > 0) REST_SECONDS else null, ending = rest <= 10)
+    }
     BackHandler(onBack = onClose)
 
     CompositionLocalProvider(LocalGround provides Color(workout.scene.front)) {

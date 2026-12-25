@@ -1,0 +1,141 @@
+package com.gymmr.app.coach
+
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
+
+/** Makes the sound. Both return once it was all heard, and cancelling cuts it short. */
+interface Player {
+    suspend fun recording(file: File)
+
+    /** @param samples 16 bits each, one channel, never half of one. */
+    suspend fun samples(rate: Int, samples: ReceiveChannel<ByteArray>)
+}
+
+/**
+ * The coach out loud. Our server answers with a recording when it has one, and otherwise with the samples as
+ * Fish Audio makes them, which play as they come. Either way it is kept on the [shelf] for the next time.
+ */
+class Speech(private val door: Door, private val shelf: Shelf, private val player: Player, private val http: OkHttpClient = Http) {
+    private var lines: Map<String, List<String>>? = null
+    private val last = mutableMapOf<String, String>()
+
+    suspend fun say(text: String, voice: CoachVoice) = withContext(Dispatchers.IO) {
+        val kept = shelf.find(text, voice)
+        if (kept != null) {
+            try {
+                return@withContext play(kept)
+            } catch (e: IOException) {
+                // Damaged, so it is fetched again.
+                kept.delete()
+            }
+        }
+        val request = request("/v1/audio/speech").post(
+            buildJsonObject {
+                put("input", text)
+                put("voice", voice.id)
+            }.toString().toRequestBody("application/json".toMediaType()),
+        ).build()
+        http.newCall(request).await().use { response ->
+            if (!response.isSuccessful) throw IOException("Speech answered ${response.code}")
+            val type = response.body.contentType()
+            val rate = type?.parameter("rate")?.toIntOrNull()
+            val draft = shelf.draft()
+            try {
+                when {
+                    type?.subtype == "mpeg" -> {
+                        draft.outputStream().use { response.body.byteStream().copyTo(it) }
+                        play(shelf.keep(draft, text, voice, RECORDING))
+                    }
+                    type?.subtype == "pcm" && rate != null -> {
+                        stream(response.body, rate, draft)
+                        shelf.keep(draft, text, voice, "$rate.$SAMPLES")
+                    }
+                    else -> throw IOException("Speech came as $type")
+                }
+            } finally {
+                draft.delete()
+            }
+        }
+        Unit
+    }
+
+    /** One of the lines recorded for a moment, not the same twice in a row. Null if there are none. */
+    suspend fun pick(moment: String): String? {
+        val options = lines()[moment].orEmpty()
+        return (options - setOfNotNull(last[moment])).ifEmpty { options }.randomOrNull()?.also { last[moment] = it }
+    }
+
+    fun forget() = shelf.clear()
+
+    private suspend fun lines(): Map<String, List<String>> = lines ?: withContext(Dispatchers.IO) {
+        http.newCall(request("/v1/audio/lines").build()).await().use { response ->
+            if (!response.isSuccessful) throw IOException("Lines answered ${response.code}")
+            try {
+                Json.decodeFromString<Map<String, List<String>>>(response.body.string())
+            } catch (e: SerializationException) {
+                throw IOException("The lines are unreadable", e)
+            }
+        }
+    }.also { lines = it }
+
+    private suspend fun request(path: String) = Request.Builder().url(door.url + path).header("Authorization", "Bearer ${door.token()}")
+
+    private suspend fun play(file: File) {
+        if (file.extension == RECORDING) return player.recording(file)
+        val rate = file.nameWithoutExtension.substringAfterLast('.').toIntOrNull() ?: throw IOException("No rate")
+        val samples = Channel<ByteArray>(1)
+        samples.send(file.readBytes())
+        samples.close()
+        player.samples(rate, samples)
+    }
+
+    /** Plays while it is still coming, and writes it down on the way. */
+    private suspend fun stream(body: ResponseBody, rate: Int, draft: File) = coroutineScope {
+        val samples = Channel<ByteArray>(Channel.UNLIMITED)
+        launch { player.samples(rate, samples) }
+        try {
+            draft.outputStream().use { out ->
+                val source = body.byteStream()
+                val chunk = ByteArray(CHUNK)
+                var held = 0
+                while (true) {
+                    ensureActive()
+                    val size = source.read(chunk, held, CHUNK - held)
+                    if (size < 0) break
+                    // A sample is two bytes, and the network may well stop between them.
+                    val ready = held + size
+                    held = ready % 2
+                    out.write(chunk, 0, ready - held)
+                    if (ready > held) samples.send(chunk.copyOf(ready - held))
+                    if (held == 1) chunk[0] = chunk[ready - 1]
+                }
+            }
+        } finally {
+            samples.close()
+        }
+    }
+
+    private companion object {
+        const val RECORDING = "mp3"
+        const val SAMPLES = "pcm"
+        const val CHUNK = 8_192
+        val Http by lazy { OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build() }
+    }
+}

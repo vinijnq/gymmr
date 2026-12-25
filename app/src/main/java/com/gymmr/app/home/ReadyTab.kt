@@ -45,6 +45,8 @@ class ReadyActions(
     val onChat: () -> Unit,
     val onErase: () -> Unit,
     val onSignOut: () -> Unit,
+    /** Null when the coach has no voice in this build. */
+    val onVoice: (() -> Unit)? = null,
 )
 
 /**
@@ -69,7 +71,7 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
         },
         id = tab,
         tall = 276.dp,
-        bar = { AccountBar(account, actions.onSignOut, actions.onErase) },
+        bar = { AccountBar(account, actions.onSignOut, actions.onErase, actions.onVoice) },
     ) {
         if (profile[Fields.Clear] == Clearance.NeedsDoctor) {
             CareCard(Alarm.ADVICE)

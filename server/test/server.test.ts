@@ -38,6 +38,8 @@ const env = {
   DEV_LOGIN: "true",
   GOOGLE_WEB_CLIENT_ID: "gymmr-web",
   MISTRAL_URL: mistral.url.origin,
+  OPENROUTER_API_KEY: "voice-key",
+  BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")),
 };
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
@@ -74,7 +76,7 @@ afterAll(() => [mistral, ...servers].forEach((server) => server.stop(true)));
 
 test("nothing goes through without a session", async () => {
   expect((await post(`${api}/v1/chat/completions`, chat)).status).toBe(401);
-  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "voice_480" }, "made-up")).status).toBe(401);
+  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice: "feminina" }, "made-up")).status).toBe(401);
   expect((await fetch(`${api}/v1/audio/transcriptions/realtime`)).status).toBe(401);
   expect(seen).toEqual([]);
 });
@@ -148,13 +150,6 @@ test("only our own functions go through, and phones from before them still work"
   const messages = [...chat.messages, { role: "assistant", content: "", tool_calls: [call] }, { role: "tool", tool_call_id: "a", name: "anotar", content: "ok" }];
   await post(url, { ...chat, messages, tool_choice: "none" }, token);
   expect(seen.at(-1)?.body).toMatchObject({ messages, tool_choice: "none" });
-});
-
-test("speech is short, in Portuguese and in a preset voice", async () => {
-  expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(4_001), voice_id: "voice_480" }, token)).status).toBe(400);
-  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "someone-elses" }, token)).status).toBe(400);
-  await post(`${api}/v1/audio/speech`, { input: "Bora", voice_id: "voice_480" }, token);
-  expect(seen[0]?.body).toMatchObject({ model: "voxtral-mini-tts-3-1", language: "pt", response_format: "pcm" });
 });
 
 test("quotas run out", async () => {

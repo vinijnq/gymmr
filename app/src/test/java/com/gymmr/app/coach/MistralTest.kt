@@ -75,9 +75,10 @@ class MistralTest {
         server.enqueue(
             events(
                 """{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"hmm"}]}]}}]}""",
-                piece("[emotion=calm]Entendi, o om"),
-                piece("bro te parou. [emotion=cur"),
-                piece("ious]Dói quando?"),
+                piece("[calm, caring] Entendi, o om"),
+                piece("bro te parou. [cur"),
+                piece("ious] Dói <emph"),
+                piece("asis>quando</emphasis>?"),
                 call(
                     """{"learned":[{"field":"trainingMonths","value":24,"sure":true}],"unknown":[],"asking":"injuries",""" +
                         """"replies":["Quando levanto o braço"],"urgent":false,"finished":false}""",
@@ -90,8 +91,8 @@ class MistralTest {
         val turn = brain.turn(Profile(), Conversation(listOf(Line(Speaker.Athlete, "Treino há 2 anos"))), { seen += it }, { said += it })
 
         assertEquals("Entendi, o ombro te parou. Dói quando?", turn.say)
-        assertEquals(listOf("Entendi, o om", "Entendi, o ombro te parou.", turn.say), seen)
-        assertEquals(listOf("[emotion=calm]Entendi, o ombro te parou. [emotion=curious]Dói quando?"), said)
+        assertEquals(listOf("Entendi, o om", "Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói", turn.say), seen)
+        assertEquals(listOf("[calm, caring] Entendi, o ombro te parou. [curious] Dói <emphasis>quando</emphasis>?"), said)
         assertEquals("trainingMonths", turn.learned.single().field)
         assertEquals("injuries", turn.asking)
 
@@ -149,14 +150,5 @@ class MistralTest {
             server.enqueue(response)
             assertThrows(IOException::class.java) { runBlocking { brain.turn(Profile(), Conversation(), {}, {}) } }
         }
-    }
-
-    @Test
-    fun speechComesInChunks() = runBlocking {
-        fun audio(data: String) = buildJsonObject { put("type", "speech.audio.delta"); put("audio_data", data) }.toString()
-        server.enqueue(events(audio("AAAA"), audio("BBBB"), """{"type":"speech.audio.done"}"""))
-        val chunks = mutableListOf<String>()
-        mistral.speech("Bora") { chunks += it }
-        assertEquals(listOf("AAAA", "BBBB"), chunks)
     }
 }

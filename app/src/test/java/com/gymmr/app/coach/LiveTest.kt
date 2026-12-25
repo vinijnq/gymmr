@@ -36,11 +36,4 @@ class LiveTest {
         assertTrue(profile[Fields.Injuries].orEmpty().single().contains("ombro", ignoreCase = true))
         assertNotNull(Fields[turn.asking])
     }
-
-    @Test
-    fun speaks() = runBlocking {
-        var size = 0
-        mistral.speech("Bora treinar.") { size += it.length }
-        assertTrue(size > 10_000)
-    }
 }
