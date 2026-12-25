@@ -21,16 +21,20 @@ android {
         applicationId = "com.gymmr.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI numbers each build, so that a release installs over the one before it.
+        versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
+        versionName = "0.1.$versionCode"
 
         // The 3D renderer is native code, so every kind of processor adds megabytes.
         // CI only packs the one phones use, with -Pabi=arm64-v8a.
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a,armeabi-v7a,x86_64").split(",") }
 
-        val webClientId = localProperties.getProperty("google.webClientId", "")
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
-        buildConfigField("String", "SERVER_URL", "\"${localProperties.getProperty("server.url", "")}\"")
+        // Both are public, and end up readable inside the APK, so gradle.properties holds them for every
+        // build. local.properties wins, to point a build somewhere else.
+        fun setting(name: String) =
+            localProperties.getProperty(name) ?: providers.gradleProperty(name).getOrElse("")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${setting("google.webClientId")}\"")
+        buildConfigField("String", "SERVER_URL", "\"${setting("server.url")}\"")
         buildConfigField("String", "MISTRAL_TEST_KEY", "\"\"")
     }
 

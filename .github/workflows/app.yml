@@ -22,6 +22,8 @@ jobs:
     name: Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write # for the release, which only main makes
     steps:
       - uses: actions/checkout@v6
 
@@ -43,10 +45,16 @@ jobs:
 
       # There is no local.properties here, so the APK carries no API key: it runs without the AI.
       - name: Build
-        run: ./gradlew assembleDebug -Pabi=arm64-v8a
+        run: ./gradlew assembleDebug -Pabi=arm64-v8a -PversionCode=${{ github.run_number }}
 
       - name: Name the APK
         run: mv app/build/outputs/apk/debug/app-debug.apk gymmr-debug.apk
+
+      # The Android OAuth client on Google Cloud is registered with this fingerprint. It is not a secret.
+      - name: Show the signing fingerprint
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs gymmr-debug.apk | grep SHA-1
 
       # Not zipped, so a phone downloads something it can open. The artifact takes the file's name.
       - uses: actions/upload-artifact@v7
@@ -55,6 +63,15 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 14
+
+      # The repository is public, so the release is too: nothing secret may go into this APK.
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v0.1.${{ github.run_number }}" gymmr-debug.apk
+          --target "$GITHUB_SHA" --title "gymmr 0.1.${{ github.run_number }}" --generate-notes
 
   test:
     name: Tests and screens

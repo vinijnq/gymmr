@@ -48,7 +48,7 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     const login = Login.safeParse(await c.req.json().catch(() => null));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
     const token = "dev" in login.data
-      ? config.DEV_LOGIN ? await sessions.issue("dev") : null
+      ? await sessions.dev()
       : await sessions.fromGoogle(login.data.googleIdToken);
     return token ? c.json({ token }) : c.json({ error: "unauthorized" }, 401);
   });

@@ -26,11 +26,17 @@ Sem esta configuração, o botão avisa que falta configurar.
 1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), cria um projeto e configura a tela de consentimento.
 2. Cria um ID do cliente OAuth do tipo **Android**: pacote `com.gymmr.app` e o SHA-1 que sai em `./gradlew signingReport`.
 3. Cria outro do tipo **Aplicativo da Web**. É o ID deste que o app usa.
-4. Põe no `local.properties`, que não vai pro git:
+4. O ID do projeto `gymmr` já está no `gradle.properties`. Ele não é segredo. Pra usar outro, põe no `local.properties`, que não vai pro git:
 
 ```
 google.webClientId=SEU_ID.apps.googleusercontent.com
 ```
+
+O APK do CI é assinado com uma chave guardada no cache do GitHub Actions, e o SHA-1 dela aparece no log do job "Debug APK". É esse que vai no cliente Android. O cache some depois de 7 dias sem uso, então o workflow "Keep the signing key" toca nele a cada poucos dias. Se mesmo assim a chave mudar, o SHA-1 precisa ser trocado no Google Cloud.
+
+## Releases
+
+Cada push na `main` que mexe no app publica uma release com o APK (`v0.1.N`). Como o repositório é público, a release também é: nada de chave dentro do APK.
 
 No celular o token do Google só é lido. Quem confere é o servidor.
 
@@ -53,11 +59,11 @@ Hono e Bun, em `server/`. Guarda a chave, confere o login do Google, escolhe os 
 
 ```
 cd server
-cp .env.example .env    # preenche a chave da Mistral e o segredo da sessão
+cp .env.example .env    # preenche a chave da Mistral, o segredo da sessão e os e-mails liberados
 docker compose up
 ```
 
-Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` e `server.url=http://IP_DO_COMPUTADOR:8787`. Num servidor aberto na internet, `docker compose --profile https up` põe HTTPS na frente, com o domínio de `DOMAIN`, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. Num servidor aberto na internet, `docker compose --profile https up` põe HTTPS na frente, com o domínio de `DOMAIN`, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 ## Perfil e academia
 
