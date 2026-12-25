@@ -111,7 +111,7 @@ test("the AI writes down a meal, and the phone hears it happen", async () => {
   expect(meal).toMatchObject({ id: "r1", day: MONDAY, name: "Almoço", total: { kcal: 367, protein: 50.5 } });
   expect(meal.items.map((one: any) => one.kcal)).toEqual([128, 239]);
   const [first, , last] = world.asked;
-  expect(first).toMatchObject({ reasoning_effort: "low", tool_choice: "auto", stream: true, model: "mistral-5-flash" });
+  expect(first).toMatchObject({ reasoning: { effort: "low" }, tool_choice: "auto", stream: true, models: ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"] });
   expect(first.response_format).toBeUndefined();
   expect(first.tools.every((tool: any) => tool.function.strict)).toBe(true);
   expect(first.messages[0].content).toStartWith("# Contar calorias");
@@ -128,13 +128,13 @@ test("empty fields may come as null or as zeros", async () => {
   expect((await view()).meals[0].total.kcal).toBe(248);
 });
 
-test("a photo goes to Mistral with the message and stays nowhere", async () => {
+test("a photo goes to the AI with the message and stays nowhere", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "food-")), "gymmr.db");
   const { food } = await someone({}, "ana", start({ DATA_FILE: file }));
   world.turns = [[lunch({ itens: [item("arroz", 3, 100, "foto")] })], "Anotei."];
   const photo = `/9j/${"SEGREDO".repeat(20)}==`;
   await (await food("POST", "/talk", say("foto do almoço", { photo }))).text();
-  expect(world.asked[0].messages[1].content[1]).toEqual({ type: "image_url", image_url: `data:image/jpeg;base64,${photo}` });
+  expect(world.asked[0].messages[1].content[1]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${photo}` } });
   for (const one of readdirSync(join(file, ".."))) expect(readFileSync(join(file, "..", one), "latin1")).not.toContain("SEGREDO");
   expect((await food("POST", "/talk", say("oi", { photo: "https://example.com/a.jpg" }))).status).toBe(400);
 });
@@ -156,9 +156,9 @@ test("asking again after losing the line tells the same thing and notes the meal
   expect(world.asked).toHaveLength(2);
 });
 
-test("Mistral out of credit is told apart from being down, and references only come from the folder", async () => {
+test("being out of credit is told apart from being down, and references only come from the folder", async () => {
   const { food } = await someone();
-  world.turns = [429];
+  world.turns = [402];
   expect(await steps(await food("POST", "/talk", say("oi")))).toEqual([{ step: "error", error: "ai_quota" }]);
   world.turns = [500];
   expect(await steps(await food("POST", "/talk", say("oi")))).toEqual([{ step: "error", error: "upstream" }]);
@@ -220,7 +220,7 @@ test("the AI sets goals and a menu, and what was planned is written down with a 
   const told = await steps(await food("POST", "/talk", say("Monta minha dieta.", { skill: "build" })));
   const back = world.asked[3].messages.at(-1).content as string;
   expect(told.map((step) => step.step)).toEqual(expect.arrayContaining(["goals", "menu"]));
-  expect(world.asked[0].reasoning_effort).toBe("high");
+  expect(world.asked[0].reasoning).toEqual({ effort: "medium" });
   const seen = await view();
   expect(seen.goals).toMatchObject({ phase: "cut", kcal: 2150, protein: 170, perWeek: -0.4, since: MONDAY, review: addDays(MONDAY, 21), why: "Cut leve" });
   expect(back).toStartWith("OK");

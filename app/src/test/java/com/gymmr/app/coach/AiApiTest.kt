@@ -4,7 +4,6 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import java.io.IOException
 import java.time.LocalDate
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,10 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,22 +29,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The real client against a server that answers the way Mistral does. */
+/** The real client against a server that answers the way ours does. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class MistralTest {
+class AiApiTest {
     private val server = MockWebServer()
-    private lateinit var brain: MistralBrain
-    private lateinit var mistral: Mistral
+    private lateinit var brain: ChatBrain
+    private lateinit var ai: AiApi
 
     @Before
     fun start() {
         server.start()
-        mistral = Mistral(object : Door {
+        ai = AiApi(object : Door {
             override val url = "http://127.0.0.1:${server.port}"
             override suspend fun token() = "token"
         })
-        brain = MistralBrain(mistral)
+        brain = ChatBrain(ai)
     }
 
     @After
@@ -56,7 +53,7 @@ class MistralTest {
     private fun events(vararg data: String) = MockResponse.Builder().body(data.joinToString("") { "data: $it\n\n" }).build()
     private fun piece(text: String) = """{"choices":[{"delta":{"content":${JsonPrimitive(text)}}}]}"""
 
-    /** The way Mistral sends it: the arguments whole, in a string. */
+    /** The arguments whole, in a string. */
     private fun call(arguments: String) = buildJsonObject {
         putJsonArray("choices") {
             addJsonObject {
@@ -85,13 +82,13 @@ class MistralTest {
     private val talk = Conversation(listOf(Line(Speaker.Coach, "Há quanto tempo?"), Line(Speaker.Athlete, "Treino há 2 anos")), asking = listOf("trainingMonths"))
 
     private fun turn(
-        profile: Profile = Profile(), conversation: Conversation = talk, checked: Checked? = null, guess: Checked? = null, keep: (Notes) -> Checked = { fine },
+        profile: Profile = Profile(), conversation: Conversation = talk, checked: Checked? = null, keep: (Notes) -> Checked = { fine },
         onSay: (String) -> Unit = {}, onSaid: (String) -> Unit = {},
-    ) = runBlocking { brain.turn(profile, conversation, checked, guess, keep, onSay, onSaid) }
+    ) = runBlocking { brain.turn(profile, conversation, checked, keep, onSay, onSaid) }
 
     @Test
     fun notesAreCheckedBeforeAnythingIsSaid() {
-        server.enqueue(events("""{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"hmm"}]}]}}]}""", call(notes(months)), "[DONE]"))
+        server.enqueue(events(call(notes(months)), "[DONE]"))
         server.enqueue(events(piece("[calm, caring] Entendi, o om"), piece("bro te parou. [cur"), piece("ious] Dói <emph"), piece("asis>quando</emphasis>?"), "[DONE]"))
         val order = mutableListOf<String>()
         val said = turn(keep = { order += "kept ${it.learned.single().field}"; fine }, onSay = { order += it }, onSaid = { order += it })
@@ -100,19 +97,19 @@ class MistralTest {
         assertEquals(listOf("kept trainingMonths", "Entendi, o om", "Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói", "Entendi, o ombro te parou. Dói quando?", said), order)
 
         val first = sent()
-        assertEquals("mistral-5-flash", first["model"]!!.jsonPrimitive.content)
-        assertEquals("any", first.choice)
-        assertEquals("gymmr-notes", first["prompt_cache_key"]!!.jsonPrimitive.content)
+        // Which model answers is up to the server.
+        assertEquals(setOf("messages", "tools", "tool_choice", "parallel_tool_calls"), first.keys)
+        assertEquals("required", first.choice)
         assertTrue("Treino há 2 anos" in first.last["content"].toString())
         val second = sent()
         assertEquals("none", second.choice)
         assertTrue("O APP ANOTOU: Tempo de treino: 2 anos" in second.last["content"]!!.jsonPrimitive.content)
         // Whoever speaks was never told how to take notes, or it would do it out loud.
         assertFalse("learned" in second["messages"].toString())
-        assertEquals("gymmr-speech", second["prompt_cache_key"]!!.jsonPrimitive.content)
+        assertEquals(2, server.requestCount)
     }
 
-    /** Mistral only reuses what is the same from the very start, so nothing about anybody may come before the rules end. */
+    /** The provider only reuses what is the same from the very start, so nothing about anybody may come before the rules end. */
     @Test
     fun everybodyStartsWithTheSameWords() {
         val starts = People.take(2).map { person ->
@@ -147,7 +144,7 @@ class MistralTest {
         assertEquals(2, times)
         sent()
         val fix = sent()
-        assertEquals("any", fix.choice)
+        assertEquals("required", fix.choice)
         assertEquals("tool", fix.last["role"]!!.jsonPrimitive.content)
         assertTrue("RECUSADO: Tempo por treino (minutes): não serve 5" in fix.last["content"]!!.jsonPrimitive.content)
         assertEquals("none", sent().choice)
@@ -162,45 +159,48 @@ class MistralTest {
         assertTrue("NÃO DEU PRA GUARDAR" in sent().last["content"]!!.jsonPrimitive.content)
     }
 
-    @Test
-    fun codeIsNeverSaid() {
-        server.enqueue(events(piece("""{"learned":{"avoids": }} Fechou."""), "[DONE]"))
-        val said = mutableListOf<String>()
-        assertThrows(GarbledAnswer::class.java) { turn(checked = fine, onSay = { said += it }, onSaid = { said += it }) }
-        assertEquals(emptyList<String>(), said)
-    }
+    private fun refuse(why: String, code: Int = 429) = MockResponse.Builder().code(code).body("""{"error":"$why"}""").build()
 
-    /** Answers by what is asked for, since the two calls may come in any order. */
-    private fun answerBoth() {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
-                return when {
-                    body.choice == "any" -> events(call(notes(months)), "[DONE]").newBuilder().headersDelay(300, TimeUnit.MILLISECONDS).build()
-                    "O APP ANOTOU: Tempo de treino" in body["messages"].toString() -> events(piece("Sabendo?"), "[DONE]")
-                    else -> events(piece("Apostando. "), piece("Dói "), piece("quando?"), "[DONE]")
-                }
-            }
+    /** What the person said is kept by then, so the question goes on in the app's own words instead of starting over. */
+    @Test
+    fun whenTheWordsGoWrongTheAppAsksForItself() {
+        val gone = listOf(
+            events(piece("""{"learned":{"avoids": }} Fechou."""), "[DONE]"), events(piece("Boa"), """{"error":"upstream"}"""), refuse("ai_busy"), refuse("upstream", 502),
+        )
+        gone.forEach { answer ->
+            server.enqueue(events(call(notes(months)), "[DONE]"))
+            server.enqueue(answer)
+            val said = mutableListOf<String>()
+            assertEquals(Feeling.curious(ask.opener), turn(onSaid = { said += it }))
+            assertEquals(listOf(Feeling.curious(ask.opener)), said)
         }
+        assertEquals("Nothing is asked twice", gone.size * 2, server.requestCount)
     }
 
     @Test
-    fun wordsWrittenAheadAreHeldUntilTheNotesAgree() {
-        answerBoth()
-        val order = mutableListOf<String>()
-        val guess = Checked(Profile(), listOf("o que ela disse"), emptyList(), false, ask, emptyList())
-        turn(guess = guess, keep = { order += "kept"; fine }, onSay = { order += it }, onSaid = { order += "said $it" })
-        assertEquals(listOf("kept", "said Apostando. Dói quando?"), order)
+    fun runningOutForTheDayIsNotHidden() {
+        server.enqueue(events(call(notes(months)), "[DONE]"))
+        server.enqueue(refuse("ai_quota"))
+        val e = assertThrows(AiRefused::class.java) { turn() }
+        assertEquals(Silence.Day, e.silence)
         assertEquals(2, server.requestCount)
     }
 
     @Test
-    fun wordsForAWrongGuessAreNeverHeard() {
-        answerBoth()
-        val other = Checked(Profile(), emptyList(), emptyList(), false, plan(Profile()).last(), emptyList())
-        val said = mutableListOf<String>()
-        assertEquals("Sabendo?", turn(guess = other, onSay = { said += it }, onSaid = { said += it }))
-        assertTrue(said.none { "Apostando" in it })
+    fun aRecordingGoesOutWholeAndComesBackInWords() = runBlocking {
+        server.enqueue(MockResponse.Builder().body("""{"text":" Durmo umas 6 horas "}""").build())
+        assertEquals("Durmo umas 6 horas", ai.transcribe(CoachSenses.wav(ByteArray(32_000) { 1 })))
+        val sent = server.takeRequest()
+        assertEquals("/v1/audio/transcriptions", sent.url.encodedPath)
+        val wav = sent.body!!
+        assertEquals(32_044, wav.size)
+        assertEquals("RIFF", wav.substring(0, 4).utf8())
+        assertEquals("WAVEfmt ", wav.substring(8, 16).utf8())
+        // 16,000 a second, in the order that the header of a WAV has it.
+        assertEquals("803e0000", wav.substring(24, 28).hex())
+
+        server.enqueue(refuse("ai_quota"))
+        assertEquals(Silence.Day, assertThrows(AiRefused::class.java) { runBlocking { ai.transcribe(ByteArray(1)) } }.silence)
     }
 
     /** A tap says it all, so the words come in half the time. */
@@ -243,7 +243,8 @@ class MistralTest {
             listOf(events(call("""{"learned": ["""), "[DONE]")),
             listOf(events(call("""{"other": []}"""), "[DONE]")),
             listOf(events("not json")),
-            listOf(events(call(notes()), "[DONE]"), events("[DONE]")),
+            listOf(events(call(notes()), "[DONE]"), events(piece("Oi"))),
+            listOf(events("""{"error":"upstream"}""")),
         )
         broken.forEach { responses ->
             responses.forEach(server::enqueue)

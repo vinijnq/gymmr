@@ -73,24 +73,52 @@ No celular o token do Google só é lido. Quem confere é o servidor.
 
 ## IA
 
-O treinador usa o Mistral 5 Flash pra conversar, o Voxtral Mini Transcribe Realtime 3.1 pra ouvir e o Fish Audio S3 Pro, pelo OpenRouter, pra falar. O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas pro S3 Pro (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`). O raciocínio fica em `low`, o mínimo que o modelo aceita. O app chega na IA de dois jeitos, configurados no `local.properties`:
+Tudo passa pelo [OpenRouter](https://openrouter.ai), só com modelos grátis. Cada tarefa tem a sua variável no servidor, então trocar de modelo não mexe no código:
+
+| Variável | Padrão | O que faz |
+|---|---|---|
+| `CHAT_MODEL` | `particle-ai/particle-1:free` | conversa do cadastro, coach, plano do mês, revisão de domingo e dieta |
+| `VISION_MODEL` | `particle-ai/particle-1:free` | a mesma coisa, quando vai uma foto |
+| `FALLBACK_MODEL` | `google/gemma-4-31b-it:free` | responde quando um dos dois de cima não responde |
+| `LISTEN_MODEL` | `fish-audio/transcribe-2-pro:free` | escreve o que a pessoa fala |
+| `SPEECH_MODEL` | `fish-audio/s3-pro:free` | a voz do treinador |
+
+Modelo sem `:free` no nome é pago, e o servidor avisa no log quando sobe com um.
+
+O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas pro S3 Pro (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`).
+
+**Pra onde vão os dados.** Quem usa o app fala de dor, remédio e peso, e o grátis tem um preço:
+
+| Quem | Guarda? | Treina? |
+|---|---|---|
+| Particle-1 grátis | sim, sem prazo publicado | **sim** |
+| Gemma 4 grátis (Google AI Studio) | 55 dias | não |
+| Fish Audio (voz e transcrição) | sim, sem prazo publicado | não |
+| Particle-1 pago | não | não |
+
+É o que o OpenRouter publicava de cada um em 25/12/2026. O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`): se os modelos mudarem, o texto precisa mudar junto. Pra ninguém treinar com os dados, usa `CHAT_MODEL=particle-ai/particle-1` e o mesmo no `VISION_MODEL`, que é pago.
+
+**Limite do grátis.** 20 pedidos por minuto e 50 por dia na conta inteira, ou 1.000 por dia pra quem já comprou US$ 10 em créditos. O dia vira às 21h de Brasília. Por isso:
+
+- Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. A reserva entra dentro do mesmo pedido, pelo próprio OpenRouter.
+- Quando o limite do dia acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
+- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 1 a 3.
+
+O app só fala com o nosso servidor, configurado no `local.properties`:
 
 ```
 server.url=https://api.seudominio.com
-mistral.testKey=SUA_CHAVE
 ```
 
-- **`server.url`** é o jeito certo. As chaves ficam só no servidor.
-- **`mistral.testKey`** vai direto na Mistral, e só existe no debug. O treinador conversa e ouve, mas não fala: a voz só existe pelo servidor. Dá pra extrair a chave do APK, então ele não pode circular.
-- **Sem nenhum dos dois**, o cadastro é só o das telas, sem a conversa no fim.
+As chaves ficam só lá. Sem `server.url`, o cadastro é só o das telas, sem a conversa no fim.
 
 ### Servidor
 
-Hono e Bun, em `server/`. Guarda as chaves, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. O que as pessoas falam e escrevem não é gravado nem vai pro log. O que ele guarda, pra quem aceitou montar o treino, está em [Dados no servidor](#dados-no-servidor).
+Hono e Bun, em `server/`. Guarda as chaves, confere o login do Google, escolhe os modelos (`server/src/ai.ts`), confere se o que a IA mandou cabe na ferramenta (`server/src/fit.ts`) e limita quanto cada pessoa usa por dia. O que as pessoas falam e escrevem não é gravado nem vai pro log. O que ele guarda, pra quem aceitou montar o treino, está em [Dados no servidor](#dados-no-servidor).
 
 ```
 cd server
-cp .env.example .env    # preenche as chaves da Mistral e do OpenRouter, o segredo da sessão e os e-mails liberados
+cp .env.example .env    # preenche a chave do OpenRouter, o segredo da sessão e os e-mails liberados
 docker compose up
 ```
 
@@ -110,13 +138,15 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 **Falas únicas.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
 
+**Ouvir.** O app grava, e manda tudo quando a pessoa toca em Enviar (até 2 minutos). O texto volta em cerca de 1 segundo. O modelo não escreve em tempo real, então não aparece nada enquanto ela fala.
+
 **Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` usa o pago. O que já foi guardado continua tocando sem custo.
 
 ## Treino
 
 A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
 
-- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. O Mistral 5 Flash roda com raciocínio `high` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana. O servidor recusa o que não vale e diz por quê, e a IA corrige. Leva de 3 a 5 minutos, quase tudo pensando, e nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício.
+- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana, tudo na mesma resposta pra gastar um pedido só. Cada semana aparece assim que fica pronta. O servidor recusa o que não vale e diz por quê, e a IA corrige. Leva de 3 a 5 minutos, quase tudo pensando, e nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício.
 - **Domingo, às 20h de quem treina** (`server/src/coach.ts`): lê a semana (feito, falta, dor, o que mudou na hora) e ajusta a próxima. Na quarta semana fecha o mês, diz o que cada músculo evoluiu e monta o seguinte. Quem passa 14 dias sem treinar não gasta nada.
 - **Catálogo fechado** (`server/catalog/`): a IA só escolhe por id. O servidor e o app leem os mesmos dois arquivos, e os dois conferem se o exercício existe, se a academia tem o aparelho e se ele respeita dores e movimentos evitados. `server/test/limits.json` garante que as duas versões da regra dão o mesmo resultado.
 - **Histórico por músculo**: séries, volume e a melhor força estimada por semana, na tabela `muscle_week`, com os nomes do enum `Muscle`. É o que um ranking vai precisar.
@@ -170,11 +200,11 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
 
 - **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
-- **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `high`.
+- **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
 - **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
 - **Saúde:** antes da primeira dieta o app pergunta de gravidez ou amamentação, doença, remédio e relação com comida (`Fields.Health`). O que a pessoa contar na conversa vai pro mesmo lugar.
 - **Sem números:** menor de 18, gravidez, amamentação, transtorno alimentar ou quem pedir não vê caloria, meta nem peso, e o lembrete de se pesar desliga. A aba vira ideia de comida. O celular decide isso sozinho pelo perfil, sem esperar o servidor.
-- **Foto:** vai reduzida e sem os dados da câmera, segue pra Mistral e não é guardada.
+- **Foto:** vai reduzida e sem os dados da câmera, segue pro `VISION_MODEL` e o nosso servidor não guarda. Quem recebe pode guardar (ver [IA](#ia)).
 - **Dados:** perfil, academia, peso, refeições e dieta ficam no mesmo SQLite do treino, com os mesmos cuidados, só depois do "Aceito".
 - Limite por pessoa por dia no `.env`: `DAILY_MEALS` e `DAILY_DIETS`.
 
@@ -200,20 +230,21 @@ Cada resposta da pessoa passa por um laço (`coach/Brain.kt` e `coach/Coach.kt`)
 2. O app confere cada valor (`Profile.take`) e devolve o que guardou, o que recusou e por quê, e o que perguntar agora. Se algo foi recusado, a IA tem uma chance de corrigir.
 3. Só então ela fala, sabendo o que entrou.
 
-- **Demora:** uma chamada depois da outra levaria uns 5 s até a primeira palavra. Por isso a fala começa a ser escrita junto com a anotação, contando que a pessoa respondeu o que foi perguntado e nada além. O app segura essa fala até conferir. Se a próxima pergunta é mesmo aquela, ela aparece. Se não é, vai fora sem ninguém ver, e a IA escreve outra. Botões, "Pular" e um "não" solto não precisam de anotação, então saem direto.
+- **Demora e cota:** são dois pedidos, um depois do outro. A anotação pensa em `low` e a fala não pensa, pra primeira palavra sair logo. Botões, "Pular" e um "não" solto não precisam de anotação, então gastam um só.
+- **Se a fala falhar,** a anotação já está guardada, e o app faz a pergunta com as palavras dele em vez de gastar outro pedido.
 - **Fim:** quem decide é o app. A conversa acaba quando `plan` (em `coach/Hunch.kt`) não tem mais nada, ou quando a pessoa pede pra parar. O que faltou aparece no topo do resumo e dá pra completar ali.
 - **Pergunta sem resposta:** volta uma vez, sozinha e com outras palavras. Depois fica pro resumo.
 - **"Não" solto:** vale pra tudo que foi perguntado e pra mais nada.
 - **Listas só crescem:** contar mais uma dor não apaga as outras. Pra trocar, a IA precisa dizer que a pessoa voltou atrás.
 - O que a IA lê está todo em `coach/Briefing.kt`, em português: um prompt pra anotar e outro pra falar. Juntos, um atrapalhava o outro, e a fala saía com pedaço de JSON.
-- **Cache:** os pedidos vão com `prompt_cache_key` (`gymmr-notes` e `gymmr-speech`), e tudo que é igual pra todo mundo vem primeiro. Assim a Mistral só lê as regras uma vez. A chave nunca leva nada da pessoa, e o servidor só deixa passar essas duas. Isso barateia, mas quase não muda a demora, que é o raciocínio do modelo.
+- **Cache:** tudo que é igual pra todo mundo vem primeiro, então o provedor reaproveita as regras de um pedido pro outro. Nada identifica a pessoa.
 
 ### Avaliação
 
-`EvalTest` roda conversas inteiras com a Mistral de verdade. Quem responde são as pessoas de `People.kt` (fala muito, só diz "não", muda de assunto, se corrige, sente dor, nunca treinou), feitas por outro modelo, e um terceiro confere campo por campo. Custa dinheiro e leva alguns minutos, então só roda se pedir:
+`EvalTest` roda conversas inteiras com a IA de verdade. Quem responde são as pessoas de `People.kt` (fala muito, só diz "não", muda de assunto, se corrige, sente dor, nunca treinou), feitas por outro modelo, e um terceiro confere campo por campo. Gasta uns 40 pedidos por pessoa e leva alguns minutos, então só roda se pedir, com um servidor de pé (`DEV_LOGIN=true`):
 
 ```
-MISTRAL_API_KEY=... EVAL=nome EVAL_TIMES=2 ./gradlew testDebugUnitTest --tests '*EvalTest*'
+GYMMR_SERVER=http://127.0.0.1:8787 OPENROUTER_API_KEY=... EVAL=nome EVAL_ONLY=giria ./gradlew testDebugUnitTest --tests '*EvalTest*'
 ```
 
 As conversas e o `report.md` ficam em `app/build/eval/nome`. `EVAL_ONLY=giria,audio` escolhe as pessoas. O que já deu errado virou teste sem rede em `CoachTest`.
@@ -244,6 +275,6 @@ Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ra
 cd server && bun test
 ```
 
-Com `MISTRAL_API_KEY` no ambiente, `LiveTest` no app e `live.test.ts` no servidor também rodam e chamam a Mistral de verdade.
+Com `GYMMR_SERVER` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `OPENROUTER_API_KEY`. Os dois gastam da cota do dia.
 
 Os prints usam um boneco desenhado no próprio teste (`training/Sample.kt`), nunca a arte do RepDB.

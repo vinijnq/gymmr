@@ -118,10 +118,10 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   }
   expect(world.asked[3].messages.at(-1).content).toContain("a pessoa tem 60");
 
-  // It thinks hard, keeps its train of thought, and can only name what is allowed.
+  // It thinks, keeps its train of thought, and can only name what is allowed.
   const first = world.asked[0];
-  expect(first).toMatchObject({ model: "mistral-5-flash", reasoning_effort: "high", stream: true, tool_choice: "any" });
-  expect(world.asked[1].messages.at(-2).content[0]).toEqual({ type: "thinking", thinking: [{ type: "text", text: "pensando" }] });
+  expect(first).toMatchObject({ models: ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
+  expect(world.asked[1].messages.at(-2).reasoning).toBe("pensando");
   const ids = JSON.stringify(first.tools[1]);
   expect(ids).toContain('"db-bench-press"');
   for (const id of ["lat-pulldown", "db-goblet-squat", "cable-fly"]) expect(ids).not.toContain(`"${id}"`);
@@ -142,7 +142,7 @@ test("a month asked for halfway through the week only uses the days that are lef
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
   const [head, weeks] = goodMonth();
-  (weeks![0]![1] as ReturnType<typeof week>).treinos.splice(0, 2);
+  ((weeks as [string, unknown][])[0]![1] as ReturnType<typeof week>).treinos.splice(0, 2);
   world.turns = [head!, weeks!];
   await steps(await ana("POST", "/month"));
   const { months } = await state(ana);
@@ -159,7 +159,7 @@ test("a plan that fails says so, and nothing of the person is logged", async () 
   await ana("PUT", "/athlete", { profile: "Hérnia" });
   spies.forEach((spy) => spy.mockRestore());
   expect((await state(ana)).months).toEqual([]);
-  expect(said.join("\n")).toContain("plan failed: mistral 500");
+  expect(said.join("\n")).toContain("plan failed: ai 500");
   expect(said.join("\n")).not.toMatch(/Hérnia|ana@|google:ana/);
 });
 
@@ -265,11 +265,30 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   expect(after.weeks[2]!.workouts[0]!.items[0]!.kg).toBe(14);
 });
 
+test("with the requests of the day gone, Sunday waits for them to be back", async () => {
+  const { ana, coach } = await withMonth();
+  await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
+  const back = new Date("2027-01-11T00:00:00Z").getTime();
+  world.clock = new Date("2027-01-10T23:05:00Z");
+  world.turns = [{ status: 429, headers: { "x-ratelimit-reset": String(back + 3_600_000) } }];
+  await coach.tick();
+  // An hour later, which is when it would try again if it knew nothing.
+  world.clock = new Date("2027-01-11T00:30:00Z");
+  await coach.tick();
+  // Somebody asking for a month is told why, without another request.
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "error", error: "ai_quota" });
+  expect(world.asked).toHaveLength(1);
+  world.clock = new Date("2027-01-11T01:10:00Z");
+  world.turns = [[["salvar_semana", { recado: "Oi", ...adjusted }]]];
+  await coach.tick();
+  expect(world.asked).toHaveLength(2);
+});
+
 test("a server that was down on Sunday catches up, but not over a week that already started", async () => {
   const { ana, coach } = await withMonth();
   await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
   world.clock = new Date("2027-01-12T12:00:00Z");
-  await coach.tick(); // Mistral is down too, and it waits before asking again.
+  await coach.tick(); // The AI is down too, and it waits before asking again.
   await coach.tick();
   expect(world.asked).toHaveLength(1);
   world.clock = new Date("2027-01-12T13:30:00Z");

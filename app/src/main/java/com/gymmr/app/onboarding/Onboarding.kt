@@ -38,6 +38,7 @@ import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Number
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
+import com.gymmr.app.coach.AI_NOTICE
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
 import com.gymmr.app.coach.plan
@@ -321,7 +322,7 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia. O que o treinador fala vira voz na Fish Audio, pelo OpenRouter. Eles podem guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo quando quiser.",
+                "Vai o perfil e a conversa, inclusive dor e alergia. $AI_NOTICE",
                 style = Type.Small,
             )
         }

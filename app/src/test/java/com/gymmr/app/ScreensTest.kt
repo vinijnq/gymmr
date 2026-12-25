@@ -293,7 +293,7 @@ class ScreensTest {
         openHome()
         store.pantry = Pantry()
         tap("Dieta")
-        compose.onNodeWithText("vão pra IA da Mistral", substring = true).assertExists()
+        compose.onNodeWithText("a Particle pode treinar", substring = true).assertExists()
         snap("food-start")
     }
 

@@ -1,4 +1,4 @@
-import type { Config } from "./config";
+import { type Ai, AiError, nameOf, troubleOf } from "./ai";
 import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, weekday } from "./data";
 import { off } from "./health";
 import { Job } from "./job";
@@ -16,15 +16,18 @@ const SUNDAY_HOUR = 20;
 /** After this long without a workout there is nothing to read, so nothing is spent on it until the person is back. */
 const GONE_DAYS = 14;
 const RETRY_MS = 60 * 60_000;
-const TRIES = 6;
+/** Each one may use up several of the requests there are for a day. */
+const TRIES = 3;
 
 /** Makes the plans: when somebody asks, and by itself every Sunday. One at a time for each person. */
 export class Coach {
   private readonly jobs = new Map<string, PlanJob>();
   private readonly failed = new Map<string, { week: string; tries: number; next: number }>();
+  /** When the AI is back, if it said so. */
+  private back = 0;
 
   constructor(
-    private readonly config: Config,
+    private readonly ai: Ai,
     private readonly store: Store,
     private readonly notify: (person: string, title: string, body: string) => Promise<unknown>,
     private readonly now = () => new Date(),
@@ -68,8 +71,9 @@ export class Coach {
       .then(() => job.tell({ step: "done" }))
       .catch((error: unknown) => {
         // The message may carry what the AI or the person said, so only its kind is logged.
-        if (!job.stop.signal.aborted) console.error(`plan failed: ${error instanceof Error && /^mistral|^the plan/.test(error.message) ? error.message : (error as Error)?.name}`);
-        job.tell({ step: "error", error: "upstream" });
+        if (!job.stop.signal.aborted) console.error(`plan failed: ${error instanceof Error && /^the plan/.test(error.message) ? error.message : nameOf(error)}`);
+        if (error instanceof AiError && error.until) this.back = error.until;
+        job.tell({ step: "error", error: troubleOf(error) });
       })
       .finally(() => {
         if (this.jobs.get(person) === job) this.jobs.delete(person);
@@ -94,7 +98,7 @@ export class Coach {
       if (facts.logs.some((log) => log.week >= last.start && log.week < addDays(last.start, WEEKS * 7))) await this.close(person, facts, last, start, job.stop.signal);
       else facts.months = facts.months.slice(1);
     }
-    const month = await makeMonth(this.config, facts, start, (step) => job.tell(step), job.stop.signal);
+    const month = await makeMonth(this.ai, facts, start, (step) => job.tell(step), job.stop.signal);
     // Erasing aborts first, so nothing is written for somebody who left.
     job.stop.signal.throwIfAborted();
     this.store.saveMonth(person, month);
@@ -109,7 +113,7 @@ export class Coach {
       month.start, addDays(month.start, -WEEKS * 7), bodyOn(facts.athlete, facts.weights),
     );
     const logs = facts.logs.filter((log) => log.week >= month.start && log.week < addDays(month.start, WEEKS * 7));
-    const text = await reviewMonth(this.config, facts, month, muscles, signal);
+    const text = await reviewMonth(this.ai, facts, month, muscles, signal);
     signal.throwIfAborted();
     month.review = {
       text, muscles, done: logs.filter((log) => log.end !== "Stopped").length,
@@ -135,7 +139,7 @@ export class Coach {
       const job = this.run(person, (job) => this.sunday(person, due, day, job));
       await job.over;
       if (job.steps.at(-1)?.step === "error" && !job.stop.signal.aborted) {
-        this.failed.set(person, { week: due, tries: (failed?.week === due ? failed.tries : 0) + 1, next: this.now().getTime() + RETRY_MS });
+        this.failed.set(person, { week: due, tries: (failed?.week === due ? failed.tries : 0) + 1, next: Math.max(this.now().getTime() + RETRY_MS, this.back) });
       } else this.failed.delete(person);
     }
   }
@@ -152,7 +156,7 @@ export class Coach {
     }
     // Too late to change a week somebody already started.
     if (index >= 1 && !facts.logs.some((log) => log.week === due)) {
-      const week = await adjustWeek(this.config, facts, month, index, job.stop.signal);
+      const week = await adjustWeek(this.ai, facts, month, index, job.stop.signal);
       job.stop.signal.throwIfAborted();
       month.weeks[index] = week;
       this.store.saveMonth(person, month);

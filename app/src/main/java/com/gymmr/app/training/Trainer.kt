@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.Silence
 import com.gymmr.app.food.FoodServer
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.onboarding.Stage
@@ -44,6 +45,8 @@ enum class Trouble(val text: String) {
     OldServer("O servidor ainda não sabe montar treino. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra montar o treino."),
     Quota("Por hoje já montei planos demais. Amanhã a gente faz outro."),
+    AiQuota("${Silence.Day.text} Teu treino de agora continua igual."),
+    Busy("${Silence.Busy.text} Depois toca em tentar de novo."),
     Gym("Falta registrar a academia, com pelo menos um aparelho."),
     Doctor("Antes de montar, um médico precisa te liberar."),
     Failed("A IA se enrolou montando o plano. Tenta de novo."),
@@ -162,6 +165,8 @@ class Trainer(
                     "no_gym", "no_profile" -> Trouble.Gym
                     "needs_doctor" -> Trouble.Doctor
                     "quota" -> Trouble.Quota
+                    "ai_quota" -> Trouble.AiQuota
+                    "ai_busy" -> Trouble.Busy
                     else -> Trouble.Failed
                 }
             } catch (e: IOException) {

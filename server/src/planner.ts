@@ -2,12 +2,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { CATALOG, type Exercise, exercise, type Limits, MUSCLE_NAMES, refusal } from "./catalog";
 import type { Weight } from "../food/ferramentas/ferramentas";
-import type { Config } from "./config";
 import {
   addDays, type Athlete, DAYS, equipmentOf, type Evolution, fact, type Item, limitsFor, type Log, mondayOf, type Month, trainingDays,
   type Week, weekday, type Workout,
 } from "./data";
-import { type Message, shape, type Tool, work } from "./mistral";
+import { type Ai, type Message, shape, type Tool, work } from "./ai";
 import { exerciseNumbers, minutesOf, type MuscleWeek, round, startingNumbers, strongest } from "./numbers";
 import { bodyOn, weightWords } from "./weight";
 
@@ -298,7 +297,7 @@ export function considering(allowed: Exercise[], onStep: Progress, now = Date.no
 }
 
 /** Has the AI put a whole month together, one week at a time. */
-export async function makeMonth(config: Config, facts: Facts, start: string, onStep: Progress, signal: AbortSignal): Promise<Month> {
+export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Progress, signal: AbortSignal): Promise<Month> {
   const room = new Room(facts);
   let head: z.infer<typeof MonthInput> | undefined;
   const weeks: Week[] = [];
@@ -312,7 +311,7 @@ export async function makeMonth(config: Config, facts: Facts, start: string, onS
     {
       role: "user",
       content: `${room.brief()}\n\nTAREFA: monta o mês ${(facts.months[0]?.number ?? 0) + 1}.\n${plan.join("\n")}\n` +
-        "Primeiro chama definir_mes, depois salvar_semana quatro vezes, uma pra cada semana.",
+        "Primeiro chama definir_mes, depois salvar_semana quatro vezes, uma pra cada semana. Manda as cinco chamadas de uma vez, na mesma resposta.",
     },
   ];
   const tools: Tool[] = [
@@ -328,7 +327,7 @@ export async function makeMonth(config: Config, facts: Facts, start: string, onS
   ];
   onStep({ step: "thinking" });
   await work(
-    config, messages, tools,
+    ai, messages, tools,
     (name, input) => {
       if (name === "definir_mes") {
         const read = MonthInput.safeParse(input);
@@ -349,15 +348,13 @@ export async function makeMonth(config: Config, facts: Facts, start: string, onS
     },
     () => head !== undefined && mondays.every((_, index) => weeks[index]),
     () => `Falta ${head ? "" : "definir_mes e "}${mondays.flatMap((_, index) => (weeks[index] ? [] : [`a semana ${index + 1}`])).join(", ")}.`,
-    abort(signal),
-    undefined,
-    considering(room.allowed, onStep),
+    { signal: abort(signal), effort: "medium", rounds: 7, onThought: considering(room.allowed, onStep) },
   );
   return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: head!.titulo, why: head!.porque, weeks };
 }
 
 /** Has the AI read the week that ended and set the next one right. */
-export async function adjustWeek(config: Config, facts: Facts, month: Month, index: number, signal: AbortSignal): Promise<Week> {
+export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: number, signal: AbortSignal): Promise<Week> {
   const room = new Room(facts);
   const next = month.weeks[index]!;
   const last = month.weeks[index - 1]!;
@@ -377,7 +374,7 @@ export async function adjustWeek(config: Config, facts: Facts, month: Month, ind
     `${log.minutes} minutos${log.pains.length ? `, doeu: ${log.pains.map((pain) => pain.place).join(", ")}` : ""}${log.changes.length ? `. Mudou na hora: ${log.changes.join("; ")}` : ""}`);
   const missed = last.workouts.filter((workout) => !done.some((log) => log.workout === workout.id)).map((workout) => `${DAYS[workout.day]}, "${workout.title}"`);
   await work(
-    config,
+    ai,
     [
       { role: "system", content: RULES },
       {
@@ -399,19 +396,18 @@ export async function adjustWeek(config: Config, facts: Facts, month: Month, ind
     },
     () => week !== undefined,
     () => "Falta chamar salvar_semana.",
-    abort(signal),
-    8,
+    { signal: abort(signal), effort: "medium", rounds: 4 },
   );
   return week!;
 }
 
 /** Has the AI tell somebody how the month went, from numbers that are already worked out. */
-export async function reviewMonth(config: Config, facts: Facts, month: Month, muscles: Evolution[], signal: AbortSignal): Promise<string> {
+export async function reviewMonth(ai: Ai, facts: Facts, month: Month, muscles: Evolution[], signal: AbortSignal): Promise<string> {
   const start = month.start;
   const logs = facts.logs.filter((log) => log.week >= start && log.week < addDays(start, WEEKS * 7));
   let said: string | undefined;
   await work(
-    config,
+    ai,
     [
       { role: "system", content: RULES },
       {
@@ -430,8 +426,7 @@ export async function reviewMonth(config: Config, facts: Facts, month: Month, mu
     },
     () => said !== undefined,
     () => "Falta chamar fechar_mes.",
-    abort(signal),
-    4,
+    { signal: abort(signal), effort: "low", rounds: 2 },
   );
   return said!;
 }

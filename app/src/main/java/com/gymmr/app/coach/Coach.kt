@@ -40,7 +40,7 @@ class Coach(
         private set
 
     private val talk = Talk(voice, scope, store)
-    val hearing get() = talk.hearing
+    val ear get() = talk.ear
     val deaf get() = talk.deaf
 
     val conversation get() = store.conversation
@@ -151,7 +151,7 @@ class Coach(
     /** Gives the AI another chance after it was out of reach. */
     fun tryAgain() {
         if (thinking) return
-        store.conversation = conversation.copy(offline = false, lines = conversation.lines.filter { it.text != LOST })
+        store.conversation = conversation.copy(offline = false, lines = conversation.lines.filter { line -> Silence.entries.none { it.toSay == line.text } })
         think()
     }
 
@@ -183,23 +183,14 @@ class Coach(
         urgent = Alarm.hears(lastAnswer)
         careful.clear()
         turn = scope.launch {
-            suspend fun answer() = brain.turn(store.profile, conversation, checked(), guess(), ::keep, onSay = { saying = it }, onSaid = ::answerAloud)
             try {
-                val said = try {
-                    answer()
-                } catch (e: GarbledAnswer) {
-                    // It was there and said nonsense, which it seldom does twice.
-                    Log.w(TAG, "Asking again", e)
-                    saying = null
-                    answer()
-                }
-                settle(said)
+                settle(brain.turn(store.profile, conversation, checked(), ::keep, onSay = { saying = it }, onSaid = ::answerAloud))
             } catch (e: IOException) {
                 Log.w(TAG, "The AI is out of reach", e)
                 talk.quiet()
                 saying = null
                 store.conversation = conversation.copy(offline = true, replies = emptyList())
-                say(Line(Speaker.Coach, LOST))
+                say(Line(Speaker.Coach, e.silence.toSay))
             } finally {
                 thinking = false
                 saying = null
@@ -242,14 +233,6 @@ class Coach(
         // Ending it by mistake loses everything that was left, and whoever is still answering is still here.
         stopping = stopping || notes.stop && (learned.none { it in conversation.asking } || lastAnswer.saysGoodbye())
         return check(learned.mapNotNull { Fields[it] }.map { "${it.label}: ${profile.say(it)}" }, refused)
-    }
-
-    /** People mostly answer what they were asked and nothing else, unless they ask something back. */
-    private fun guess(): Checked? {
-        if (urgent || conversation.finished) return null
-        val settled = if (lastAnswer.asksBack()) store.profile else pending.fold(store.profile) { profile, field -> profile.skip(field) }
-        val next = plan(settled, conversation.tries.keys, conversation.later).firstOrNull()
-        return Checked(store.profile, listOf("o que ela disse agora"), emptyList(), urgent = false, next, open = emptyList())
     }
 
     private fun check(saved: List<String> = emptyList(), refused: List<String> = emptyList()): Checked {
@@ -306,7 +289,7 @@ class Coach(
     private companion object {
         const val TAG = "Coach"
         const val MAX_LENGTH = 20_000
-        const val LOST = "Perdi a conexão com a IA. Dá pra tentar de novo ou seguir sem ela."
+        val Silence.toSay get() = "$text Dá pra tentar de novo ou seguir sem ela."
     }
 }
 

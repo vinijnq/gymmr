@@ -10,14 +10,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** What the microphone is up to: taking in what is said, or waiting for it in words. */
+enum class Ear { Open, Writing }
+
 /** The mouth and the ears of a coach: one thing said at a time, and never while listening. */
 class Talk(private val voice: Voice?, private val scope: CoroutineScope, private val store: AthleteStore) {
-    /** What the microphone has picked up so far, or null when it is off. */
-    var hearing by mutableStateOf<String?>(null)
+    /** Null when nobody is talking to it. */
+    var ear by mutableStateOf<Ear?>(null)
         private set
 
-    /** Something went wrong with the microphone and the person should know. */
-    var deaf by mutableStateOf(false)
+    /** What went wrong the last time it listened, in words for the person. */
+    var deaf by mutableStateOf<String?>(null)
         private set
 
     /** Whether it can listen. */
@@ -25,7 +28,7 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
     val speaks get() = voice?.speaks == true
 
     private var speech: Job? = null
-    private var ear: Job? = null
+    private var listening: Job? = null
 
     /** Whether what is being said is an answer, which nothing but another answer may cut short. */
     private var answering = false
@@ -38,7 +41,7 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
 
     /** Says the server's lines for these [moments], unless there is something better to listen to. */
     fun announce(moments: List<String>) {
-        if (moments.isEmpty() || hearing != null || (answering && speech?.isActive == true)) return
+        if (moments.isEmpty() || ear != null || (answering && speech?.isActive == true)) return
         speak(answer = false) { voice -> moments.forEach { voice.cue(it, store.voice) } }
     }
 
@@ -76,20 +79,20 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
 
     fun listen(onHeard: (String) -> Unit) {
         val voice = voice ?: return
-        if (hearing != null) return
+        if (ear != null) return
         speech?.cancel()
-        deaf = false
-        hearing = ""
-        ear = scope.launch {
+        deaf = null
+        ear = Ear.Open
+        listening = scope.launch {
             try {
-                val said = voice.listen { if (hearing != null) hearing = it }
-                hearing = null
-                onHeard(said)
+                val said = voice.listen { if (ear != null) ear = Ear.Writing }
+                ear = null
+                if (said.isBlank()) deaf = UNHEARD else onHeard(said)
             } catch (e: IOException) {
                 Log.w(TAG, "Could not listen", e)
-                deaf = true
+                deaf = if (e.silence == Silence.Lost) UNHEARD else "${e.silence.text} Dá pra escrever."
             } finally {
-                hearing = null
+                ear = null
             }
         }
     }
@@ -100,9 +103,9 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
     }
 
     fun cancel() {
-        ear?.cancel()
+        listening?.cancel()
         voice?.stop()
-        hearing = null
+        ear = null
     }
 
     fun hush() {
@@ -112,5 +115,6 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
 
     private companion object {
         const val TAG = "Talk"
+        const val UNHEARD = "Não consegui te ouvir. Tenta de novo ou escreve."
     }
 }

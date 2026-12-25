@@ -29,13 +29,14 @@ class CoachTest {
     private class Script : Brain {
         val notes = ArrayDeque<Notes>()
         val fixes = ArrayDeque<Notes>()
+        var trouble = IOException("Nothing left")
         val checked = mutableListOf<Checked>()
         var words: ((Checked) -> String)? = null
         override suspend fun turn(
-            profile: Profile, conversation: Conversation, checked: Checked?, guess: Checked?, keep: (Notes) -> Checked,
+            profile: Profile, conversation: Conversation, checked: Checked?, keep: (Notes) -> Checked,
             onSay: (String) -> Unit, onSaid: (String) -> Unit,
         ): String {
-            var result = checked ?: keep(notes.removeFirstOrNull() ?: throw IOException("Nothing left"))
+            var result = checked ?: keep(notes.removeFirstOrNull() ?: throw trouble)
             if (result.refused.isNotEmpty()) fixes.removeFirstOrNull()?.let { result = keep(it) }
             this.checked += result
             return words?.invoke(result) ?: result.next?.opener ?: "Fechou, agora vem o resumo."
@@ -281,5 +282,22 @@ class CoachTest {
         coach.tryAgain()
         assertEquals("Saúde", profile[Fields.WhyNow])
         assertFalse(coach.conversation.offline)
+    }
+
+    /** Each kind of trouble has its own words, and none of them stays in the conversation once it is over. */
+    @Test
+    fun runningOutOfRequestsIsSaidInItsOwnWords() {
+        begin()
+        val before = coach.conversation.lines.size
+        coach.answer("por saúde")
+        val said = listOf("ai_quota", "ai_busy", "quota", "upstream").map { why ->
+            script.trouble = AiRefused(why)
+            coach.tryAgain()
+            assertTrue(coach.conversation.offline)
+            assertEquals(before + 2, coach.conversation.lines.size)
+            coach.conversation.lines.last().text
+        }
+        assertEquals(4, said.distinct().size)
+        assertTrue(said.first().startsWith("A cota de IA de hoje acabou"))
     }
 }

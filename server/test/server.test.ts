@@ -2,50 +2,49 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { websocket } from "@hono/bun";
 import { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "../src/app";
-import { type Config, readConfig } from "../src/config";
+import { type Config, paid, readConfig } from "../src/config";
 import { Quota } from "../src/quota";
 import { Sessions } from "../src/session";
 
 type Seen = { path: string; key: string | null; body?: any };
+type Chunk = Record<string, unknown>;
 let seen: Seen[] = [];
-let status = 200;
+/** What OpenRouter says to each request, in order. Then it says "oi" to everything. */
+let answers: (Chunk[] | { status: number; headers?: Record<string, string> })[] = [];
 
-/** Plays the part of Mistral. */
-const mistral = Bun.serve({
+const says = (...pieces: string[]): Chunk[] => pieces.map((content) => ({ choices: [{ delta: { content } }] }));
+const calls = (...all: [name: string, input: string][]): Chunk[] => all.map(([name, input], index) => ({
+  choices: [{ delta: { content: null, tool_calls: [{ index, id: `c${index}`, type: "function", function: { name, arguments: input } }] } }],
+}));
+
+/** Plays the part of OpenRouter. */
+const openrouter = Bun.serve({
   port: 0,
-  async fetch(request, server) {
-    const { pathname, search } = new URL(request.url);
-    const key = request.headers.get("authorization");
-    if (pathname.endsWith("/realtime")) {
-      seen.push({ path: pathname + search, key });
-      return server.upgrade(request) ? undefined : new Response(null, { status: 400 });
-    }
-    seen.push({ path: pathname, key, body: await request.json() });
-    return new Response('data: {"ok":true}\n\ndata: [DONE]\n\n', { status });
-  },
-  websocket: {
-    open: (ws) => void ws.send('{"type":"session.created"}'),
-    message: (ws, message) => void ws.send(`echo:${message}`),
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    seen.push({ path: pathname, key: request.headers.get("authorization"), body: await request.json() });
+    const answer = answers.shift() ?? says("o", "i");
+    if (!Array.isArray(answer)) return new Response("secret details", answer);
+    if (pathname.endsWith("/transcriptions")) return Response.json(answer[0]);
+    return new Response([": OPENROUTER PROCESSING\n\n", ...answer.map((one) => `data: ${JSON.stringify(one)}\n\n`), ...(answer.at(-1)?.error ? [] : ["data: [DONE]\n\n"])].join(""));
   },
 });
 
 const env = {
-  MISTRAL_API_KEY: "secret-key",
+  OPENROUTER_API_KEY: "secret-key",
   SESSION_SECRET: "x".repeat(32),
   DEV_LOGIN: "true",
   GOOGLE_WEB_CLIENT_ID: "gymmr-web",
-  MISTRAL_URL: mistral.url.origin,
-  OPENROUTER_API_KEY: "voice-key",
+  OPENROUTER_URL: openrouter.url.origin,
   BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")),
   DATA_FILE: ":memory:",
 };
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
   const config = readConfig({ ...env, ...changes });
-  const server = Bun.serve({ port: 0, fetch: createApp(config, sessions).fetch, websocket });
+  const server = Bun.serve({ port: 0, fetch: createApp(config, sessions).fetch });
   servers.push(server);
   return server.url.origin;
 }
@@ -71,14 +70,14 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   seen = [];
-  status = 200;
+  answers = [];
 });
-afterAll(() => [mistral, ...servers].forEach((server) => server.stop(true)));
+afterAll(() => [openrouter, ...servers].forEach((server) => server.stop(true)));
 
 test("nothing goes through without a session", async () => {
   expect((await post(`${api}/v1/chat/completions`, chat)).status).toBe(401);
   expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice: "feminina" }, "made-up")).status).toBe(401);
-  expect((await fetch(`${api}/v1/audio/transcriptions/realtime`)).status).toBe(401);
+  expect((await fetch(`${api}/v1/audio/transcriptions`, { method: "POST" })).status).toBe(401);
   expect(seen).toEqual([]);
 });
 
@@ -135,30 +134,115 @@ test("dev login does not get past the list", async () => {
   expect((await post(`${url}/v1/chat/completions`, chat, token)).status).toBe(401);
 });
 
-test("the server picks the model, not the phone", async () => {
-  const answer = await post(`${api}/v1/chat/completions`, { ...chat, model: "mistral-large-4", max_tokens: 1e6, reasoning_effort: "max" }, token);
-  expect(await answer.text()).toContain("[DONE]");
-  expect(seen[0]?.key).toBe("Bearer secret-key");
-  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-flash", reasoning_effort: "low", max_tokens: 256_000, stream: true });
+const PARTICLE = "particle-ai/particle-1:free";
+const GEMMA = "google/gemma-4-31b-it:free";
+/** Everything the phone gets, line by line. */
+const lines = async (answer: Response) => (await answer.text()).split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(6));
+const ask = (body: object, session = token, url = api) => post(`${url}/v1/chat/completions`, body, session);
+const notes = {
+  ...chat, tool_choice: "required",
+  tools: [{ type: "function", function: { name: "anotar", parameters: {
+    type: "object", required: ["idade", "dores"], additionalProperties: false,
+    properties: { idade: { type: "integer", minimum: 14 }, dores: { type: "array", items: { type: "string" } } },
+  } } }],
+};
+
+test("the server picks the models, not the phone, and none of them is paid for", async () => {
+  const answer = await ask({ ...chat, model: "openai/gpt-7", models: ["openai/gpt-7"], max_tokens: 1e6, reasoning: { effort: "max" }, provider: {} });
+  expect(await lines(answer)).toEqual(['{"choices":[{"delta":{"content":"o"}}]}', '{"choices":[{"delta":{"content":"i"}}]}', "[DONE]"]);
+  expect(seen).toEqual([{ path: "/api/v1/chat/completions", key: "Bearer secret-key", body: {
+    models: [PARTICLE, GEMMA], reasoning: { effort: "low" }, max_tokens: 256_000, stream: true, messages: chat.messages,
+    tools: [{ type: "function", function: { ...chat.tools[0]!.function, strict: true } }], tool_choice: "auto", parallel_tool_calls: false,
+  } }]);
+  const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL } = readConfig(env);
+  for (const model of [CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL]) expect(model).toEndWith(":free");
+  expect(paid(readConfig({ ...env, CHAT_MODEL: "particle-ai/particle-1" }))).toEqual(["particle-ai/particle-1"]);
 });
 
-test("only our own functions go through, and phones from before them still work", async () => {
-  const url = `${api}/v1/chat/completions`;
-  expect((await post(url, { ...chat, tools: [{ type: "web_search" }] }, token)).status).toBe(400);
-  expect((await post(url, { messages: chat.messages }, token)).status).toBe(400);
-  expect((await post(url, { messages: chat.messages, response_format: { type: "json_schema" } }, token)).status).toBe(200);
+test("another model is a matter of configuration", async () => {
+  const url = start({ CHAT_MODEL: "a/b", FALLBACK_MODEL: "a/b" });
+  await ask(chat, await devToken(url), url);
+  expect(seen[0]!.body.models).toEqual(["a/b"]);
+});
+
+test("only our own functions go through, and words alone need no thinking", async () => {
+  expect((await ask({ ...chat, tools: [{ type: "web_search" }] })).status).toBe(400);
+  expect((await ask({ messages: chat.messages })).status).toBe(400);
   const call = { id: "a", type: "function", function: { name: "anotar", arguments: "{}" } };
   const messages = [...chat.messages, { role: "assistant", content: "", tool_calls: [call] }, { role: "tool", tool_call_id: "a", name: "anotar", content: "ok" }];
-  await post(url, { ...chat, messages, tool_choice: "none" }, token);
-  expect(seen.at(-1)?.body).toMatchObject({ messages, tool_choice: "none" });
+  await ask({ messages, tool_choice: "none" });
+  expect(seen).toHaveLength(1);
+  expect(seen[0]!.body).toEqual({ models: [PARTICLE, GEMMA], reasoning: { effort: "none" }, max_tokens: 256_000, stream: true, messages });
 });
 
-test("the name of a cache goes through, and one that could be about a person does not", async () => {
-  const url = `${api}/v1/chat/completions`;
-  await post(url, { ...chat, prompt_cache_key: "gymmr-notes" }, token);
-  expect(seen.at(-1)?.body).toMatchObject({ prompt_cache_key: "gymmr-notes" });
-  expect((await post(url, { ...chat, prompt_cache_key: "rafa@example.com" }, token)).status).toBe(200);
-  expect(JSON.stringify(seen.at(-1)?.body)).not.toContain("rafa");
+test("a call comes whole, put right where it can be, and without the thinking", async () => {
+  answers = [[
+    { choices: [{ delta: { content: "", reasoning: "ela tem dor" } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: "x", function: { name: "anotar", arguments: '{"idade":"28",' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"dores":"Joelho","extra":1}' } }] }, finish_reason: "tool_calls" }] },
+  ]];
+  // "any" is how phones from before OpenRouter say it.
+  const got = await lines(await ask({ ...notes, tool_choice: "any" }));
+  expect(seen[0]!.body.tool_choice).toBe("required");
+  expect(got).toHaveLength(2);
+  expect(JSON.parse(got[0]!).choices[0].delta.tool_calls).toEqual([{ index: 0, id: "x", type: "function", function: { name: "anotar", arguments: '{"idade":28,"dores":["Joelho"]}' } }]);
+  expect(seen).toHaveLength(1);
+});
+
+test("a call that does not fit goes back once, saying what is wrong, and never twice", async () => {
+  answers = [calls(["anotar", '{"idade":3,"dores":[]}']), calls(["anotar", '{"idade":30,"dores":[]}'])];
+  expect((await lines(await ask(notes)))[0]).toContain('{\\"idade\\":30');
+  expect(seen).toHaveLength(2);
+  const [said, wrong] = seen[1]!.body.messages.slice(-3);
+  expect(said.tool_calls[0].function.arguments).toBe('{"idade":3,"dores":[]}');
+  expect(wrong).toEqual({ role: "tool", tool_call_id: "c0", name: "anotar", content: "ERRO: idade: o mínimo é 14." });
+
+  // Words instead of a call, and then JSON cut in half.
+  answers = [says("Anotei!"), calls(["anotar", '{"idade":'])];
+  expect(await lines(await ask(notes))).toEqual(['{"error":"upstream"}']);
+  expect(seen).toHaveLength(4);
+});
+
+const inHours = (hours: number) => ({ "x-ratelimit-reset": String(Date.now() + hours * 3_600_000) });
+
+test("once the free requests of the day are gone, nobody asks again until they are back", async () => {
+  const url = start();
+  const session = await devToken(url);
+  answers = [{ status: 429, headers: inHours(5) }];
+  for (let i = 0; i < 3; i++) {
+    const answer = await ask(chat, session, url);
+    expect([answer.status, await answer.json()]).toEqual([429, { error: "ai_quota" }]);
+  }
+  expect(seen).toHaveLength(1);
+});
+
+test("a model that is paid for goes on without the free ones", async () => {
+  const url = start({ CHAT_MODEL: "particle-ai/particle-1" });
+  const session = await devToken(url);
+  answers = [{ status: 429, headers: inHours(5) }];
+  await ask(chat, session, url);
+  expect((await ask(chat, session, url)).status).toBe(200);
+  expect(seen[1]!.body.models).toEqual(["particle-ai/particle-1"]);
+});
+
+test("what passes in a minute is told apart from what does not, and nothing is tried again", async () => {
+  const why = async (answer: (typeof answers)[number]) => {
+    const url = start();
+    answers = [answer];
+    const got = await ask(chat, await devToken(url), url);
+    return [got.status, await got.json()];
+  };
+  expect(await why({ status: 429, headers: inHours(0.01) })).toEqual([429, { error: "ai_busy" }]);
+  // The provider is full, which says nothing about when it will not be.
+  expect(await why({ status: 429 })).toEqual([429, { error: "ai_busy" }]);
+  expect(await why({ status: 402 })).toEqual([429, { error: "ai_quota" }]);
+  expect(await why({ status: 503 })).toEqual([502, { error: "upstream" }]);
+  expect(seen).toHaveLength(4);
+});
+
+test("an error halfway is told, after whatever was already said", async () => {
+  answers = [[...says("Boa"), { error: { code: 429, message: "secret" }, choices: [{ delta: { content: "" }, finish_reason: "error" }] }]];
+  expect(await lines(await ask(chat))).toEqual(['{"choices":[{"delta":{"content":"Boa"}}]}', '{"error":"ai_busy"}']);
 });
 
 test("quotas run out", async () => {
@@ -177,42 +261,49 @@ test("a quota starts over the next day", () => {
   expect(quota.take("a", 1)).toBe(true);
 });
 
-test("Mistral's errors do not leak", async () => {
-  status = 401;
+test("OpenRouter's errors do not leak", async () => {
+  answers = [{ status: 401 }];
   const answer = await post(`${api}/v1/chat/completions`, chat, token);
   expect(answer.status).toBe(502);
   expect(await answer.json()).toEqual({ error: "upstream" });
 });
 
-test("listening relays both ways and keeps what came before Mistral answered", async () => {
-  const phone = new WebSocket(`${api.replace("http", "ws")}/v1/audio/transcriptions/realtime`, {
-    headers: { authorization: `Bearer ${token}` },
-  } as never);
-  const got: string[] = [];
-  await new Promise<void>((resolve, reject) => {
-    phone.onopen = () => phone.send('{"type":"session.update"}');
-    phone.onmessage = (event) => got.push(event.data) === 2 && resolve();
-    phone.onerror = reject;
-  });
-  phone.close();
-  expect(got.sort()).toEqual(['echo:{"type":"session.update"}', '{"type":"session.created"}'].sort());
-  expect(seen[0]).toEqual({
-    path: "/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1",
-    key: "Bearer secret-key",
-  });
+/** A recording like the ones the app makes. */
+function wav(seconds: number, rate = 16_000) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "latin1");
+  header.write("WAVEfmt ", 8, "latin1");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt16LE(16, 34);
+  return Buffer.concat([header, Buffer.alloc(seconds * 32_000, 1)]);
+}
+const hear = (url: string, audio: Buffer, session: string) => fetch(`${url}/v1/audio/transcriptions`, { method: "POST", headers: { authorization: `Bearer ${session}` }, body: new Uint8Array(audio) });
+
+test("a recording comes back in words, without what nobody said", async () => {
+  answers = [[{ text: "<|speaker:0|>Fiz supino [laughter] com 60 quilos. " }]];
+  const audio = wav(1);
+  const answer = await hear(api, audio, token);
+  expect(await answer.json()).toEqual({ text: "Fiz supino com 60 quilos." });
+  expect(seen).toEqual([{ path: "/api/v1/audio/transcriptions", key: "Bearer secret-key", body: {
+    model: "fish-audio/transcribe-2-pro:free", language: "pt", input_audio: { data: audio.toString("base64"), format: "wav" },
+  } }]);
+});
+
+test("only recordings of ours, and not too long, are listened to", async () => {
+  for (const audio of [Buffer.from("oi"), wav(1, 44_100), wav(181)]) expect((await hear(api, audio, token)).status).toBe(400);
+  expect(seen).toEqual([]);
+  answers = [{ status: 429, headers: inHours(5) }];
+  expect(await (await hear(api, wav(1), token)).json()).toEqual({ error: "ai_quota" });
 });
 
 test("listening stops when the seconds run out", async () => {
   const url = start({ DAILY_LISTEN_SECONDS: "1" });
-  const phone = new WebSocket(`${url.replace("http", "ws")}/v1/audio/transcriptions/realtime`, {
-    headers: { authorization: `Bearer ${await devToken(url)}` },
-  } as never);
-  const second = JSON.stringify({ type: "input_audio.append", audio: Buffer.alloc(32_000).toString("base64") });
-  const code = await new Promise((resolve) => {
-    phone.onopen = () => [second, second, second].forEach((message) => phone.send(message));
-    phone.onclose = (event) => resolve(event.code);
-  });
-  expect(code).toBe(1013);
+  const session = await devToken(url);
+  answers = [[{ text: "a" }], [{ text: "b" }]];
+  expect([(await hear(url, wav(1), session)).status, (await hear(url, wav(1), session)).status]).toEqual([200, 429]);
 });
 
 test("a notification reaches the phones that registered, for whoever has the secret", async () => {
@@ -261,5 +352,5 @@ test("push is off without an account", async () => {
 });
 
 test("a missing key is caught at the start", () => {
-  expect(() => readConfig({ ...env, MISTRAL_API_KEY: "" })).toThrow("MISTRAL_API_KEY");
+  expect(() => readConfig({ ...env, OPENROUTER_API_KEY: "" })).toThrow("OPENROUTER_API_KEY");
 });

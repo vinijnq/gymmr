@@ -2,11 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { type Entry, limits, measure, run, SKILL_TOOLS, type State, total, TOOLS } from "../food/ferramentas/ferramentas";
-import type { Config } from "./config";
+import { type Ai, type Message, nameOf, reply, type Tool, troubleOf } from "./ai";
 import { addDays, type Athlete, DAYS, fact, Id, localTime, weekday } from "./data";
 import { careOf, type Diet, off, unabsorbed } from "./health";
 import { Job } from "./job";
-import { type Message, reply, type Tool } from "./mistral";
 import type { Store } from "./store";
 import { weightNow, weightWords } from "./weight";
 
@@ -24,7 +23,7 @@ export const Talk = z.object({
   id: Id,
   skill: z.enum(["log", "build", "review"]),
   messages: z.array(z.object({ role: Role, text: z.string().trim().min(1).max(4_000) })).min(1).max(16).refine((all) => all.at(-1)!.role === "user"),
-  /** A JPEG in base64, about the last message. It goes on to Mistral and is not kept. */
+  /** A JPEG in base64, about the last message. It goes on to the AI and is not kept here. */
   photo: z.string().max(4_000_000).regex(/^\/9j\/[A-Za-z0-9+/]+=*$/).nullish(),
 });
 export type Talk = z.infer<typeof Talk>;
@@ -83,7 +82,7 @@ export class Dietitian {
   private readonly jobs = new Map<string, { id: string; job: Job<FoodStep>; over: boolean }>();
 
   constructor(
-    private readonly config: Config,
+    private readonly ai: Ai,
     private readonly store: Store,
     private readonly notify: (person: string, title: string, body: string) => Promise<unknown>,
     private readonly now = () => new Date(),
@@ -150,11 +149,9 @@ export class Dietitian {
     job.over = this.answer(person, talk, job)
       .then(() => job.tell({ step: "done" }))
       .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : "";
         // The message may carry what the AI or the person said, so only its kind is logged.
-        if (!job.stop.signal.aborted) console.error(`food failed: ${/^mistral/.test(message) ? message : (error as Error)?.name}`);
-        // 402 and 429 are about the bill and the pace. Trying again right away does not help with either.
-        job.tell({ step: "error", error: /^mistral (402|429)$/.test(message) ? "ai_quota" : "upstream" });
+        if (!job.stop.signal.aborted) console.error(`food failed: ${nameOf(error)}`);
+        job.tell({ step: "error", error: troubleOf(error) });
       })
       .finally(() => {
         entry.over = true;
@@ -171,14 +168,14 @@ export class Dietitian {
     const tools = stopped ? known.tools.filter((tool) => TOOLS_OFF.includes(tool.name)) : known.tools;
     const last = talk.messages.length - 1;
     const messages: Message[] = [
-      // What never changes comes first, which is what Mistral can reuse from one question to the next.
+      // What never changes comes first, which is what the provider can reuse from one question to the next.
       { role: "system", content: `${known.text}\n\n${APP}\n${stopped ? HERE_OFF : HERE[talk.skill]}\n\n# DADOS\n\n${this.brief(person, talk.skill)}` },
       ...talk.messages.map((message, index): Message => ({
         role: message.role,
-        content: index === last && talk.photo ? [{ type: "text", text: message.text }, { type: "image_url", image_url: `data:image/jpeg;base64,${talk.photo}` }] : message.text,
+        content: index === last && talk.photo ? [{ type: "text", text: message.text }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${talk.photo}` } }] : message.text,
       })),
     ];
-    await reply(this.config, messages, tools, (name, input) => {
+    await reply(this.ai, messages, tools, (name, input) => {
       // Erasing aborts first, so nothing is written for somebody who left.
       job.stop.signal.throwIfAborted();
       job.tell({ step: "doing", text: name });
@@ -193,9 +190,9 @@ export class Dietitian {
       if (menu) job.tell({ step: "menu" });
       return said;
     }, {
-      signal,
+      signal, picture: Boolean(talk.photo),
       // Counting and reading a trend is up to the tools. Only a menu that has to add up is worth the long thinking.
-      effort: talk.skill === "build" && !stopped ? "high" : "low",
+      effort: talk.skill === "build" && !stopped ? "medium" : "low",
       onText: (text, fresh) => job.tell({ step: "text", text, ...(fresh && { fresh }) }),
     });
     if (!job.watched && talk.skill === "build") await this.notify(person, "Tua dieta tá pronta", "Terminei de montar. Vem ver.").catch(() => {});

@@ -3,8 +3,8 @@ package com.gymmr.app.training
 import com.gymmr.app.BuildConfig
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.coach.ServerDoor
 import com.gymmr.app.gym.Gym
 import kotlinx.serialization.Serializable
@@ -58,6 +58,6 @@ class TrainingServer(internal val backend: Backend) {
     companion object {
         /** Null in a build that has no server. */
         fun connect(session: SessionStore): TrainingServer? =
-            BuildConfig.SERVER_URL.takeIf(String::isNotBlank)?.let { TrainingServer(ServerDoor(it.trimEnd('/'), session, Mistral.Http)) }
+            BuildConfig.SERVER_URL.takeIf(String::isNotBlank)?.let { TrainingServer(ServerDoor(it.trimEnd('/'), session, AiApi.Http)) }
     }
 }

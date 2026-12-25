@@ -2,9 +2,9 @@ package com.gymmr.app.training
 
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.GarbledAnswer
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.coach.Reply
 import com.gymmr.app.coach.ToolCall
 import com.gymmr.app.home.formatted
@@ -64,7 +64,7 @@ interface GymBrain {
  * Changes first and talks after: the first answer has to be a tool, and the words come from what the tools
  * said really happened. So it cannot say that it changed something and leave it as it was.
  */
-class MistralGymBrain(private val mistral: Mistral) : GymBrain {
+class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String? {
         val messages = mutableListOf(message("system", Prompt))
@@ -77,7 +77,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         val start = floor.session
         var round = 0
         do {
-            val reply = mistral.chat(JsonArray(messages), tools(floor), choice = "any", parallel = true)
+            val reply = ai.chat(JsonArray(messages), tools(floor), choice = "required", parallel = true)
             if (reply.calls.isEmpty()) throw GarbledAnswer("It called nothing")
             var wrong = false
             messages += called(reply)
@@ -105,7 +105,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
 
         val task = if (floor.session.changes == start.changes) "Responde o que ela disse, sem comentar que o treino ficou igual." else "Fala com a pessoa sobre o que mudou de verdade."
         messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n$task")
-        val answer = mistral.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
+        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
         return Feeling.spoken(answer)
     }
@@ -159,7 +159,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         put("content", content)
     }
 
-    /** Everything there is to know right now. The rules never change and go first, so Mistral can reuse its cache. */
+    /** Everything there is to know right now. The rules never change and go first, so the provider can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
         val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
@@ -237,8 +237,8 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
     private companion object {
         const val MEMORY = 6
 
-        /** How many times it may try, when what it asked for could not be done. */
-        const val ROUNDS = 3
+        /** How many times it may try, when what it asked for could not be done. Each one is a request less for today. */
+        const val ROUNDS = 2
 
         val Prompt = """
             Pensa pouco e responde logo: a pessoa está no meio do treino, com calor e com uma mão só.

@@ -4,8 +4,6 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import java.io.IOException
 import java.time.LocalDate
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,8 +29,6 @@ interface Brain {
      * @param profile what is known, before the last message.
      * @param conversation what was said so far, ending with what the person just said.
      * @param checked what came of the last message, when it needs no interpreting: a tap on a control says it all.
-     * @param guess what will most likely come of it otherwise. The words for it can be written while the notes are
-     * taken, and thrown away if the guess was wrong.
      * @param keep hands over what the AI understood, and gets back what the app made of it. It may be called more than once.
      * @param onSay what the answer reads so far, as it is being written.
      * @param onSaid the whole answer, with how to say it (see [Feeling]).
@@ -40,7 +36,7 @@ interface Brain {
      * @throws IOException if there is no answer to be had.
      */
     suspend fun turn(
-        profile: Profile, conversation: Conversation, checked: Checked?, guess: Checked?, keep: (Notes) -> Checked,
+        profile: Profile, conversation: Conversation, checked: Checked?, keep: (Notes) -> Checked,
         onSay: (String) -> Unit, onSaid: (String) -> Unit,
     ): String
 }
@@ -51,98 +47,58 @@ private fun String.isSpeech() = Feeling.written(this).isNotEmpty() && none { it 
 /** The AI answered, but not with something that can be used. */
 class GarbledAnswer(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-class MistralBrain(private val mistral: Mistral, private val today: () -> LocalDate = LocalDate::now) : Brain {
+/**
+ * Notes first, then the app checks them, and only then the words, which know what came of the notes. Two
+ * requests for a message and one for a tap: there are only so many in a day, and none is spent on a maybe.
+ */
+class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = LocalDate::now) : Brain {
 
-    /**
-     * Notes first, then the app checks them, and only then the words, which know what came of the notes. One
-     * after the other takes too long, so the words for [guess] are written meanwhile and nobody sees them until
-     * the notes prove it right.
-     */
     override suspend fun turn(
-        profile: Profile, conversation: Conversation, checked: Checked?, guess: Checked?, keep: (Notes) -> Checked,
+        profile: Profile, conversation: Conversation, checked: Checked?, keep: (Notes) -> Checked,
         onSay: (String) -> Unit, onSaid: (String) -> Unit,
-    ): String = coroutineScope {
-        fun out(text: String, whole: Boolean) = hear(text, whole, onSay, onSaid)
-        if (checked != null) return@coroutineScope speak(conversation, checked, onText = ::out)
-        val held = Held(::out)
-        val early = guess?.let {
-            async {
-                try {
-                    speak(conversation, it, onText = held::take)
-                } catch (e: IOException) {
-                    // The notes decide whether anybody is out of reach.
-                    null
-                }
-            }
-        }
-        val now = try {
-            takeNotes(profile, conversation, keep)
+    ): String {
+        val now = checked ?: takeNotes(profile, conversation, keep)
+        return try {
+            speak(conversation, now, onSay, onSaid)
         } catch (e: IOException) {
-            early?.cancel()
-            throw e
+            // What the person said is already kept, so asking all over again would be a waste. The app has words of its own.
+            if (e !is GarbledAnswer && e.silence != Silence.Busy && (e as? AiRefused)?.why != "upstream") throw e
+            now.plainly().also(onSaid)
         }
-        if (early != null && now.isWhat(guess)) {
-            held.release()
-            early.await()?.let { return@coroutineScope it }
-        }
-        early?.cancel()
-        speak(conversation, now, onText = ::out)
     }
-
-    /** Whether the words for [guess] are right for this too. */
-    private fun Checked.isWhat(guess: Checked) =
-        refused.isEmpty() && careful.isEmpty() && !urgent && next?.fields == guess.next?.fields && next?.again == guess.next?.again
 
     private suspend fun takeNotes(profile: Profile, conversation: Conversation, keep: (Notes) -> Checked): Checked {
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.dropLast(1).takeLast(RECENT)
         var messages = messages(Briefing.notes, said, Briefing.toNote(profile, conversation, today()))
         var fixes = 0
         while (true) {
-            val call = mistral.chat(messages, Tools, choice = "any", cache = "gymmr-notes").calls.firstOrNull() ?: throw GarbledAnswer("No notes")
+            val call = ai.chat(messages, Tools, choice = "required").calls.firstOrNull() ?: throw GarbledAnswer("No notes")
             val checked = keep(call.read())
             if (checked.refused.isEmpty() || fixes++ == MOST_FIXES) return checked
             messages = messages.after(call, checked)
         }
     }
 
-    private suspend fun speak(conversation: Conversation, checked: Checked, onText: (String, Boolean) -> Unit): String {
+    private suspend fun speak(conversation: Conversation, checked: Checked, onSay: (String) -> Unit, onSaid: (String) -> Unit): String {
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.dropLast(1).takeLast(MEMORY)
         val messages = messages(Briefing.speech, said, Briefing.toSay(conversation, checked))
-        val text = mistral.chat(messages, Tools, choice = "none", cache = "gymmr-speech", onText = onText).text
+        val text = ai.chat(messages) { text, whole -> if (!whole && text.isSpeech()) onSay(Feeling.written(text)) }.text
         if (!text.isSpeech()) throw GarbledAnswer("Not something to say")
-        return Feeling.spoken(text)
+        return Feeling.spoken(text).also(onSaid)
     }
+
+    /** The question as the app would ask it. */
+    private fun Checked.plainly() = next?.let { Feeling.curious(it.opener) } ?: GOODBYE
 
     private fun messages(rules: String, said: List<Line>, now: String): JsonArray = buildJsonArray {
         fun message(role: String, content: String) = addJsonObject {
             put("role", role)
             put("content", content)
         }
-        // The rules never change, and what does change goes last, so Mistral can reuse its cache.
+        // The rules never change, and what does change goes last, so the provider can reuse its cache.
         message("system", rules)
         said.forEach { message(if (it.speaker == Speaker.Athlete) "user" else "assistant", it.spoken?.let(Feeling::spoken) ?: it.text) }
         message("user", now)
-    }
-
-    /** Keeps what is being written to itself until it is [release]d, and from then on lets it through. */
-    private class Held(private val out: (String, Boolean) -> Unit) {
-        private var last: Pair<String, Boolean>? = null
-        private var open = false
-
-        @Synchronized
-        fun take(text: String, whole: Boolean) {
-            if (open) out(text, whole) else last = text to whole
-        }
-
-        @Synchronized
-        fun release() {
-            open = true
-            last?.let { (text, whole) -> out(text, whole) }
-        }
-    }
-
-    private fun hear(text: String, whole: Boolean, onSay: (String) -> Unit, onSaid: (String) -> Unit) {
-        if (text.isSpeech()) if (whole) onSaid(Feeling.spoken(text)) else onSay(Feeling.written(text))
     }
 
     private fun ToolCall.read(): Notes = try {
@@ -192,6 +148,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
 
     companion object {
         private const val MEMORY = 400
+        private const val GOODBYE = "[warm] Fechou, já deu pra te conhecer. Agora vem o teu resumo."
 
         /** How much of the conversation it takes to understand one message. */
         private const val RECENT = 6

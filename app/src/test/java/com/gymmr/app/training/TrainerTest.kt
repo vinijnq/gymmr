@@ -2,9 +2,9 @@ package com.gymmr.app.training
 
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.Feeling
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.onboarding.Stage
 import java.io.File
 import java.io.IOException
@@ -15,8 +15,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -221,7 +221,7 @@ class TrainerTest {
 class GymBrainTest {
     private val web = MockWebServer()
     private val brain by lazy {
-        MistralGymBrain(Mistral(object : Door {
+        ChatGymBrain(AiApi(object : Door {
             override val url = web.url("").toString().trimEnd('/')
             override suspend fun token() = "token"
         }))
@@ -275,8 +275,7 @@ class GymBrainTest {
         assertEquals("[confident] Baixei pra 72 quilos.", answer)
         assertEquals(72.0, floor.session.current!!.kg, 0.0)
         val first = sent()
-        assertEquals("any", first["tool_choice"]!!.jsonPrimitive.content)
-        assertEquals("low", first["reasoning_effort"]!!.jsonPrimitive.content)
+        assertEquals("required", first["tool_choice"]!!.jsonPrimitive.content)
         assertTrue("diminuir a carga" in first.said().last()["content"]!!.jsonPrimitive.content)
         val second = sent()
         assertEquals("none", second["tool_choice"]!!.jsonPrimitive.content)
@@ -300,7 +299,7 @@ class GymBrainTest {
     fun cutShortArgumentsDoNotBreakTheWorkout() = runBlocking {
         val floor = TestFloor(Sample.session())
         val before = floor.session
-        repeat(3) { calls("mudar_carga" to """{"exercicio":"squ""") }
+        repeat(2) { calls("mudar_carga" to """{"exercicio":"squ""") }
         words("Não deu agora.")
         brain.turn(floor, "baixa", emptyList()) {}
         assertEquals(before, floor.session)

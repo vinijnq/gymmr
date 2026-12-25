@@ -1,7 +1,7 @@
 package com.gymmr.app.training
 
+import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.coach.await
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +24,7 @@ class OldServer : IOException("The server does not know about this yet")
 class Refused(val why: String) : IOException("Refused: $why")
 
 /** How to talk to our server, for the classes that know what to say. Whose data it is comes from the session. */
-class Backend(private val door: Door, private val http: OkHttpClient = Mistral.Http) {
+class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Http) {
 
     /** What any plan starts from, be it of workouts or of food. */
     suspend fun tell(athlete: Athlete) = text(request("/v1/training/athlete") { put(json(Athlete.serializer(), athlete)) })
@@ -63,7 +63,7 @@ class Backend(private val door: Door, private val http: OkHttpClient = Mistral.H
         }
     }
 
-    fun <T> json(serializer: KSerializer<T>, value: T): RequestBody = Shape.encodeToString(serializer, value).toRequestBody(Mistral.JsonType)
+    fun <T> json(serializer: KSerializer<T>, value: T): RequestBody = Shape.encodeToString(serializer, value).toRequestBody(AiApi.JsonType)
 
     fun <T> decode(serializer: KSerializer<T>, text: String): T = try {
         Shape.decodeFromString(serializer, text)

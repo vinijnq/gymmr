@@ -13,6 +13,7 @@ import com.gymmr.app.athlete.Eating
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Pregnancy
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.coach.Silence
 import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.OldServer
 import com.gymmr.app.training.Refused
@@ -43,7 +44,8 @@ enum class Hitch(val text: String) {
     OldServer("O servidor ainda não sabe de comida. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra cuidar da dieta."),
     Quota("Por hoje já deu de IA. Amanhã tem mais. Procurar na tabela continua funcionando."),
-    AiQuota("A IA tá sem cota agora. Dá pra anotar procurando na tabela."),
+    AiQuota("${Silence.Day.text} Dá pra anotar procurando na tabela."),
+    AiBusy("${Silence.Busy.text} Dá pra anotar procurando na tabela."),
     Busy("Ainda tô terminando a resposta de antes. Tenta daqui a pouco."),
     Changed("Essa refeição mudou nesse meio tempo. Confere e tenta de novo."),
     NoMenu("Esse cardápio já mudou. Confere o novo."),
@@ -327,7 +329,11 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
     private fun IOException.hitch() = when (this) {
         is NoServer -> Hitch.NoServer
         is OldServer -> Hitch.OldServer
-        is Answered -> if (why == "ai_quota") Hitch.AiQuota else Hitch.Failed
+        is Answered -> when (why) {
+            "ai_quota" -> Hitch.AiQuota
+            "ai_busy" -> Hitch.AiBusy
+            else -> Hitch.Failed
+        }
         is Refused -> when (why) {
             "quota" -> Hitch.Quota
             "busy" -> Hitch.Busy

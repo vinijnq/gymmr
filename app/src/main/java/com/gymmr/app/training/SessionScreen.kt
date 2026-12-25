@@ -443,14 +443,13 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Asking(coach: SessionCoach, accent: Color, session: Session, onPain: () -> Unit) {
-    val hearing = coach.talk.hearing
-    if (hearing != null) return Listening(hearing, accent, onCancel = coach.talk::cancel, onSend = coach.talk::finish)
+    coach.talk.ear?.let { return Listening(it, accent, onCancel = coach.talk::cancel, onSend = coach.talk::finish) }
 
     val note = coach.note
     if (note != null) {
         NoteCard(note, coach, session, accent)
     } else {
-        if (coach.talk.deaf) Text("Não consegui te ouvir. Tenta de novo ou escreve.", Modifier.padding(bottom = 8.dp), Type.Small)
+        coach.talk.deaf?.let { Text(it, Modifier.padding(bottom = 8.dp), Type.Small) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             Chip("Tá pesado", { coach.quick(Changer::easier) })
             Chip("Aparelho ocupado", { coach.quick(Changer::busy) })

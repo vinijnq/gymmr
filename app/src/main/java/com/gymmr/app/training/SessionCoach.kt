@@ -13,6 +13,7 @@ import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.Talk
 import com.gymmr.app.coach.Voice
+import com.gymmr.app.coach.silence
 import com.gymmr.app.food.off
 import com.gymmr.app.food.words
 import java.io.IOException
@@ -20,8 +21,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-
 import kotlinx.coroutines.launch
 
 /**
@@ -158,7 +157,7 @@ class SessionCoach(
                 talk.say(answer)
             } catch (e: IOException) {
                 Console.w(TAG, "The AI is out of reach: ${e.message}")
-                note = if (changes().isEmpty()) Note(LOST) else Note(null, changes())
+                note = if (changes().isEmpty()) Note("${e.silence.text} Os botões aqui embaixo funcionam mesmo assim.") else Note(null, changes())
             } finally {
                 thinking = false
                 store.going.session?.let { change(it.asOneSince(before)) }
@@ -203,6 +202,5 @@ class SessionCoach(
         const val TAG = "SessionCoach"
         const val THINKING = "thinking"
         const val MAX_LENGTH = 2_000
-        const val LOST = "Tô sem conexão agora. Os botões aqui embaixo funcionam mesmo assim."
     }
 }

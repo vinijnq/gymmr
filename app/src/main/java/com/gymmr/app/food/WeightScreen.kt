@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.AI_NOTICE
 import com.gymmr.app.home.kilos
 import com.gymmr.app.notify.Reminder
 import com.gymmr.app.notify.ReminderCard
@@ -262,7 +263,7 @@ private fun KeepCard(kitchen: Kitchen) {
 /** What the person says yes to before weight and food leave the phone. */
 @Composable
 fun Consent() = Text(
-    "Teu perfil, tua academia, teu peso, tuas refeições e o que tu contar de saúde ficam no servidor do gymmr, só na tua conta, e vão pra IA da Mistral. A foto da comida vai junto e não fica guardada. Teu nome e teu e-mail não vão. Em \"Apagar meus dados\" some tudo, aqui e lá.",
+    "Teu perfil, tua academia, teu peso, tuas refeições e o que tu contar de saúde ficam no servidor do gymmr, só na tua conta, e vão pra uma IA. A foto da comida vai junto, e no servidor do gymmr ela não fica guardada. $AI_NOTICE",
     style = Type.Small,
 )
 

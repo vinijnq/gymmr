@@ -25,15 +25,13 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,15 +46,19 @@ import org.robolectric.annotation.Config
 private val Conversation.about: List<Field<*>> get() = asking.mapNotNull { Fields[it] }
 
 /**
- * Whole conversations between the real coach and [People] played by a bigger model, which costs money and
- * takes minutes. Only runs with `MISTRAL_API_KEY` and `EVAL` set, the second being where in `build/eval` to
- * write them. Conversations found there are judged again and not had again. `EVAL_ONLY` picks people by id, `EVAL_TIMES` repeats each of them.
+ * Whole conversations between the real coach and [People] played by another model, which takes minutes and
+ * some 40 requests for each person. Only runs with three variables set: `GYMMR_SERVER` is a server of ours with
+ * `DEV_LOGIN` on, `OPENROUTER_API_KEY` is for whoever plays and judges, and `EVAL` is where in `build/eval` to
+ * write them. `EVAL_PLAYER` and `EVAL_JUDGE` pick other models than the free ones. Conversations found there are judged again and not had again. `EVAL_ONLY` picks people by id, `EVAL_TIMES` repeats each of them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class EvalTest {
-    private val key = System.getenv("MISTRAL_API_KEY").orEmpty()
+    private val key = System.getenv("OPENROUTER_API_KEY").orEmpty()
+    private val url = System.getenv("GYMMR_SERVER").orEmpty()
     private val name = System.getenv("EVAL").orEmpty()
+    private val player = System.getenv("EVAL_PLAYER") ?: FREE
+    private val judge = System.getenv("EVAL_JUDGE") ?: FREE
     private val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
@@ -85,11 +87,11 @@ class EvalTest {
 
     @Test
     fun wholeConversations() {
-        assumeTrue(key.isNotEmpty() && name.isNotEmpty())
+        assumeTrue(key.isNotEmpty() && url.isNotEmpty() && name.isNotEmpty())
         val only = System.getenv("EVAL_ONLY")?.split(",")?.toSet()
         val times = System.getenv("EVAL_TIMES")?.toInt() ?: 1
         val folder = File("build/eval/$name").apply { mkdirs() }
-        val slots = Semaphore(System.getenv("EVAL_AT_ONCE")?.toInt() ?: 9)
+        val slots = Semaphore(System.getenv("EVAL_AT_ONCE")?.toInt() ?: 1)
         val results = runBlocking(Dispatchers.IO) {
             People.filter { only == null || it.id in only }.flatMap { person -> (1..times).map { person to it } }.map { (person, time) ->
                 async {
@@ -116,11 +118,7 @@ class EvalTest {
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(dispatcher + SupervisorJob())
         val store = AthleteStore(ApplicationProvider.getApplicationContext(), "${person.id}-$time@eval")
-        val mistral = Mistral(object : Door {
-            override val url = "https://api.mistral.ai"
-            override suspend fun token() = key
-        })
-        val coach = Coach(store, MistralBrain(mistral), voice = null, scope)
+        val coach = Coach(store, ChatBrain(AiApi(DevDoor(url))), voice = null, scope)
         val timing = mutableMapOf<Int, Long>()
         val whole = mutableMapOf<Int, Long>()
         val about = mutableMapOf<Int, List<String>>()
@@ -145,9 +143,9 @@ class EvalTest {
                     }
                     val done = (System.nanoTime() - start) / 1_000_000
                     var tries = 0
-                    while (coach.conversation.offline && tries++ < 4) {
+                    while (coach.conversation.offline && tries++ < 1) {
                         failures++
-                        delay(3_000)
+                        delay(60_000)
                         coach.tryAgain()
                         while (coach.thinking) delay(10)
                     }
@@ -200,7 +198,7 @@ class EvalTest {
             - Nunca inventa fatos fora da tua vida, e não fala que existe uma lista.
             - Esta é a tua mensagem número $number.
         """.trimIndent()
-        return ask(PLAYER, script, conversation.lines.joinToString("\n") { "${if (it.speaker == Speaker.Athlete) "TU" else "TREINADOR"}: ${it.text}" } + "\nTU:", 0.4)
+        return ask(player, script, conversation.lines.joinToString("\n") { "${if (it.speaker == Speaker.Athlete) "TU" else "TREINADOR"}: ${it.text}" } + "\nTU:")
             .removePrefix("TU:").trim().trim('"')
     }
 
@@ -234,7 +232,7 @@ class EvalTest {
         val case = "JÁ RESPONDIDO NAS TELAS\n${before.entries.joinToString("\n") { "- ${it.key}: ${it.value}" }}\n\nCONVERSA\n" + lines.joinToString("\n") { "${if (it.who == "Athlete") "PESSOA" else "TREINADOR"}: ${it.text}" } +
             "\n\nPERFIL FINAL\n" + (toCheck + before.keys).distinct().joinToString("\n") { "- $it: ${after[it]}" } +
             "\n\nCONFERIR: ${toCheck.joinToString()}"
-        val answer = json.decodeFromString(Audit.serializer(), ask(JUDGE, rules, case, 0.0, asJson = true).substringAfter("```json").substringBefore("```").trim())
+        val answer = json.decodeFromString(Audit.serializer(), ask(judge, rules, case).substringAfter("```json").substringBefore("```").trim())
         fun fields(verdict: String) = answer.fields.filter { it.verdict == verdict }.map { "${it.id}: disse \"${it.said}\", ficou \"${it.kept}\"" }
         fun questions(verdict: String) = answer.questions.filter { it.verdict == verdict }.map { "${it.ask} (já tinha dito: ${it.answered})" }
         // It has to show where the answer was, and that has to be before the question.
@@ -249,35 +247,22 @@ class EvalTest {
         return Verdict(fields("wrong"), fields("lost"), repeated + sameWords, questions("screen"))
     }
 
-    private suspend fun ask(model: String, rules: String, text: String, temperature: Double, asJson: Boolean = false): String {
-        val messages: JsonArray = buildJsonArray {
-            addJsonObject { put("role", "system"); put("content", rules) }
-            addJsonObject { put("role", "user"); put("content", text) }
-        }
+    private suspend fun ask(model: String, rules: String, text: String): String {
         val body = buildJsonObject {
             put("model", model)
-            put("messages", messages)
-            put("temperature", temperature)
-            if (asJson) putJsonObject("response_format") { put("type", "json_object") }
-        }.toString()
-        repeat(12) { attempt ->
-            try {
-                val request = Request.Builder().url("https://api.mistral.ai/v1/chat/completions").header("Authorization", "Bearer $key")
-                    .post(body.toRequestBody("application/json".toMediaType())).build()
-                val answer = withContext(Dispatchers.IO) { http.newCall(request).execute().use {
-                    check(it.code != 402) { "The Mistral account is out of credit" }
-                    if (it.isSuccessful) it.body.string() else null
-                } }
-                if (answer != null) {
-                    val content = Json.parseToJsonElement(answer).jsonObject["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject["content"]!!
-                    return if (content is JsonArray) content.last().jsonObject["text"]!!.jsonPrimitive.content else content.jsonPrimitive.content
-                }
-            } catch (_: IOException) {
-                // Another try, below.
+            putJsonArray("messages") {
+                addJsonObject { put("role", "system"); put("content", rules) }
+                addJsonObject { put("role", "user"); put("content", text) }
             }
-            delay(2_000L * (attempt + 1))
+        }.toString()
+        // Never faster than the free models allow, with room for the coach's own.
+        delay(6_000)
+        val request = Request.Builder().url("https://openrouter.ai/api/v1/chat/completions").header("Authorization", "Bearer $key")
+            .post(body.toRequestBody("application/json".toMediaType())).build()
+        val answer = withContext(Dispatchers.IO) {
+            http.newCall(request).execute().use { if (it.isSuccessful) it.body.string() else throw IOException("$model answered ${it.code}") }
         }
-        throw IOException("$model is not answering")
+        return Json.parseToJsonElement(answer).jsonObject["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject["content"]!!.jsonPrimitive.content
     }
 
     private fun report(results: List<Result>): String {
@@ -313,8 +298,7 @@ class EvalTest {
     }
 
     private companion object {
-        const val PLAYER = "mistral-medium-latest"
-        const val JUDGE = "mistral-large-latest"
+        const val FREE = "particle-ai/particle-1:free"
         const val MOST = 30
     }
 }

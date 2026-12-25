@@ -119,8 +119,8 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
         trouble = null
     }
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        talk.hearing?.let { return@Column Listening(it, accent, talk::cancel, talk::finish) }
-        val note = trouble ?: "Não consegui te ouvir. Tenta de novo ou escreve.".takeIf { talk.deaf }
+        talk.ear?.let { return@Column Listening(it, accent, talk::cancel, talk::finish) }
+        val note = trouble ?: talk.deaf
         if (note != null) Text(note, style = Type.Small)
         if (picking) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

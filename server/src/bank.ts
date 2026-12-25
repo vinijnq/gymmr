@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { AiError, refusal } from "./ai";
 import type { Config } from "./config";
 import { speak } from "./speech";
 import { VOICES, type VoiceName } from "./voices";
@@ -14,7 +15,7 @@ const SMALLEST = 1_000;
  */
 export class Bank {
   private readonly lines: Set<string>;
-  private readonly making = new Map<string, Promise<ArrayBuffer | number>>();
+  private readonly making = new Map<string, Promise<ArrayBuffer | AiError>>();
 
   constructor(private readonly config: Config, lines: string[]) {
     this.lines = new Set(lines);
@@ -35,9 +36,9 @@ export class Bank {
    * Generates [text] and keeps it. Whoever asks for the same line meanwhile gets the same recording, and it is
    * finished even if they hang up, since it was paid for already.
    *
-   * @return the MP3, or the status that OpenRouter refused with.
+   * @return the MP3, or why OpenRouter refused.
    */
-  record(text: string, voice: VoiceName): Promise<ArrayBuffer | number> {
+  record(text: string, voice: VoiceName): Promise<ArrayBuffer | AiError> {
     const path = this.path(text, voice);
     let recording = this.making.get(path);
     if (!recording) {
@@ -47,14 +48,14 @@ export class Bank {
     return recording;
   }
 
-  private async make(text: string, voice: VoiceName, path: string): Promise<ArrayBuffer | number> {
+  private async make(text: string, voice: VoiceName, path: string): Promise<ArrayBuffer | AiError> {
     const answer = await speak(this.config, { text, voice, format: "mp3" }, AbortSignal.timeout(25_000));
     if (!answer.ok) {
       await answer.body?.cancel();
-      return answer.status;
+      return refusal(answer.status, answer.headers);
     }
     const audio = await answer.arrayBuffer();
-    if (!answer.headers.get("content-type")?.startsWith("audio/mpeg") || audio.byteLength < SMALLEST) return 502;
+    if (!answer.headers.get("content-type")?.startsWith("audio/mpeg") || audio.byteLength < SMALLEST) return new AiError("upstream", "sent no sound");
     try {
       // Under another name until it is whole, or a restart halfway would leave half a sentence behind.
       mkdirSync(join(path, ".."), { recursive: true });
