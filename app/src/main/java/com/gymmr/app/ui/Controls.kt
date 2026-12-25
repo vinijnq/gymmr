@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -95,6 +96,7 @@ fun Button(
     Row(
         modifier = modifier
             .pressable(enabled = enabled, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .background(color)
             .then(if (outlined) Modifier.border(1.dp, Colors.Border, ButtonShape) else Modifier)
             .defaultMinSize(minHeight = 54.dp)
@@ -188,6 +190,9 @@ fun Wordmark(modifier: Modifier = Modifier) {
     }
 }
 
+/** The one column everything lines up in. */
+fun Modifier.column() = widthIn(max = Space.MaxWidth).fillMaxWidth().padding(horizontal = Space.Margin)
+
 /** Keeps the clock readable once content scrolls under it. */
 @Composable
 fun StatusBarScrim(scrolled: () -> Int) {
@@ -198,4 +203,9 @@ fun StatusBarScrim(scrolled: () -> Int) {
             .graphicsLayer { alpha = (scrolled() / 300f).coerceAtMost(0.92f) }
             .background(LocalGround.current),
     )
+}
+
+/** For taps on things that are not buttons, like the dark around a sheet. */
+fun Modifier.clickableQuietly(onClick: () -> Unit) = composed {
+    clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 }

@@ -1,0 +1,141 @@
+import { upgradeWebSocket } from "@hono/bun";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import type { Config } from "./config";
+import { Quota } from "./quota";
+import { Sessions } from "./session";
+
+const CHAT_MODEL = "mistral-5-nano";
+const SPEECH_MODEL = "voxtral-mini-tts-3-1";
+const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
+
+const MAX_REPLY_TOKENS = 3000;
+const MAX_LISTEN_SECONDS = 180;
+/** 16 kHz, 16 bits, one channel. */
+const AUDIO_BYTES_PER_SECOND = 32_000;
+
+const Login = z.union([z.object({ googleIdToken: z.string() }), z.object({ dev: z.literal(true) })]);
+
+// Unknown fields are dropped, so the phone cannot pick another model or turn on paid extras.
+const Chat = z.object({
+  messages: z.array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.string().max(24_000) })).min(1).max(120),
+  response_format: z.record(z.string(), z.unknown()),
+});
+const Speech = z.object({ input: z.string().min(1).max(700), voice_id: z.string().regex(/^voice_\d+$/) });
+
+/**
+ * Stands between the app and Mistral. The paths are Mistral's own, so the app speaks one protocol, and
+ * nothing anybody says is stored or logged here: what goes through may be about somebody's health.
+ */
+export function createApp(config: Config, sessions = new Sessions(config)) {
+  const turns = new Quota(config.DAILY_TURNS);
+  const speech = new Quota(config.DAILY_SPEECH_CHARS);
+  const listening = new Quota(config.DAILY_LISTEN_SECONDS);
+
+  const app = new Hono<{ Variables: { person: string } }>();
+
+  app.use(async (c, next) => {
+    const start = performance.now();
+    await next();
+    console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
+  });
+  app.use(bodyLimit({ maxSize: 400 * 1024 }));
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  app.post("/v1/session", async (c) => {
+    const login = Login.safeParse(await c.req.json().catch(() => null));
+    if (!login.success) return c.json({ error: "bad_request" }, 400);
+    const token = "dev" in login.data
+      ? config.DEV_LOGIN ? await sessions.issue("dev") : null
+      : await sessions.fromGoogle(login.data.googleIdToken);
+    return token ? c.json({ token }) : c.json({ error: "unauthorized" }, 401);
+  });
+
+  app.use("/v1/*", async (c, next) => {
+    const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    const person = token && (await sessions.person(token));
+    if (!person) return c.json({ error: "unauthorized" }, 401);
+    c.set("person", person);
+    await next();
+  });
+
+  /** Sends a request on and streams the answer back as it comes. */
+  async function forward(path: string, body: object, signal: AbortSignal): Promise<Response> {
+    const answer = await fetch(config.MISTRAL_URL + path, {
+      method: "POST",
+      headers: { authorization: `Bearer ${config.MISTRAL_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!answer.ok) {
+      // Mistral's message may quote the request, so only the status is logged.
+      console.error(`mistral ${path} ${answer.status}`);
+      await answer.body?.cancel();
+      return Response.json({ error: "upstream" }, { status: answer.status === 429 ? 429 : 502 });
+    }
+    return new Response(answer.body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+  }
+
+  app.post("/v1/chat/completions", async (c) => {
+    const chat = Chat.safeParse(await c.req.json().catch(() => null));
+    if (!chat.success) return c.json({ error: "bad_request" }, 400);
+    if (!turns.take(c.var.person, 1)) return c.json({ error: "quota" }, 429);
+    return forward(
+      "/v1/chat/completions",
+      { ...chat.data, model: CHAT_MODEL, reasoning_effort: "low", max_tokens: MAX_REPLY_TOKENS, stream: true },
+      c.req.raw.signal,
+    );
+  });
+
+  app.post("/v1/audio/speech", async (c) => {
+    const say = Speech.safeParse(await c.req.json().catch(() => null));
+    if (!say.success) return c.json({ error: "bad_request" }, 400);
+    if (!speech.take(c.var.person, say.data.input.length)) return c.json({ error: "quota" }, 429);
+    return forward(
+      "/v1/audio/speech",
+      { ...say.data, model: SPEECH_MODEL, language: "pt", response_format: "pcm", stream: true },
+      c.req.raw.signal,
+    );
+  });
+
+  app.get(
+    "/v1/audio/transcriptions/realtime",
+    upgradeWebSocket((c) => {
+      const person = c.get("person") as string;
+      const url = `${config.MISTRAL_URL.replace(/^http/, "ws")}/v1/audio/transcriptions/realtime?model=${LISTEN_MODEL}`;
+      const waiting: string[] = [];
+      let mistral: WebSocket | undefined;
+      let heard = 0;
+      return {
+        onOpen(_, phone) {
+          if (!listening.take(person, 0)) return phone.close(1013, "quota");
+          mistral = new WebSocket(url, { headers: { authorization: `Bearer ${config.MISTRAL_API_KEY}` } } as never);
+          mistral.onopen = () => waiting.splice(0).forEach((message) => mistral?.send(message));
+          mistral.onmessage = (event) => phone.send(String(event.data));
+          mistral.onclose = () => phone.close(1000);
+          mistral.onerror = () => phone.close(1011, "upstream");
+        },
+        onMessage(event, phone) {
+          const message = String(event.data);
+          if (message.startsWith('{"type":"input_audio.append"')) {
+            const seconds = (message.length * 0.75) / AUDIO_BYTES_PER_SECOND;
+            heard += seconds;
+            if (heard > MAX_LISTEN_SECONDS || !listening.take(person, seconds)) return phone.close(1013, "quota");
+          }
+          if (mistral?.readyState === WebSocket.OPEN) mistral.send(message);
+          else waiting.push(message);
+        },
+        onClose: () => mistral?.close(),
+      };
+    }),
+  );
+
+  app.onError((error, c) => {
+    console.error(`${c.req.path} ${error.name}`);
+    return c.json({ error: "upstream" }, 502);
+  });
+
+  return app;
+}

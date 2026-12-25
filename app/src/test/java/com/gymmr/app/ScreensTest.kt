@@ -9,11 +9,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.coach.Ai
 import com.gymmr.app.home.HomeScreen
 import com.gymmr.app.home.samplePlan
+import com.gymmr.app.onboarding.Stage
 import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -37,7 +40,7 @@ class ScreensTest {
 
     private fun openApp(): SessionStore {
         val session = SessionStore(compose.activity)
-        compose.setContent { GymmrApp(session, GoogleAuth(webClientId = "")) }
+        compose.setContent { GymmrApp(session, GoogleAuth(webClientId = ""), Ai()) }
         return session
     }
 
@@ -85,10 +88,11 @@ class ScreensTest {
 
     @Test
     fun skipOpensHomeAndSignOutReturnsToLogin() {
+        AthleteStore(compose.activity, "teste@gymmr.app").stage = Stage.Done
         openApp()
         compose.onNodeWithText("Começar").performClick()
         compose.onNodeWithText("Pular login (só no debug)").performClick()
-        compose.onNodeWithText("Começar treino").assertExists()
+        compose.onNodeWithText("Registrar academia").assertExists()
         compose.onNodeWithContentDescription("Conta de Teste").performClick()
         compose.onNodeWithText("Sair da conta").performClick()
         compose.onNodeWithText("Continuar com o Google").assertIsDisplayed()
@@ -168,7 +172,12 @@ class ScreensTest {
         snap("small-landing")
         compose.onNodeWithText("Começar").performClick()
         snap("small-login")
-        compose.onNodeWithText("Pular login (só no debug)").performClick()
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
+    fun workoutOnASmallPhone() {
+        openHome()
         snap("small-today")
         compose.onNodeWithText("Começar treino").performScrollTo().performClick()
         snap("small-session")
@@ -177,11 +186,14 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
     fun tinyPhoneWithLargeText() {
-        val session = openApp()
+        openApp()
         snap("large-text-landing")
-        compose.onNodeWithText("Começar").performClick()
-        compose.onNodeWithText("Pular login (só no debug)").performClick()
-        assertEquals("teste@gymmr.app", session.account?.email)
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun workoutWithLargeText() {
+        openHome()
         snap("large-text-today")
     }
 }

@@ -1,0 +1,337 @@
+package com.gymmr.app.coach
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.athlete.Choice
+import com.gymmr.app.athlete.Field
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Number
+import com.gymmr.app.athlete.Profile
+import com.gymmr.app.onboarding.ProfileScreen
+import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.ui.Actor
+import com.gymmr.app.ui.Bar
+import com.gymmr.app.ui.Button
+import com.gymmr.app.ui.CardShape
+import com.gymmr.app.ui.Chip
+import com.gymmr.app.ui.Colors
+import com.gymmr.app.ui.Icon
+import com.gymmr.app.ui.IconButton
+import com.gymmr.app.ui.Icons
+import com.gymmr.app.ui.LivingScene
+import com.gymmr.app.ui.LocalGround
+import com.gymmr.app.ui.Text
+import com.gymmr.app.ui.TextButton
+import com.gymmr.app.ui.TextInput
+import com.gymmr.app.ui.Type
+import com.gymmr.app.ui.column
+import com.gymmr.app.ui.pressable
+import com.gymmr.app.ui.veil
+
+private val NightScene = Stage.Chat.scene
+
+/**
+ * The conversation. The moon climbs as the profile fills in, and the dog listens.
+ *
+ * @param more whether it opens again after the onboarding, to ask what was left out.
+ */
+@Composable
+fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Unit, more: Boolean = false) {
+    val scope = rememberCoroutineScope()
+    val coach = remember(store, ai) { Coach(store, ai.brain, ai.voice, scope) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(coach) { if (more) coach.resume() else coach.start() }
+    LifecycleStartEffect(coach) { onStopOrDispose { coach.hush() } }
+    BackHandler(onBack = onBack)
+
+    if (showProfile) {
+        BackHandler { showProfile = false }
+        ProfileScreen(store, onBack = { showProfile = false }, doneText = "Voltar pra conversa", onDone = { showProfile = false })
+        return
+    }
+    CompositionLocalProvider(LocalGround provides Color(NightScene.front)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(LocalGround.current)) {
+            val roomy = maxHeight / LocalDensity.current.fontScale > 700.dp
+            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Header(store, coach, roomy, onBack, onDone, onProfile = { showProfile = true })
+                Lines(coach, Modifier.weight(1f))
+                Column(Modifier.column().padding(bottom = 12.dp).animateContentSize()) { Reply(store.profile, coach, onDone) }
+            }
+        }
+    }
+}
+
+/** A strip of sky and one line about the profile, so that the conversation gets the rest of the screen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: () -> Unit, onDone: () -> Unit, onProfile: () -> Unit) {
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val typing = WindowInsets.isImeVisible
+    val height by animateDpAsState(if (typing || !roomy) 64.dp else 112.dp, tween(300), label = "view")
+    val known by animateFloatAsState(store.profile.completeness, tween(1200), label = "known")
+    Box(Modifier.fillMaxWidth().height(height + statusBar)) {
+        LivingScene(NightScene, Actor.Dog, Modifier.fillMaxSize(), sun = { known }, ceiling = statusBar + 40.dp)
+        Row(
+            Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(Icons.Back, "Voltar", onBack, color = veil())
+            Spacer(Modifier.weight(1f))
+            if (coach.canSpeak) {
+                IconButton(
+                    if (store.muted) Icons.Muted else Icons.Sound, if (store.muted) "Ligar a voz" else "Desligar a voz",
+                    { coach.mute(!store.muted) }, color = veil(),
+                )
+            }
+            TextButton("Pronto", onDone, Modifier.background(veil(), CircleShape), color = Colors.White)
+        }
+    }
+    Row(
+        Modifier.column().padding(top = 8.dp).pressable(label = "Ver meu perfil", shape = CardShape, onClick = onProfile)
+            .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Teu perfil", style = Type.Small)
+        Bar(known, NightScene.accent, Modifier.weight(1f))
+        Text("${(known * 100).toInt()}%", style = Type.Small.copy(color = NightScene.accent))
+    }
+}
+
+@Composable
+private fun Lines(coach: Coach, modifier: Modifier) {
+    val conversation = coach.conversation
+    val scroll = rememberScrollState()
+    LaunchedEffect(conversation.lines.size, coach.saying, coach.thinking, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+    Column(modifier.fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.column().padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            conversation.lines.forEachIndexed { index, line ->
+                when (line.speaker) {
+                    Speaker.Coach -> Said(line.text, latest = index == conversation.lines.lastIndex && coach.saying == null)
+                    Speaker.Athlete -> Mine(line)
+                    Speaker.Care -> CareCard(line.text)
+                }
+            }
+            val saying = coach.saying
+            if (saying != null) Said(saying, latest = true) else if (coach.thinking) Thinking()
+        }
+    }
+}
+
+private val CoachStyle = Type.Body.copy(fontSize = 19.sp, lineHeight = 27.sp)
+
+@Composable
+private fun Said(text: String, latest: Boolean) {
+    Text(
+        text,
+        Modifier.padding(end = 24.dp).semantics { if (latest) liveRegion = LiveRegionMode.Polite },
+        CoachStyle.copy(color = if (latest) Colors.White else Colors.Gray),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Mine(line: Line) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Box(Modifier.widthIn(max = 320.dp).background(Colors.Border, MineShape).padding(16.dp, 11.dp)) { Text(line.text) }
+        val fields = line.learned.mapNotNull { Fields[it] }
+        if (fields.isNotEmpty()) {
+            FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
+                fields.forEach { field ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Check, color = NightScene.accent, size = 14.dp)
+                        Text(field.label, style = Type.Small.copy(color = NightScene.accent))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val MineShape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
+
+/** Advice to see a doctor, which has to stand out from everything else. */
+@Composable
+fun CareCard(text: String) {
+    Column(Modifier.fillMaxWidth().background(Colors.White, CardShape).padding(18.dp, 14.dp)) {
+        Text("Fala com um médico primeiro", style = Type.Strong.copy(color = Colors.Black))
+        Text(text, style = Type.Small.copy(color = Colors.Black))
+    }
+}
+
+@Composable
+private fun Thinking() {
+    val transition = rememberInfiniteTransition(label = "thinking")
+    Row(Modifier.height(27.dp).semantics { contentDescription = "Pensando" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        repeat(3) { dot ->
+            val glow by transition.animateFloat(0.25f, 1f, infiniteRepeatable(tween(520, delayMillis = dot * 160), RepeatMode.Reverse), label = "dot")
+            Box(Modifier.size(8.dp).graphicsLayer { alpha = glow }.background(NightScene.accent, CircleShape))
+        }
+    }
+}
+
+/** One line of things to tap, and the keyboard or the microphone. It never grows past that. */
+@Composable
+private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
+    val conversation = coach.conversation
+    val hearing = coach.hearing
+    if (hearing != null) return Listening(hearing, coach)
+
+    if (conversation.offline) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button("Tentar de novo", { coach.tryAgain() }, Modifier.weight(1f))
+            Button("Ver meu resumo", onDone, Modifier.weight(1f), outlined = true)
+        }
+        return
+    }
+    if (conversation.finished && !coach.thinking) {
+        Button("Ver meu resumo", onDone, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+    }
+    if (coach.deaf) {
+        Text("Não consegui te ouvir. Tenta de novo ou escreve.", Modifier.padding(bottom = 10.dp), Type.Small)
+    }
+    if (!coach.thinking && !conversation.finished) {
+        val field = conversation.question
+        val values = field?.let { quickAnswers(it, coach) }.orEmpty()
+        val started = conversation.lines.any { it.speaker == Speaker.Athlete }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            values.forEach { (label, pick) -> Chip(label, pick) }
+            conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
+            if (field != null) Chip("Pular", { coach.skip() }, quiet = true)
+            if (!started) Chip("Não faltou nada", onDone)
+        }
+    }
+    Writing(coach)
+}
+
+/** The answers to [field] that are short enough to tap. Anything else is typed or said. */
+@Suppress("UNCHECKED_CAST") // Each kind only ever deals in its own type of value.
+private fun quickAnswers(field: Field<*>, coach: Coach): List<Pair<String, () -> Unit>> = when (val kind = field.kind) {
+    is Number -> kind.presets.map { value -> kind.say(value) to { coach.answer(field as Field<Double>, value) } }
+    is Choice<*> -> kind.options.map { option -> option.label to { coach.answer(field as Field<Any>, option as Any) } }
+    else -> emptyList()
+}
+
+@Composable
+private fun Writing(coach: Coach) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val askForMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) coach.listen()
+    }
+    fun send() {
+        if (coach.thinking || text.isBlank()) return
+        coach.answer(text)
+        text = ""
+    }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextInput(
+            text, { text = it }, if (coach.canListen) "Escreve ou fala" else "Escreve aqui", Modifier.weight(1f),
+            singleLine = false, action = ImeAction.Send, onDone = ::send,
+        )
+        if (text.isBlank() && coach.canListen) {
+            IconButton(
+                Icons.Mic, "Falar",
+                {
+                    val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                    if (allowed) coach.listen() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !coach.thinking,
+            )
+        } else {
+            IconButton(Icons.Send, "Enviar", ::send, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !coach.thinking && text.isNotBlank())
+        }
+    }
+}
+
+/** What the person says, written down while they say it. */
+@Composable
+private fun Listening(heard: String, coach: Coach) {
+    val pulse by rememberInfiniteTransition(label = "listening")
+        .animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    Column(Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, NightScene.accent, CardShape).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(NightScene.accent, CircleShape))
+            Text("Te ouvindo", style = Type.Small.copy(color = NightScene.accent))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            heard.ifEmpty { "Pode falar." },
+            Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState(), reverseScrolling = true),
+            CoachStyle.copy(color = if (heard.isEmpty()) Colors.Gray else Colors.White),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button("Cancelar", { coach.cancelListening() }, Modifier.weight(1f), outlined = true)
+            Button("Enviar", { coach.finishListening() }, Modifier.weight(1f))
+        }
+    }
+}

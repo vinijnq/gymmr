@@ -4,9 +4,9 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
 
 <p>
   <img src="app/src/test/screenshots/landing.png" width="200" alt="Landing">
-  <img src="app/src/test/screenshots/today.png" width="200" alt="Hoje">
-  <img src="app/src/test/screenshots/session.png" width="200" alt="Treino rodando">
-  <img src="app/src/test/screenshots/food.png" width="200" alt="Dieta">
+  <img src="app/src/test/screenshots/onboarding-week.png" width="200" alt="Dias da semana no onboarding">
+  <img src="app/src/test/screenshots/chat.png" width="200" alt="Conversa com o treinador">
+  <img src="app/src/test/screenshots/gym-swipe.png" width="200" alt="Aparelhos da academia">
 </p>
 
 ## Rodar
@@ -32,7 +32,43 @@ Sem esta configuração, o botão avisa que falta configurar.
 google.webClientId=SEU_ID.apps.googleusercontent.com
 ```
 
-Ainda não existe servidor: o token do Google só é lido no celular. Quando existir, ele precisa ser verificado lá.
+No celular o token do Google só é lido. Quem confere é o servidor.
+
+## IA
+
+O treinador do onboarding usa o Mistral 5 Nano pra conversar, o Voxtral TTS 3.1 pra falar e o Voxtral Mini Transcribe Realtime 3.1 pra ouvir. Os nomes na API estão em `coach/Mistral.kt`. O app chega neles de dois jeitos, configurados no `local.properties`:
+
+```
+server.url=https://api.seudominio.com
+mistral.testKey=SUA_CHAVE
+```
+
+- **`server.url`** é o jeito certo. A chave da Mistral fica só no servidor.
+- **`mistral.testKey`** vai direto na Mistral, e só existe no debug. Dá pra extrair a chave do APK, então ele não pode circular.
+- **Sem nenhum dos dois**, o cadastro é só o das telas, sem a conversa no fim.
+
+### Servidor
+
+Hono e Bun, em `server/`. Guarda a chave, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. Não grava nem registra o que passa por ele.
+
+```
+cd server
+cp .env.example .env    # preenche a chave da Mistral e o segredo da sessão
+docker compose up
+```
+
+Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` e `server.url=http://IP_DO_COMPUTADOR:8787`. Num servidor aberto na internet, `docker compose --profile https up` põe HTTPS na frente, com o domínio de `DOMAIN`, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+
+## Perfil e academia
+
+- `athlete/Field.kt` é a lista de tudo que o app quer saber. Cada campo tem um tipo, e dele saem a validação, o que a IA pode preencher, o controle na tela e o texto do resumo. **Pra perguntar algo novo, basta somar um campo.**
+- `athlete/Profile.kt` guarda as respostas, o que é palpite e o que a pessoa pulou. Um palpite da IA nunca troca o que a pessoa disse.
+- `gym/Gym.kt` é a academia, separada do perfil. "Não sei" conta como não ter.
+- O cadastro pergunta o principal em telas (`onboarding/`): tempo de treino, um boneco da dor, exercícios que ama e odeia, rotina e o tom do treinador. A conversa com a IA vem só no fim, pra quem quiser contar o que faltou.
+- Tudo fica no celular, separado por conta. "Apagar meus dados" está no menu da conta.
+- Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também.
+
+Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, a sombra do 3D sai de `art/shadows.mjs`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
 
 ## Identidade
 
@@ -43,10 +79,13 @@ Ainda não existe servidor: o token do Google só é lido no celular. Quando exi
 - Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
 
-Treinos, cargas e refeições ainda são de exemplo e ficam em `home/Plan.kt`.
+Treinos, cargas e refeições ainda são de exemplo e ficam em `home/Plan.kt`. Os treinos só aparecem nos testes, até existir a IA que monta o treino. A dieta ainda mostra os exemplos.
 
 ## Testes
 
 ```
 ./gradlew recordRoborazziDebug   # roda os testes e regrava os prints em app/src/test/screenshots
+cd server && bun test
 ```
+
+Com `MISTRAL_API_KEY` no ambiente, `LiveTest` também roda e chama a Mistral de verdade.

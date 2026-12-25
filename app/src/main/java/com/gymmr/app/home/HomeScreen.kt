@@ -42,8 +42,9 @@ import com.gymmr.app.ui.pressable
 
 enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Dieta") }
 
+/** @param waiting what Today and Training show while there is no workout to show, or null once there is. */
 @Composable
-fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit) {
+fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit, waiting: (@Composable (Tab) -> Unit)? = null) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var training by rememberSaveable { mutableStateOf(false) }
     var setsDone by rememberSaveable { mutableIntStateOf(0) }
@@ -57,13 +58,13 @@ fun HomeScreen(plan: Plan, account: Account, onSignOut: () -> Unit) {
     }
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
-    val scene = if (tab == Tab.Food) Scene.Valley else plan.workout.scene
+    val scene = if (tab == Tab.Food) Scene.Valley else if (waiting != null) Scene.Sunset else plan.workout.scene
     val ground by animateColorAsState(Color(scene.front), tween(400), label = "ground")
     CompositionLocalProvider(LocalGround provides ground) {
         Column(Modifier.fillMaxSize().background(ground)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 rememberSaveableStateHolder().SaveableStateProvider(tab) {
-                    when (tab) {
+                    if (waiting != null && tab != Tab.Food) waiting(tab) else when (tab) {
                         Tab.Today -> TodayTab(
                             plan, setsDone, meals, account,
                             onTrain = { training = true },
