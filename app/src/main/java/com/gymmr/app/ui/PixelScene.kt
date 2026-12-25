@@ -261,7 +261,7 @@ internal class Foreground(private val w: Int, private val rows: Int, h: Int, sce
                     for (y in 0 until rows) mask[y * w + gx] = y >= top
                 }
             }
-            draw(scene.prop, x, propFloor, unit, manned = actor == Actor.Athlete)
+            draw(scene.prop, x, propFloor, unit, side = actor != null, manned = actor == Actor.Athlete)
         }
         if (scene.prop != Prop.Palms && scene.prop != Prop.Hammock) {
             val edge = if (mirrored) 0.86f else 0.02f
@@ -284,7 +284,7 @@ internal class Foreground(private val w: Int, private val rows: Int, h: Int, sce
     }
 
     /** With somebody training, the barbell is in their hands and not part of the scenery. */
-    private fun draw(prop: Prop, cx: Int, floor: Int, unit: Float, manned: Boolean) {
+    private fun draw(prop: Prop, cx: Int, floor: Int, unit: Float, side: Boolean, manned: Boolean) {
         fun box(x0: Number, y0: Number, x1: Number, y1: Number) {
             val left = (cx + x0.toFloat() * unit).roundToInt()
             val right = left + ((x1.toFloat() - x0.toFloat()) * unit).roundToInt().coerceAtLeast(1)
@@ -303,7 +303,8 @@ internal class Foreground(private val w: Int, private val rows: Int, h: Int, sce
             }
         }
         when (prop) {
-            Prop.Bench if manned -> {
+            // From the side, like whoever trains on it. See Stage.
+            Prop.Bench if side -> {
                 box(-14, 8, 15.4f, 10); box(-10, 0, -8.6f, 8); box(10, 0, 11.4f, 8)
                 box(-12, 0, -6.6f, 1); box(8, 0, 13.4f, 1); box(17, 0, 18.4f, 25); box(14.6f, 0, 20.8f, 1); box(15.6f, 21, 18.4f, 22)
             }

@@ -13,6 +13,8 @@ private const val CLOTHES: Byte = 2
 private const val GEAR: Byte = 3
 private const val FUR: Byte = 4
 private const val EAR: Byte = 5
+private const val GROOVE: Byte = 6
+private const val BAR_END: Byte = 7
 
 private class Point(val x: Float, val y: Float)
 
@@ -33,17 +35,22 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
     private val accent = scene.accent.let {
         android.graphics.Color.rgb((it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt())
     }
-    private val colors = IntArray(6).also {
+    private val colors = IntArray(8).also {
         it[BODY.toInt()] = mix(front, scene.hills.last().toInt(), 0.20f)
         it[CLOTHES.toInt()] = mix(accent, front, 0.30f)
         it[GEAR.toInt()] = front
         it[FUR.toInt()] = mix(0xFFD08A45.toInt(), front, 0.22f)
+        it[GROOVE.toInt()] = mix(front, sun, 0.26f)
+        it[BAR_END.toInt()] = mix(front, sun, 0.80f)
         it[EAR.toInt()] = mix(0xFF8A5228.toInt(), front, 0.30f)
     }
 
     fun perform(out: IntArray, actor: Actor?, pose: Float) {
         layer.fill(NOBODY)
         if (actor == Actor.Dog) {
+            originX = ground.propX
+            facing = 1f
+            if (scene.prop == Prop.Bench) barEnd(15.8f, 23.4f)
             originX = ground.dogX
             facing = -ground.sunSide.toFloat()
             dog(pose)
@@ -69,7 +76,10 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
 
     private fun empty(x: Int, y: Int) = x in 0 until w && y in 0 until rows && layer[y * w + x] == NOBODY
 
-    // Lying down with the head at the rack, seen from the side.
+    /**
+     * Lying down with the head at the rack, seen from the side. The bar goes across the body, so from
+     * here it points straight at us and what shows is the round face of the plate at its end.
+     */
     private fun benchPress(up: Float) {
         val shoulder = Point(7.4f, 13.2f)
         val hand = Point(7f, lerp(18.4f, 26.4f, up))
@@ -81,11 +91,7 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
         limb(BODY, 8f, 13f, 1.4f, 11f, 13.2f, 1.4f)
         ball(BODY, 12.8f, 13.5f, 2.5f)
         arm(shoulder, hand, bend = -1f)
-        // The bar comes slightly towards us, so both ends show and neither hides the arms.
-        limb(GEAR, hand.x - 9f, hand.y - 0.9f, 0.55f, hand.x + 7.4f, hand.y + 0.8f, 0.45f)
-        limb(GEAR, hand.x - 7.6f, hand.y - 5.6f, 1.15f, hand.x - 7.6f, hand.y + 4.2f, 1.15f)
-        limb(GEAR, hand.x + 6.2f, hand.y - 3.4f, 0.9f, hand.x + 6.2f, hand.y + 4.8f, 0.9f)
-        ball(BODY, hand.x, hand.y, 1f)
+        barEnd(hand.x, hand.y)
     }
 
     private fun pullUp(up: Float) {
@@ -131,6 +137,14 @@ internal class Stage(private val w: Int, private val rows: Int, private val grou
         limb(BODY, middle, shoulders, 1.4f, middle, shoulders + 3f, 1.3f)
         ball(BODY, middle, shoulders + 5f, 2.35f)
         ball(BODY, middle, shoulders + 5.8f, 2.2f)
+    }
+
+    /** A loaded bar pointing at us: a small plate over a big one, and the tip of the bar in the middle. */
+    private fun barEnd(x: Float, y: Float) {
+        ball(GEAR, x, y, 4.6f)
+        ball(GROOVE, x, y, 3.2f)
+        ball(GEAR, x, y, 2.5f)
+        ball(BAR_END, x, y, 0.9f)
     }
 
     private fun barbell(y: Float) {
