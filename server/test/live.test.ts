@@ -22,7 +22,7 @@ const athlete = Athlete.parse({
 
 live("a whole month holds up, and a hard week changes the next one", async () => {
   const config = readConfig({ ...process.env, SESSION_SECRET: "x".repeat(32) });
-  const facts = { athlete, today: "2027-01-04", months: [], logs: [], muscles: [] };
+  const facts = { athlete, weights: [], numbersOff: false, today: "2027-01-04", months: [], logs: [], muscles: [] };
   const seen: string[] = [];
   const month = await makeMonth(config, facts, "2027-01-04", (step) => seen.push(step.step), AbortSignal.timeout(900_000));
   console.log(`${month.title}. ${month.why}`);

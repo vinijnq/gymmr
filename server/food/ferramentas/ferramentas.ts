@@ -19,19 +19,23 @@ const per100 = (food: Food): Per100 => ({ kcal: food.kcal, proteina_g: food.p, c
 export type Person = {
   age?: number; sex?: "Female" | "Male" | "Unsaid"; weightKg?: number; heightCm?: number; mealsPerDay?: number;
   allergies?: string[]; willNotEat?: string[];
-  /** Campos que o app ainda não tem. Sem eles a trava depende só da conversa. */
+  /** O que o app pergunta antes da primeira dieta, somado ao que a pessoa contou na conversa. */
   health?: { pregnant?: boolean; breastfeeding?: boolean; eatingDisorder?: boolean; kidneyDisease?: boolean; glucoseMedicine?: boolean; other?: string; clearedByProfessional?: boolean };
 };
 export type Goals = { fase: Phase; manutencao_kcal: number; kcal: number; proteina_g: number; carbo_g: number; gordura_g: number; fibra_g: number; ritmo_kg_semana: number; semanas: number; desde?: string };
 export const PHASES = ["cut", "bulk", "manutencao", "recomposicao"] as const;
 export type Phase = (typeof PHASES)[number];
 type Macros = Per100 & { gramas: number };
-export type Entry = { id: string; dia: string; refeicao: string; itens: { nome: string; alimento_id: number | null; gramas: number; certeza: Doubt; valores: Values | null }[]; total: Macros; menos: number; mais: number };
+export type Entry = { id: string; dia: string; refeicao: string; itens: { nome: string; alimento_id: number | null; gramas: number; certeza: Doubt; valores: Values | null }[]; total: Macros; menos: number; mais: number;
+  /** Dada por quem anotou sem a IA, pra um envio repetido não virar duas refeições. */
+  chave?: string };
 export type Weight = { dia: string; kg: number };
 export type State = {
   person: Person; hoje: string; goals?: Goals; diary: Entry[]; weights: Weight[];
   /** Dias que a pessoa disse que anotou inteiros. Só eles contam pra tendência. */
   fullDays: string[]; menu?: unknown; stopped?: { motivo: string; recado: string };
+  /** O número do último registro. Quem apaga refeição guarda isto, senão um id velho volta em outra refeição. */
+  ultimo?: number;
 };
 
 // --- Contas ---
@@ -206,6 +210,16 @@ export function buscar_alimento(_: State, input: { termos: string[] }): string {
   }).join("\n\n") + "\n\nValores por 100 g. Arroz, feijão, carne e legume da tabela são SEM óleo, menos quando o nome diz frito ou refogado.";
 }
 
+/** O que uma quantidade tem dentro, pra tela mostrar item por item. */
+export const measure = (item: { alimento_id: number | null; gramas: number; valores: Values | null }): Macros => read({ nome: "", ...item }, []) ?? empty();
+export const total = (all: Macros[]) => sum(all);
+
+/** Um id que nunca foi usado, mesmo que a última refeição tenha sido apagada. */
+function nextId(state: State) {
+  state.ultimo = Math.max(state.ultimo ?? 0, ...state.diary.map((one) => Number(one.id.slice(1)) || 0)) + 1;
+  return `r${state.ultimo}`;
+}
+
 export function registrar_comida(state: State, input: { anotar: boolean; fecha_o_dia: boolean; dia: string; refeicao: string; substitui: string | null; itens: (Item & { certeza: Doubt })[] }): string {
   const off = stopped(state);
   if (off) return off;
@@ -221,8 +235,9 @@ export function registrar_comida(state: State, input: { anotar: boolean; fecha_o
   // Os erros de um prato vão em parte pro mesmo lado e em parte se cancelam: metade de cada.
   const each = parts.map((one) => one.macros!.kcal * one.doubt);
   const doubt = Math.sqrt((each.reduce((all, one) => all + one, 0) ** 2 + each.reduce((all, one) => all + one ** 2, 0)) / 2);
+  const before = state.diary[old];
   const entry: Entry = {
-    id: old >= 0 ? state.diary[old]!.id : `r${state.diary.length + 1}`, dia: input.dia, refeicao: input.refeicao,
+    id: before?.id ?? (input.anotar ? nextId(state) : ""), ...(before?.chave && { chave: before.chave }), dia: input.dia, refeicao: input.refeicao,
     itens: parts.map(({ item }) => ({ nome: item.nome, alimento_id: item.alimento_id, gramas: item.gramas, certeza: item.certeza, valores: item.valores })), total, menos: total.kcal - doubt, mais: total.kcal + doubt,
   };
   if (input.anotar) {
@@ -481,10 +496,22 @@ export const SKILL_TOOLS: Record<string, string[]> = {
   "ajustar-dieta": ["ler_referencia", "calcular_tendencia", "buscar_alimento", "salvar_metas", "salvar_cardapio", "anotar_saude", "desligar_numeros"],
 };
 const RUN: Record<string, (state: State, input: never) => string> = { buscar_alimento, registrar_comida, estimar_gasto, salvar_metas, salvar_cardapio, calcular_tendencia, anotar_saude, desligar_numeros };
+/** Um campo vazio pode vir como null, 0, texto vazio ou objeto zerado. Aqui dentro só existe null. */
+function tidy(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(tidy);
+  if (typeof input !== "object" || input === null) return input;
+  return Object.fromEntries(Object.entries(input).map(([key, value]) => {
+    if (key === "alimento_id" && !value) return [key, null];
+    if (key === "valores" && !(value as Values | null)?.base_g) return [key, null];
+    if ((key === "substitui" || key === "outro_cuidado") && (!value || value === "null")) return [key, null];
+    return [key, tidy(value)];
+  }));
+}
+
 /** Roda uma chamada da IA. `ler_referencia` fica com quem carrega as skills, porque lê arquivo. */
 export const run = (state: State, name: string, input: unknown): string => {
   try {
-    return Object.hasOwn(RUN, name) ? RUN[name]!(state, input as never) : `ERRO: não existe ${name}.`;
+    return Object.hasOwn(RUN, name) ? RUN[name]!(state, tidy(input) as never) : `ERRO: não existe ${name}.`;
   } catch {
     return "ERRO: veio campo faltando ou no formato errado. Manda de novo, inteiro.";
   }

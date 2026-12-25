@@ -1,12 +1,14 @@
 import { Database } from "bun:sqlite";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Entry, Weight } from "../food/ferramentas/ferramentas";
 import type { Athlete, Log, Month } from "./data";
+import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
 
 /**
- * What each account has here: profile, gym, plans, workouts and how every muscle has been doing. It is about
- * people's health, so every question to the database names whose it is, nothing of it is ever logged, and
+ * What each account has here: profile, gym, plans, workouts, how every muscle has been doing, weight, meals and
+ * diet. It is about people's health, so every question to the database names whose it is, nothing of it is ever logged, and
  * erasing leaves nothing behind.
  */
 export class Store {
@@ -25,6 +27,9 @@ export class Store {
     this.db.run(`CREATE TABLE IF NOT EXISTS muscle_week (
       person TEXT NOT NULL, week TEXT NOT NULL, muscle TEXT NOT NULL, sets REAL NOT NULL, volume REAL NOT NULL,
       exercise TEXT, best REAL, PRIMARY KEY (person, week, muscle))`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS weight (person TEXT NOT NULL, day TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (person, day))`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS meal (person TEXT NOT NULL, id TEXT NOT NULL, day TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, id))`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS diet (person TEXT PRIMARY KEY, body TEXT NOT NULL)`);
   }
 
   athlete(person: string): Athlete | null {
@@ -83,9 +88,48 @@ export class Store {
       "SELECT week, muscle, sets, volume, exercise, best FROM muscle_week WHERE person = ? ORDER BY week, muscle").all(person);
   }
 
+  /** From the oldest on, at most one a day. */
+  weights(person: string): Weight[] {
+    return this.db.query<Weight, [string]>("SELECT day AS dia, kg FROM weight WHERE person = ? ORDER BY day").all(person);
+  }
+
+  /** A day without kilos is a day taken back. Sending the same thing again changes nothing. */
+  saveWeights(person: string, weights: { day: string; kg: number | null }[]) {
+    this.db.transaction(() => {
+      for (const { day, kg } of weights) {
+        if (kg === null) this.db.query("DELETE FROM weight WHERE person = ? AND day = ?").run(person, day);
+        else this.db.query("INSERT INTO weight (person, day, kg) VALUES (?, ?, ?) ON CONFLICT (person, day) DO UPDATE SET kg = excluded.kg").run(person, day, kg);
+      }
+    })();
+  }
+
+  /** From the oldest day on, and within a day in the order they were written down. */
+  meals(person: string, since = ""): Entry[] {
+    return this.db.query<{ body: string }, [string, string]>("SELECT body FROM meal WHERE person = ? AND day >= ? ORDER BY day, rowid").all(person, since)
+      .map((row) => JSON.parse(row.body));
+  }
+
+  saveMeal(person: string, meal: Entry) {
+    this.db.query("INSERT INTO meal (person, id, day, body) VALUES (?, ?, ?, ?) ON CONFLICT (person, id) DO UPDATE SET day = excluded.day, body = excluded.body")
+      .run(person, meal.id, meal.dia, JSON.stringify(meal));
+  }
+
+  dropMeal(person: string, id: string) {
+    this.db.query("DELETE FROM meal WHERE person = ? AND id = ?").run(person, id);
+  }
+
+  diet(person: string): Diet {
+    const row = this.db.query<{ body: string }, [string]>("SELECT body FROM diet WHERE person = ?").get(person);
+    return row ? JSON.parse(row.body) : { fullDays: [] };
+  }
+
+  saveDiet(person: string, diet: Diet) {
+    this.db.query("INSERT INTO diet (person, body) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET body = excluded.body").run(person, JSON.stringify(diet));
+  }
+
   erase(person: string) {
     this.db.transaction(() => {
-      for (const table of ["athlete", "month", "workout", "muscle_week"]) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
+      for (const table of ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet"]) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
     })();
     // The log of changes still has what was erased until it is folded in.
     this.db.run("PRAGMA wal_checkpoint(TRUNCATE)");
