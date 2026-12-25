@@ -71,6 +71,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         }
         messages += message("user", "${state(floor)}\n\nA PESSOA DISSE:\n$said")
 
+        val start = floor.session
         var round = 0
         do {
             val reply = mistral.chat(JsonArray(messages), tools(floor), choice = "any", parallel = true)
@@ -99,7 +100,8 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             }
         } while (wrong && ++round < ROUNDS)
 
-        messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\nFala com a pessoa sobre o que mudou de verdade.")
+        val task = if (floor.session.changes == start.changes) "Responde o que ela disse, sem comentar que o treino ficou igual." else "Fala com a pessoa sobre o que mudou de verdade."
+        messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n$task")
         val answer = mistral.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
         return Feeling.spoken(answer)
@@ -253,7 +255,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             - Só mexe no que ela pediu. Ela falou sem dizer o exercício? É o de AGORA.
 
             COMO TU FALA, depois das ferramentas
-            - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu consegue"), "pra ti", "faz" (nunca "faça"), "pra", "tá".
+            - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu consegue") e nunca "você", "pra ti", "faz" (nunca "faça"), "pra", "tá".
             - Uma ou duas frases, até 160 letras. Vai ser lido em voz alta: sem emoji, sem lista, sem asterisco, sem travessão.
             - Diz o que mudou, com o número novo, e o porquê em poucas palavras. Só o que as ferramentas responderam FEITO. O que não mudou, diz que não deu e por quê.
             - Não menciona ferramentas nem ids. Não supõe o gênero da pessoa. Não dá diagnóstico, nome de doença nem remédio.
