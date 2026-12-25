@@ -2,7 +2,9 @@ package com.gymmr.app.coach
 
 import com.gymmr.app.athlete.Field
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Profile
 import java.text.Normalizer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -17,49 +19,78 @@ enum class Speaker { Athlete, Coach, /** The fixed advice to see a doctor. The A
 data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList(), val spoken: String? = null)
 
 /**
- * @param asking the id of the field the last question is about, which decides the control shown for it.
+ * @param asking the ids of the fields the last question is about. A single one decides the control shown for it.
  * @param replies short answers to tap, for questions without a control.
  * @param accepted whether the person agreed to what they say going to the AI.
  * @param offline whether the AI was out of reach the last time.
- * @param finished whether there is nothing left worth asking right now.
- * @param asked the ids of the fields that came up in this round, so that none does twice.
- * @param from the line this round of questions started at. Coming back another day starts a new one.
+ * @param finished whether there is nothing left worth asking, or the person had enough.
+ * @param tries how many times each field came up in this round, by id. One that is still open gets one more chance.
+ * @param later whether this is a round after the onboarding, which also asks what was left for some other day.
  */
 @Serializable
 data class Conversation(
     val lines: List<Line> = emptyList(),
-    val asking: String? = null,
+    // It used to be a single id under another name, which old phones still have stored.
+    @SerialName("questions") val asking: List<String> = emptyList(),
     val replies: List<String> = emptyList(),
     val accepted: Boolean = false,
     val offline: Boolean = false,
     val finished: Boolean = false,
-    val asked: Set<String> = emptySet(),
-    val from: Int = 0,
+    val tries: Map<String, Int> = emptyMap(),
+    val later: Boolean = false,
 ) {
-    val question: Field<*>? get() = Fields[asking]
+    /** The field whose control answers the last question, if it is about only one. */
+    val question: Field<*>? get() = Fields[asking.singleOrNull()]
 
-    /** How many more questions this round is worth, since nobody wants to be interviewed forever. */
-    val questionsLeft get() = (QUESTIONS - lines.drop(from).count { it.speaker == Speaker.Athlete }).coerceAtLeast(0)
-
-    companion object {
-        const val QUESTIONS = 6
+    /** How many questions are left, counting the one waiting for an answer. */
+    fun left(profile: Profile): Int {
+        if (finished) return 0
+        val next = plan(asking.mapNotNull { Fields[it] }.fold(profile) { all, field -> all.skip(field) }, tries.keys, later)
+        return next.size + if (asking.isEmpty()) 0 else 1
     }
 }
 
 /** Something the AI understood, before the app has checked it. */
 class Learned(val field: String, val value: JsonElement, val sure: Boolean)
 
-/** What the AI answers with. */
-class Turn(
-    val say: String,
+/**
+ * What the AI got out of one message.
+ *
+ * @param replaces the ids of the fields where the person took back what was there.
+ * @param unknown the ids of the fields the person does not know or will not say.
+ * @param stop whether the person wants the conversation to end here.
+ */
+class Notes(
     val learned: List<Learned> = emptyList(),
+    val replaces: Set<String> = emptySet(),
     val unknown: List<String> = emptyList(),
-    val asking: String? = null,
-    val replies: List<String> = emptyList(),
     val urgent: Boolean = false,
-    val finished: Boolean = false,
-    val spoken: String? = null,
+    val stop: Boolean = false,
 )
+
+/**
+ * What the app made of the notes, for the AI to know before it speaks.
+ *
+ * @param profile what is known by now.
+ * @param saved what is in the profile now that was not, in words.
+ * @param refused what did not hold up, and why.
+ * @param urgent whether the message had a sign that calls for a doctor.
+ * @param careful what else the person should hear before the next question.
+ * @param next what to ask now, or null when it is time to say goodbye.
+ * @param open what nobody answered, in words, for the goodbye.
+ */
+class Checked(
+    val profile: Profile,
+    val saved: List<String>,
+    val refused: List<String>,
+    val urgent: Boolean,
+    val next: Hunch?,
+    val open: List<String>,
+    val careful: List<String> = emptyList(),
+)
+
+/** Lowercase and without accents, which also end a word on some phones and not on others. */
+internal fun String.plain() = Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{M}"""), "")
 
 /** Signs that call for a doctor whether or not the AI is there to notice them. */
 object Alarm {
@@ -77,7 +108,7 @@ object Alarm {
     private val denied = Regex("""\b(nao|nunca|sem|nenhum|nenhuma|nem)\b( \w+){0,3} $""")
 
     fun hears(text: String): Boolean {
-        val plain = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{M}"""), "")
+        val plain = text.plain()
         return signs.any { sign -> sign.findAll(plain).any { !denied.containsMatchIn(plain.take(it.range.first)) } }
     }
 }

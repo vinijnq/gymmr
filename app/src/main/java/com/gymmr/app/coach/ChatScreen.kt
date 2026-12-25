@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -108,6 +109,8 @@ fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Un
     val coach = remember(store, ai) { Coach(store, ai.brain, ai.voice, scope) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(coach) { if (more) coach.resume() else coach.start() }
+    // A question may have been answered in the profile while it waited here.
+    LaunchedEffect(coach, showProfile) { if (!showProfile) coach.catchUp() }
     LifecycleStartEffect(coach) { onStopOrDispose { coach.hush() } }
     BackHandler(onBack = onBack)
 
@@ -135,7 +138,8 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val typing = WindowInsets.isImeVisible
     val height by animateDpAsState(if (typing || !roomy) 64.dp else 112.dp, tween(300), label = "view")
-    val known by animateFloatAsState(store.profile.completeness, tween(1200), label = "known")
+    val known by animateFloatAsState(store.profile.settled(store.conversation.later), tween(1200), label = "known")
+    val left = remember(store.profile, store.conversation) { store.conversation.left(store.profile) }
     Box(Modifier.fillMaxWidth().height(height + statusBar)) {
         LivingScene(NightScene, Actor.Dog, Modifier.fillMaxSize(), sun = { known }, ceiling = statusBar + 40.dp)
         Row(
@@ -162,7 +166,15 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
     ) {
         Text("Teu perfil", style = Type.Small)
         Bar(known, NightScene.accent, Modifier.weight(1f))
-        Text("${(known * 100).toInt()}%", style = Type.Small.copy(color = NightScene.accent))
+        Text(
+            when {
+                left > 1 -> "Faltam $left perguntas"
+                left == 1 -> "Última pergunta"
+                store.profile.missing(store.conversation.later).isEmpty() -> "Tudo respondido"
+                else -> "Dá pra completar depois"
+            },
+            style = Type.Small.copy(color = NightScene.accent),
+        )
     }
 }
 
@@ -253,7 +265,7 @@ private fun Thinking() {
 
 /** One line of things to tap, and the keyboard or the microphone. It never grows past that. */
 @Composable
-private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
+private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     val conversation = coach.conversation
     val hearing = coach.hearing
     if (hearing != null) return Listening(hearing, coach)
@@ -267,6 +279,9 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     }
     if (conversation.finished && !coach.thinking) {
         Button("Ver meu resumo", onDone, Modifier.fillMaxWidth())
+        if (profile.missing(conversation.later).isNotEmpty()) {
+            TextButton("Responder o que falta", { coach.goOn() }, Modifier.align(Alignment.CenterHorizontally))
+        }
         Spacer(Modifier.height(10.dp))
     }
     if (coach.deaf) {
@@ -281,7 +296,7 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
         ) {
             values.forEach { (label, pick) -> Chip(label, pick) }
             conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
-            if (field != null) Chip("Pular", { coach.skip() }, quiet = true)
+            if (conversation.asking.isNotEmpty()) Chip("Pular", { coach.skip() }, quiet = true)
         }
     }
     Writing(coach)

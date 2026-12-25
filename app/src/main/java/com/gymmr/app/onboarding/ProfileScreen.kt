@@ -86,6 +86,10 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
                 CareCard(Alarm.ADVICE)
                 Spacer(Modifier.height(24.dp))
             }
+            // What the chat did not get to, or got no answer for, can be answered right here. What was turned down
+            // on a screen was a choice, and can wait at the end.
+            val (left, rest) = profile.unknown.partition { !it.later && (!profile.skipped(it) || it.id in store.conversation.tries) }
+            Unanswered(if (left.size == 1) "Ficou faltando 1 resposta" else "Ficaram faltando ${left.size} respostas", left, scene.accent) { editing = it }
             Portrait(profile, scene.accent)
             Topic.entries.forEach { topic ->
                 val known = Fields.All.filter { it.topic == topic && profile.has(it) }
@@ -100,13 +104,7 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
                 }
                 Spacer(Modifier.height(24.dp))
             }
-            if (profile.unknown.isNotEmpty()) {
-                Label("Ainda não sei")
-                Text("Toca pra contar, se quiser.", style = Type.Small)
-                Spacer(Modifier.height(12.dp))
-                Chips(profile.unknown, { it.label }, { false }, scene.accent) { editing = it }
-                Spacer(Modifier.height(24.dp))
-            }
+            Unanswered("Se quiser contar mais", rest, scene.accent) { editing = it }
         }
         editing?.let { field ->
             FieldEditor(field, profile, scene.accent, onClose = { editing = null }) {
@@ -115,6 +113,16 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
             }
         }
     } }
+}
+
+@Composable
+private fun Unanswered(title: String, fields: List<Field<*>>, accent: Color, onPick: (Field<*>) -> Unit) {
+    if (fields.isEmpty()) return
+    Label(title)
+    Text("Toca pra contar, se quiser.", style = Type.Small)
+    Spacer(Modifier.height(12.dp))
+    Chips(fields, { it.label }, { false }, accent, onPick)
+    Spacer(Modifier.height(24.dp))
 }
 
 /** The person as the app sees them: what grows in the color of the scene, what hurts in white. */

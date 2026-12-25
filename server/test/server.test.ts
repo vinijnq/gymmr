@@ -150,6 +150,14 @@ test("only our own functions go through, and phones from before them still work"
   expect(seen.at(-1)?.body).toMatchObject({ messages, tool_choice: "none" });
 });
 
+test("the name of a cache goes through, and one that could be about a person does not", async () => {
+  const url = `${api}/v1/chat/completions`;
+  await post(url, { ...chat, prompt_cache_key: "gymmr-notes" }, token);
+  expect(seen.at(-1)?.body).toMatchObject({ prompt_cache_key: "gymmr-notes" });
+  expect((await post(url, { ...chat, prompt_cache_key: "rafa@example.com" }, token)).status).toBe(200);
+  expect(JSON.stringify(seen.at(-1)?.body)).not.toContain("rafa");
+});
+
 test("speech is short, in Portuguese and in a preset voice", async () => {
   expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(4_001), voice_id: "voice_480" }, token)).status).toBe(400);
   expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "someone-elses" }, token)).status).toBe(400);

@@ -47,6 +47,8 @@ const Chat = z
     tools: z.array(z.object({ type: z.literal("function"), function: z.record(z.string(), z.unknown()) })).optional(),
     tool_choice: z.enum(["auto", "any", "none"]).optional(),
     parallel_tool_calls: z.boolean().optional(),
+    // Names what requests have in common, and it stays with Mistral, so nothing about a person fits in it.
+    prompt_cache_key: z.enum(["gymmr-notes", "gymmr-speech"]).optional().catch(undefined),
     // What the app used before tools. Phones that have not updated still send it.
     response_format: z.record(z.string(), z.unknown()).optional(),
   })

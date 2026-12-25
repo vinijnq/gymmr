@@ -4,7 +4,6 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -29,12 +28,18 @@ class LiveTest {
     @Test
     fun oneAnswerFillsInSeveralFields() = runBlocking {
         val lines = listOf(Line(Speaker.Coach, "Há quanto tempo tu treina?"), Line(Speaker.Athlete, "Treino há 2 anos mas parei por causa do ombro"))
-        val turn = MistralBrain(mistral).turn(Profile(), Conversation(lines), {}, {})
         var profile = Profile()
-        turn.learned.forEach { fact -> Fields[fact.field]?.let { field -> profile.learn(field, fact.value, fact.sure)?.let { profile = it } } }
+        val said = MistralBrain(mistral).turn(
+            profile, Conversation(lines, asking = listOf("trainingMonths")), checked = null, guess = null,
+            keep = { notes ->
+                notes.learned.forEach { fact -> Fields[fact.field]?.let { field -> profile.learn(field, fact.value, fact.sure)?.let { profile = it } } }
+                Checked(profile, notes.learned.map { it.field }, emptyList(), notes.urgent, plan(profile).first(), emptyList())
+            },
+            onSay = {}, onSaid = {},
+        )
         assertEquals(24.0, profile[Fields.Experience])
-        assertTrue(profile[Fields.Injuries].orEmpty().single().contains("ombro", ignoreCase = true))
-        assertNotNull(Fields[turn.asking])
+        assertTrue((profile[Fields.Injuries].orEmpty() + profile[Fields.QuitBefore].orEmpty()).any { it.contains("ombro", ignoreCase = true) })
+        assertTrue(said, said.asks())
     }
 
     @Test

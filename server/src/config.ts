@@ -34,7 +34,8 @@ const Env = z.object({
   PUSH_FILE: z.string().default("data/push-tokens.json"),
   PORT: z.coerce.number().default(8787),
   MISTRAL_URL: z.url().default("https://api.mistral.ai"),
-  // Per person and per day. An onboarding takes around 7 turns, a thousand characters and 2 minutes.
+  // Per person and per day. An onboarding takes around 15 turns, since each answer is noted,
+  // answered and sometimes answered again, a thousand characters and 2 minutes.
   DAILY_TURNS: quota(1_000),
   DAILY_SPEECH_CHARS: quota(30_000),
   DAILY_LISTEN_SECONDS: quota(1_800),

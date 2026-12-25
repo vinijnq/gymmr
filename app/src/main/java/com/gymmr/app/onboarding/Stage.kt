@@ -47,7 +47,7 @@ enum class Stage(val scene: Scene, val asks: Boolean = true) {
 }
 
 /** A target weight only helps whoever wants to change theirs, is grown up and has a healthy way to go. */
-private val Profile.canAimForWeight: Boolean
+internal val Profile.canAimForWeight: Boolean
     get() {
         val goals = get(Fields.Goals).orEmpty()
         if (Goal.LoseFat !in goals && Goal.GainMuscle !in goals) return false
