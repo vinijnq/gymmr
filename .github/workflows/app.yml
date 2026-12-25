@@ -2,10 +2,10 @@ name: App
 
 on:
   pull_request:
-    paths: ["app/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
   push:
     branches: [main]
-    paths: ["app/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 # A new push makes the run for the previous one pointless.
@@ -17,10 +17,11 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: APK and tests
+  # Two jobs at once, so that the APK does not wait for the tests.
+  apk:
+    name: Debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
@@ -34,12 +35,6 @@ jobs:
         with:
           cache-read-only: false
 
-      # The Android images that Robolectric draws on are downloaded by the tests themselves, not by Gradle.
-      - uses: actions/cache@v5
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-
       # One signing key for every run, so a new APK installs over the last one.
       - uses: actions/cache@v5
         with:
@@ -47,8 +42,8 @@ jobs:
           key: debug-keystore
 
       # There is no local.properties here, so the APK carries no API key: it runs without the AI.
-      - name: Build the debug APK
-        run: ./gradlew assembleDebug
+      - name: Build
+        run: ./gradlew assembleDebug -Pabi=arm64-v8a
 
       - uses: actions/upload-artifact@v6
         with:
@@ -58,8 +53,37 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  test:
+    name: Tests and screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+
+      # The Android images that Robolectric draws on are downloaded by the tests themselves, not by Gradle.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Run the tests and draw the screens
         run: ./gradlew recordRoborazziDebug
+
+      - name: Count the tests
+        if: ${{ !cancelled() }}
+        run: |
+          grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml |
+            awk -F'"' '{ t += $2; s += $4; f += $6; e += $8 } END { print t " tests, " s " skipped, " f " failed, " e " errors" }' |
+            tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
