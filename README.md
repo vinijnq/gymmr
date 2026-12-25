@@ -32,7 +32,7 @@ Sem esta configuração, o botão avisa que falta configurar.
 google.webClientId=SEU_ID.apps.googleusercontent.com
 ```
 
-O APK do CI é assinado com uma chave guardada no cache do GitHub Actions, e o SHA-1 dela aparece no log do job "Debug APK". É esse que vai no cliente Android. O cache some depois de 7 dias sem uso, então o workflow "Keep the signing key" toca nele a cada poucos dias. Se mesmo assim a chave mudar, o SHA-1 precisa ser trocado no Google Cloud.
+O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em base64, com alias `androiddebugkey` e senha `android`). O SHA-1 dela vai no cliente Android e aparece no log do job "Debug APK". Sem o secret o CI assina com uma chave descartável: o login Google não funciona nesse APK e não sai release.
 
 ## Releases
 
