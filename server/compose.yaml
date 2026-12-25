@@ -3,7 +3,7 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
-    ports: ["8787:8787"]
+    expose: ["8787"]
     volumes: [push:/app/data]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]
