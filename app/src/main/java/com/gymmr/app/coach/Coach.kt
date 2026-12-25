@@ -78,7 +78,7 @@ class Coach(
         }
         if (conversation.lines.lastOrNull()?.text != topic.opener) say(Line(Speaker.Coach, topic.opener))
         ask(topic)
-        speak(topic.opener)
+        speak("[emotion=curious]" + topic.opener)
     }
 
     private fun ask(topic: Hunch) {
@@ -164,12 +164,12 @@ class Coach(
             try {
                 accept(
                     try {
-                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::speak)
+                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::answerAloud)
                     } catch (e: GarbledAnswer) {
                         // It was there and said nonsense, which it seldom does twice.
                         Log.w(TAG, "Asking again", e)
                         saying = null
-                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::speak)
+                        brain.turn(store.profile, conversation, onSay = { saying = it }, onSaid = ::answerAloud)
                     },
                 )
             } catch (e: IOException) {
@@ -188,18 +188,23 @@ class Coach(
     private fun accept(answer: Turn) {
         var profile = store.profile
         val learned = mutableListOf<String>()
+        // A bare "no" is about what was asked. Taken for anything else, it could rule out a surgery nobody asked about.
+        val bareNo = conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text.orEmpty().isBareNo()
         answer.learned.forEach { fact ->
             val field = Fields[fact.field] ?: return@forEach
+            if (bareNo && field.id != conversation.asking) return@forEach
             profile.learn(field, fact.value, fact.sure)?.let {
                 profile = it
                 learned += field.id
             }
         }
+        // Some questions have no "none" to write down, so a no to them means leaving it be.
+        if (bareNo) conversation.question?.takeUnless(profile::has)?.let { profile = profile.skip(it) }
         answer.unknown.mapNotNull { Fields[it] }.filterNot(profile::has).forEach { profile = profile.skip(it) }
         store.profile = profile
         if (learned.isNotEmpty()) noteOnLastAnswer(learned)
         if (answer.urgent) care()
-        say(Line(Speaker.Coach, answer.say))
+        say(Line(Speaker.Coach, answer.say, spoken = answer.spoken))
         // Going deeper into an injury is fine. A control for something already settled is not.
         val asking = Fields[answer.asking]?.takeUnless { answer.finished || (profile.sure(it) && !it.isFreeText) }
         store.conversation = conversation.copy(
@@ -241,6 +246,11 @@ class Coach(
         store.conversation = conversation.copy(lines = conversation.lines + line)
     }
 
+    private fun answerAloud(text: String) {
+        val heard = conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text.orEmpty()
+        speak(if (Alarm.hears(heard)) Feeling.calm(text) else text)
+    }
+
     private fun speak(text: String) {
         val voice = voice ?: return
         if (store.muted) return
@@ -261,6 +271,11 @@ class Coach(
         const val LOST = "Perdi a conexão com a IA. Dá pra tentar de novo ou seguir sem ela."
     }
 }
+
+private val BareNo = Regex("""(n|n[aã]o|nada|nenhum|nenhuma|nunca|nem)([\s,.!]+(n[aã]o|nada|nenhum|nenhuma|tenho|tem|mesmo))*[\s.!]*""", RegexOption.IGNORE_CASE)
+
+/** "Não", "nada não", "nenhum": says no to the question, and nothing else. */
+internal fun String.isBareNo() = BareNo.matches(trim())
 
 /** Whether a field is answered in the person's own words instead of on a control. */
 val Field<*>.isFreeText get() = kind is Words || kind is Note

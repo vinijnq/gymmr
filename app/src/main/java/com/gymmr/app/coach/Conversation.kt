@@ -9,9 +9,12 @@ import kotlinx.serialization.json.JsonElement
 @Serializable
 enum class Speaker { Athlete, Coach, /** The fixed advice to see a doctor. The AI never writes it. */ Care }
 
-/** @param learned the ids of the fields that came out of this line. */
+/**
+ * @param learned the ids of the fields that came out of this line.
+ * @param spoken the same words with how to say them (see [Feeling]), for the coach to keep its manner.
+ */
 @Serializable
-data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList())
+data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList(), val spoken: String? = null)
 
 /**
  * @param asking the id of the field the last question is about, which decides the control shown for it.
@@ -55,6 +58,7 @@ class Turn(
     val replies: List<String> = emptyList(),
     val urgent: Boolean = false,
     val finished: Boolean = false,
+    val spoken: String? = null,
 )
 
 /** Signs that call for a doctor whether or not the AI is there to notice them. */

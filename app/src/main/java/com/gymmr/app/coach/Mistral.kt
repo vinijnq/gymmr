@@ -41,8 +41,8 @@ const val LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1"
 /** Gabriela, the only preset voice whose language is Portuguese. */
 const val COACH_VOICE = "voice_480"
 
-/** Far more than a turn ever takes. A tight limit cuts the answer in half whenever the model thinks for longer. */
-private const val MAX_REPLY_TOKENS = 128_000
+/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
+private const val MAX_REPLY_TOKENS = 256_000
 
 class ToolCall(val id: String, val name: String, val arguments: String)
 

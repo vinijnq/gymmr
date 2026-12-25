@@ -12,8 +12,8 @@ const CHAT_MODEL = "mistral-5-flash";
 const SPEECH_MODEL = "voxtral-mini-tts-3-1";
 const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
 
-/** Far more than a turn takes. A tight limit cuts the answer in half whenever the model thinks for longer. */
-const MAX_REPLY_TOKENS = 128_000;
+/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
+const MAX_REPLY_TOKENS = 256_000;
 const MAX_LISTEN_SECONDS = 180;
 /** 16 kHz, 16 bits, one channel. */
 const AUDIO_BYTES_PER_SECOND = 32_000;

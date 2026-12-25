@@ -42,6 +42,7 @@ import com.gymmr.app.coach.Learned
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.Turn
 import com.gymmr.app.coach.Voice
+import com.gymmr.app.coach.isBareNo
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Has
 import com.gymmr.app.onboarding.Stage
@@ -334,6 +335,25 @@ class OnboardingTest {
     }
 
     @Test
+    fun aBareNoOnlyAnswersWhatWasAsked() {
+        store.profile = quickAnswers()
+        store.stage = Stage.Chat
+        brain.turns += Turn("Que músculo tu quer priorizar?", asking = "priorityMuscles")
+        brain.turns += Turn("Fechou. Faz outro esporte?", listOf(fact("surgeries", "[]")), asking = "sports")
+        brain.turns += Turn("Fechou. E alguma cirurgia?", listOf(fact("sports", "[]")), asking = "surgeries")
+        open()
+        tap("Por saúde")
+        listOf("nada", "não").forEach {
+            compose.onNode(hasSetTextAction()).performTextInput(it)
+            tapLabel("Enviar")
+        }
+        assertFalse(saved.profile.has(Fields.Surgeries))
+        assertEquals(emptyList<String>(), saved.profile[Fields.Sports])
+        listOf("Não, nada", "nenhuma!", "não tenho").forEach { assertTrue(it, it.isBareNo()) }
+        listOf("não sei", "não, mas operei o joelho", "nada de perna").forEach { assertFalse(it, it.isBareNo()) }
+    }
+
+    @Test
     fun mutingStopsTheVoice() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
@@ -353,6 +373,7 @@ class OnboardingTest {
         tapLabel("Enviar")
         compose.onNodeWithText(Alarm.ADVICE).assertExists()
         assertEquals(Clearance.NeedsDoctor, saved.profile[Fields.Clear])
+        assertTrue(voice.said.last().startsWith("[emotion=calm]"))
         snap("chat-care")
     }
 

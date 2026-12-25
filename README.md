@@ -57,7 +57,7 @@ No celular o token do Google só é lido. Quem confere é o servidor.
 
 ## IA
 
-O treinador do onboarding usa o Mistral 5 Flash pra conversar, o Voxtral TTS 3.1 pra falar e o Voxtral Mini Transcribe Realtime 3.1 pra ouvir. Os nomes na API estão em `coach/Mistral.kt` e em `server/src/app.ts`, que é quem manda quando tem servidor. A fala vem em streaming como texto comum, e o que a IA entendeu vem junto numa chamada da ferramenta `anotar`. O raciocínio fica em `low`, o mínimo que o modelo aceita. O app chega neles de dois jeitos, configurados no `local.properties`:
+O treinador do onboarding usa o Mistral 5 Flash pra conversar, o Voxtral TTS 3.1 pra falar e o Voxtral Mini Transcribe Realtime 3.1 pra ouvir. Os nomes na API estão em `coach/Mistral.kt` e em `server/src/app.ts`, que é quem manda quando tem servidor. A fala vem em streaming como texto comum, e o que a IA entendeu vem junto numa chamada da ferramenta `anotar`. A fala traz marcas de emoção e ritmo pro Voxtral (`[emotion=curious]`), que o app tira do texto da tela e filtra por uma lista (`coach/Feeling.kt`). O raciocínio fica em `low`, o mínimo que o modelo aceita. O app chega neles de dois jeitos, configurados no `local.properties`:
 
 ```
 server.url=https://api.seudominio.com

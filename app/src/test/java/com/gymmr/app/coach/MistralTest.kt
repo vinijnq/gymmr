@@ -75,8 +75,9 @@ class MistralTest {
         server.enqueue(
             events(
                 """{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"hmm"}]}]}}]}""",
-                piece("Entendi, o om"),
-                piece("bro te parou. Dói quando?"),
+                piece("[emotion=calm]Entendi, o om"),
+                piece("bro te parou. [emotion=cur"),
+                piece("ious]Dói quando?"),
                 call(
                     """{"learned":[{"field":"trainingMonths","value":24,"sure":true}],"unknown":[],"asking":"injuries",""" +
                         """"replies":["Quando levanto o braço"],"urgent":false,"finished":false}""",
@@ -89,8 +90,8 @@ class MistralTest {
         val turn = brain.turn(Profile(), Conversation(listOf(Line(Speaker.Athlete, "Treino há 2 anos"))), { seen += it }, { said += it })
 
         assertEquals("Entendi, o ombro te parou. Dói quando?", turn.say)
-        assertEquals(listOf("Entendi, o om", turn.say), seen)
-        assertEquals(listOf(turn.say), said)
+        assertEquals(listOf("Entendi, o om", "Entendi, o ombro te parou.", turn.say), seen)
+        assertEquals(listOf("[emotion=calm]Entendi, o ombro te parou. [emotion=curious]Dói quando?"), said)
         assertEquals("trainingMonths", turn.learned.single().field)
         assertEquals("injuries", turn.asking)
 

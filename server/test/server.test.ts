@@ -136,7 +136,7 @@ test("the server picks the model, not the phone", async () => {
   const answer = await post(`${api}/v1/chat/completions`, { ...chat, model: "mistral-large-4", max_tokens: 1e6, reasoning_effort: "max" }, token);
   expect(await answer.text()).toContain("[DONE]");
   expect(seen[0]?.key).toBe("Bearer secret-key");
-  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-flash", reasoning_effort: "low", max_tokens: 128_000, stream: true });
+  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-flash", reasoning_effort: "low", max_tokens: 256_000, stream: true });
 });
 
 test("only our own functions go through, and phones from before them still work", async () => {

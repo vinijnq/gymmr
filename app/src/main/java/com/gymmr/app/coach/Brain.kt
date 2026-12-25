@@ -30,7 +30,7 @@ interface Brain {
     /**
      * @param conversation what was said so far, ending with what the person just said.
      * @param onSay what the answer reads so far, as it is being written.
-     * @param onSaid the whole answer, which is ready well before the rest of the turn.
+     * @param onSaid the whole answer, ready before the rest of the turn, with how to say it (see [Feeling]).
      * @throws IOException if there is no answer to be had.
      */
     suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn
@@ -43,20 +43,23 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
 
     override suspend fun turn(profile: Profile, conversation: Conversation, onSay: (String) -> Unit, onSaid: (String) -> Unit): Turn {
         val messages = messages(profile, conversation)
-        fun hear(text: String, whole: Boolean) = if (whole) onSaid(text) else onSay(text)
+        fun hear(text: String, whole: Boolean) {
+            val written = Feeling.written(text)
+            if (written.isNotEmpty()) if (whole) onSaid(Feeling.spoken(text)) else onSay(written)
+        }
         val reply = mistral.chat(messages, Tools, onText = ::hear)
         val call = reply.calls.firstOrNull()
         return when {
-            call != null && reply.text.isNotEmpty() -> call.read(reply.text)
+            call != null && Feeling.written(reply.text).isNotEmpty() -> call.read(reply.text)
             // Every now and then one half goes missing. The other one is good, so only what is missing is asked for.
             call != null -> {
                 val said = mistral.chat(messages.after(call), Tools, choice = "none", onText = ::hear).text
-                if (said.isEmpty()) throw GarbledAnswer("It took notes and said nothing")
+                if (Feeling.written(said).isEmpty()) throw GarbledAnswer("It took notes and said nothing")
                 call.read(said)
             }
-            reply.text.isNotEmpty() -> {
+            Feeling.written(reply.text).isNotEmpty() -> {
                 val notes = mistral.chat(messages(profile, conversation, answered = reply.text), Tools, choice = "any").calls.firstOrNull()
-                notes?.read(reply.text) ?: Turn(reply.text)
+                notes?.read(reply.text) ?: Turn(Feeling.written(reply.text), spoken = Feeling.spoken(reply.text))
             }
             else -> throw GarbledAnswer("An empty answer")
         }
@@ -109,9 +112,12 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.takeLast(MEMORY)
         val last = said.lastOrNull()?.takeIf { it.speaker == Speaker.Athlete }
         said.forEach { line ->
-            if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.text)
+            if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.spoken ?: line.text)
         }
-        message("user", "${state(profile, conversation)}\n\nMENSAGEM DA PESSOA:\n${last?.text ?: "(a conversa está começando agora)"}" + answered?.let { "\n\nTU JÁ RESPONDEU: $it\nAgora só chama anotar." }.orEmpty())
+        // Right next to it, or a bare "no" gets taken for an answer to whatever comes up next.
+        val question = said.dropLast(1).lastOrNull { it.speaker == Speaker.Coach }?.text
+        val about = listOfNotNull(question?.let { "à tua pergunta \"$it\"" }, conversation.asking?.let { "(campo $it)" }).joinToString(" ")
+        message("user", "${state(profile, conversation)}\n\nMENSAGEM DA PESSOA${if (about.isEmpty()) "" else ", em resposta $about"}:\n${last?.text ?: "(a conversa está começando agora)"}" + answered?.let { "\n\nTU JÁ RESPONDEU: $it\nAgora só chama anotar." }.orEmpty())
     }
 
     private fun state(profile: Profile, conversation: Conversation): String {
@@ -127,7 +133,8 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
     }
 
     private fun JsonObject.toTurn(said: String) = Turn(
-        say = said,
+        say = Feeling.written(said),
+        spoken = Feeling.spoken(said),
         learned = getValue("learned").jsonArray.map {
             val fact = it.jsonObject
             Learned(
@@ -168,6 +175,12 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             - Pergunta como gente, não como formulário: "há quanto tempo tu treina?", e não "quantos meses no total?".
             - Se a pessoa perguntar algo, responde em uma frase e volta pra tua pergunta.
 
+            TUA VOZ
+            - Tua fala vira áudio, e tu escolhe como ela soa com marcas entre colchetes, que a pessoa não vê: [emotion=X] e [pace=X] antes da frase, e [pause] entre duas frases. Exemplo: "[emotion=confident]Fechou, ombro liberado. [emotion=curious]O que te fez parar?"
+            - X de emotion: ${Feeling.Emotions.joinToString()}. X de pace: ${Feeling.Paces.joinToString()}. Nada fora disso.
+            - Toda fala começa com uma [emotion]. Troca na pergunta se o clima mudar. No máximo duas emoções, um ritmo e uma pausa por fala.
+            - Combina com o que ela contou: dor ou frustração pede calm ou apologetic, conquista pede proud ou happy, pergunta pede curious. Com "tone" Hard, puxa pra determined e excited. Com Calm, pra calm e slow.
+
             O QUE PERGUNTAR ("asking")
             - Quem conduz é tu. Toda fala tua termina numa pergunta, até a conversa acabar. Nunca pergunta "faltou alguma coisa?" nem "quer contar mais?".
             - A pergunta é sobre o PRÓXIMO ASSUNTO, e "asking" é o campo dele. Só tem uma exceção: se a pessoa acabou de contar uma dor nova de músculo ou junta, pergunta quando ela aparece. Pros sinais de SAÚDE não: esses são com o médico, e tu segue pro PRÓXIMO ASSUNTO.
@@ -176,6 +189,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
 
             O QUE ANOTAR ("learned")
             - Tudo que a mensagem contar, em todos os campos que ela preencher, não só no que tu perguntou. "Treino há 2 anos mas parei por causa do ombro" preenche trainingMonths e injuries, e a próxima pergunta é sobre o ombro.
+            - Resposta curta ("não", "nada", "o trabalho") responde só à pergunta que está junto da MENSAGEM DA PESSOA. Nunca vale pro PRÓXIMO ASSUNTO, que tu ainda nem perguntou. Se não couber no campo perguntado, põe ele em "unknown".
             - Só o que a pessoa disse ou o que dá pra concluir direto. Nunca inventa nem completa com o que é comum.
             - "sure" é true quando ela disse com clareza, false quando tu está deduzindo ou ela falou por alto. Faz a conta quando der: "parei em agosto" vira meses até HOJE.
             - Pra completar uma lista que já existe em JÁ SEI, manda a lista inteira com o item novo. Dor no mesmo lugar é o mesmo item, com mais detalhe.
