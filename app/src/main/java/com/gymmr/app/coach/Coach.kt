@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 class Coach(
     private val store: AthleteStore,
     private val brain: Brain?,
-    private val voice: Voice?,
+    voice: Voice?,
     private val scope: CoroutineScope,
 ) {
     /** What is being said at this very moment, before it becomes a line. */
@@ -33,21 +33,15 @@ class Coach(
     var thinking by mutableStateOf(false)
         private set
 
-    /** What the microphone has picked up so far, or null when it is off. */
-    var hearing by mutableStateOf<String?>(null)
-        private set
-
-    /** Something went wrong with the microphone and the person should know. */
-    var deaf by mutableStateOf(false)
-        private set
+    private val talk = Talk(voice, scope, store)
+    val hearing get() = talk.hearing
+    val deaf get() = talk.deaf
 
     val conversation get() = store.conversation
-    val canListen get() = voice != null && !conversation.offline
-    val canSpeak get() = voice != null
+    val canListen get() = talk.able && !conversation.offline
+    val canSpeak get() = talk.speaks
 
     private var turn: Job? = null
-    private var speech: Job? = null
-    private var ear: Job? = null
 
     /** Opens the conversation, or picks it up where it stopped. */
     fun start() {
@@ -78,7 +72,7 @@ class Coach(
         }
         if (conversation.lines.lastOrNull()?.text != topic.opener) say(Line(Speaker.Coach, topic.opener))
         ask(topic)
-        speak("[emotion=curious]" + topic.opener)
+        talk.say(Feeling.curious(topic.opener))
     }
 
     private fun ask(topic: Hunch) {
@@ -118,44 +112,18 @@ class Coach(
 
     fun mute(muted: Boolean) {
         store.muted = muted
-        if (muted) speech?.cancel()
+        if (muted) talk.quiet()
     }
 
-    fun hush() {
-        speech?.cancel()
-        cancelListening()
-    }
+    fun hush() = talk.hush()
 
     fun listen() {
-        val voice = voice ?: return
-        if (hearing != null || thinking) return
-        speech?.cancel()
-        deaf = false
-        hearing = ""
-        ear = scope.launch {
-            try {
-                val said = voice.listen { if (hearing != null) hearing = it }
-                hearing = null
-                answer(said)
-            } catch (e: IOException) {
-                Log.w(TAG, "Could not listen", e)
-                deaf = true
-            } finally {
-                hearing = null
-            }
-        }
+        if (!thinking) talk.listen(::answer)
     }
 
     /** Done talking: whatever was heard becomes the answer. */
-    fun finishListening() {
-        voice?.stop()
-    }
-
-    fun cancelListening() {
-        ear?.cancel()
-        voice?.stop()
-        hearing = null
-    }
+    fun finishListening() = talk.finish()
+    fun cancelListening() = talk.cancel()
 
     private fun think() {
         val brain = brain ?: return
@@ -174,7 +142,7 @@ class Coach(
                 )
             } catch (e: IOException) {
                 Log.w(TAG, "The AI is out of reach", e)
-                speech?.cancel()
+                talk.quiet()
                 saying = null
                 store.conversation = conversation.copy(offline = true, asking = null, replies = emptyList())
                 say(Line(Speaker.Coach, LOST))
@@ -248,21 +216,7 @@ class Coach(
 
     private fun answerAloud(text: String) {
         val heard = conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text.orEmpty()
-        speak(if (Alarm.hears(heard)) Feeling.calm(text) else text)
-    }
-
-    private fun speak(text: String) {
-        val voice = voice ?: return
-        if (store.muted) return
-        speech?.cancel()
-        speech = scope.launch {
-            try {
-                voice.say(text)
-            } catch (e: IOException) {
-                // It is all written on the screen anyway.
-                Log.w(TAG, "Could not speak", e)
-            }
-        }
+        talk.say(if (Alarm.hears(heard)) Feeling.calm(text) else text)
     }
 
     private companion object {

@@ -3,17 +3,21 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
+import { Bank } from "./bank";
+import { Coach } from "./coach";
 import type { Config } from "./config";
+import { LINES, PICKS } from "./lines";
+import { CHAT_MODEL, MAX_REPLY_TOKENS } from "./mistral";
 import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
+import { speak } from "./speech";
+import { Store } from "./store";
+import { sprites, training } from "./training";
+import { VOICE_NAMES } from "./voices";
 
-const CHAT_MODEL = "mistral-5-flash";
-const SPEECH_MODEL = "voxtral-mini-tts-3-1";
 const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
 
-/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
-const MAX_REPLY_TOKENS = 256_000;
 const MAX_LISTEN_SECONDS = 180;
 /** 16 kHz, 16 bits, one channel. */
 const AUDIO_BYTES_PER_SECOND = 32_000;
@@ -51,17 +55,26 @@ const Chat = z
     response_format: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((chat) => chat.tools || chat.response_format);
-const Speech = z.object({ input: z.string().min(1).max(4_000), voice_id: z.string().regex(/^voice_\d+$/) });
+const Speech = z.object({ input: z.string().min(1).max(4_000), voice: z.enum(VOICE_NAMES) });
 
 /**
- * Stands between the app and Mistral. The paths are Mistral's own, so the app speaks one protocol, and
- * nothing anybody says is stored or logged here: what goes through may be about somebody's health.
+ * Stands between the app and the AI: Mistral thinks and listens, Fish Audio speaks. Nothing anybody says is
+ * stored or logged here, since what goes through may be about somebody's health. The bank only has our own lines.
+ *
+ * Under `/v1/training` is the one thing that is kept: what the plans are made of, for each account.
  */
-export function createApp(config: Config, sessions = new Sessions(config)) {
+export function createApp(
+  config: Config,
+  sessions = new Sessions(config),
+  store = new Store(config.DATA_FILE),
+  now = () => new Date(),
+  bank = new Bank(config, LINES),
+) {
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
   const push = new Push(config);
+  const coach = new Coach(config, store, (person, title, body) => push.send(title, body, person), now);
 
   const app = new Hono<{ Variables: { person: string } }>();
 
@@ -109,6 +122,9 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     return c.json({ ok: true });
   });
 
+  app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), (person) => push.forget(person)));
+  app.route("/v1/exercises", sprites(config.SPRITES));
+
   /** Sends a request on and streams the answer back as it comes. */
   async function forward(path: string, body: object, signal: AbortSignal): Promise<Response> {
     const answer = await fetch(config.MISTRAL_URL + path, {
@@ -137,15 +153,35 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     );
   });
 
+  /** What the app can pick from without knowing the words, by moment. */
+  app.get("/v1/audio/lines", (c) => c.json(PICKS));
+
+  /** One of our own lines comes as MP3 and is kept. Anything else is PCM as it is made. The content type says which. */
   app.post("/v1/audio/speech", async (c) => {
     const say = Speech.safeParse(await c.req.json().catch(() => null));
     if (!say.success) return c.json({ error: "bad_request" }, 400);
-    if (!speech.take(c.var.person, say.data.input.length)) return c.json({ error: "quota" }, 429);
-    return forward(
-      "/v1/audio/speech",
-      { ...say.data, model: SPEECH_MODEL, language: "pt", response_format: "pcm", stream: true },
-      c.req.raw.signal,
-    );
+    const { input: text, voice } = say.data;
+    const recording = bank.find(text, voice);
+    if (recording) return new Response(Bun.file(recording), { headers: { "content-type": "audio/mpeg" } });
+
+    if (!config.OPENROUTER_API_KEY) return c.json({ error: "speech_off" }, 503);
+    if (!speech.take(c.var.person, text.length)) return c.json({ error: "quota" }, 429);
+    const refuse = (status: number) => {
+      console.error(`openrouter speech ${status}`);
+      return c.json({ error: "upstream" }, status === 429 ? 429 : 502);
+    };
+    if (bank.knows(text)) {
+      const made = await bank.record(text, voice);
+      return typeof made === "number" ? refuse(made) : new Response(made, { headers: { "content-type": "audio/mpeg" } });
+    }
+    const answer = await speak(config, { text, voice, format: "pcm" }, c.req.raw.signal);
+    if (!answer.ok) {
+      await answer.body?.cancel();
+      return refuse(answer.status);
+    }
+    // It carries the sample rate: audio/pcm;rate=44100;channels=1
+    const type = answer.headers.get("content-type") ?? "application/octet-stream";
+    return new Response(answer.body, { headers: { "content-type": type, "cache-control": "no-store" } });
   });
 
   app.get(
@@ -185,5 +221,5 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     return c.json({ error: "upstream" }, 502);
   });
 
-  return app;
+  return Object.assign(app, { coach });
 }

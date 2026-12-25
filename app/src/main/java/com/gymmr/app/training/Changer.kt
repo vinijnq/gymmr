@@ -1,0 +1,208 @@
+package com.gymmr.app.training
+
+import com.gymmr.app.athlete.Muscle
+import com.gymmr.app.athlete.Profile
+import com.gymmr.app.gym.Gym
+import com.gymmr.app.home.kilos
+import java.time.LocalDate
+
+/**
+ * What came of asking for a change.
+ *
+ * @param text what is different now, or why nothing is. The AI reads it, and the quick buttons say it.
+ */
+class Outcome(val session: Session, val changed: Boolean, val text: String)
+
+/** Where it can hurt, by the names that `limits.json` knows, and the joint in the catalogue if it is one. */
+enum class Place(val label: String, val joint: String? = null, val muscle: Muscle? = null) {
+    Shoulder("Ombro", "Shoulder"), Elbow("Cotovelo", "Elbow"), Wrist("Punho", "Wrist"), LowerBack("Lombar", "LowerBack"), Hip("Quadril", "Hip"),
+    Knee("Joelho", "Knee"), Ankle("Tornozelo", "Ankle"), Neck("Pescoço", "Neck"),
+    Back("Costas", muscle = Muscle.Back), Biceps("Bíceps", muscle = Muscle.Biceps), Triceps("Tríceps", muscle = Muscle.Triceps),
+    Glutes("Glúteo", muscle = Muscle.Glutes), Quads("Quadríceps", muscle = Muscle.Quads), Hamstrings("Posterior", muscle = Muscle.Hamstrings),
+    Calves("Panturrilha", muscle = Muscle.Calves), Abs("Abdômen", muscle = Muscle.Abs);
+
+    companion object {
+        /** All of them, the ones this exercise works the hardest first. The chest is not here: that is for a doctor to tell. */
+        fun around(exercise: Exercise?): List<Place> = entries.sortedByDescending { place ->
+            if (exercise == null) 0 else place.joint?.let { exercise.stress[it] } ?: if (place.muscle in exercise.main) 3 else if (place.muscle in exercise.helps) 1 else 0
+        }
+    }
+}
+
+/**
+ * Everything that may change about a workout, whether the AI asks or a quick button does. It makes sure that
+ * what comes in exists, can be done at this gym and does not go against what hurts.
+ *
+ * The buttons work without a connection, so they never make up a load: they use what the AI left ready in
+ * the plan, or a movement without any.
+ */
+class Changer(private val catalog: Catalog, private val gym: Gym, private val profile: Profile, private val logs: List<Log>) {
+
+    private fun limits(session: Session): Limits {
+        val since = LocalDate.parse(session.day).minusDays(PAIN_DAYS).toString()
+        val recent = logs.filter { it.day >= since }.flatMap { it.pains }
+        return catalog.limits(profile, (recent + session.pains).map { it.place }.distinct())
+    }
+
+    /** What could take the place of [block] now, what works the same first. */
+    fun allowed(session: Session, block: Block? = session.current): List<Exercise> {
+        val limits = limits(session)
+        val taken = session.blocks.map { it.id }.toSet()
+        val main = block?.let { catalog[it.id] }?.main.orEmpty().toSet()
+        return catalog.exercises.filter { it.id !in taken && catalog.refusal(it, gym, limits) == null }.sortedByDescending { one -> one.main.count { it in main } }
+    }
+
+    /** How many exercises this gym has, and how many of those are left once what hurts is taken out. */
+    fun choices(): Pair<Int, Int> {
+        val none = catalog.limits(Profile())
+        val limits = catalog.limits(profile)
+        return catalog.exercises.count { catalog.refusal(it, gym, none) == null } to catalog.exercises.count { catalog.refusal(it, gym, limits) == null }
+    }
+
+    private fun name(block: Block) = name(block.id)
+    private fun name(id: String) = catalog[id]?.name ?: id
+    private fun Session.no(text: String) = Outcome(this, false, text)
+    private fun did(session: Session) = Outcome(session, true, session.changes.last())
+    private inline fun Session.on(id: String, change: (Block, Exercise) -> Outcome): Outcome {
+        val block = find(id) ?: return no("$id não está no que falta do treino.")
+        return change(block, catalog[id] ?: return no("$id não existe no catálogo."))
+    }
+
+    // --- What the AI may ask for ---
+
+    fun load(session: Session, id: String, kg: Double) = session.on(id) { block, exercise ->
+        val most = maxOf(block.kg * 1.25, block.kg + 5, block.planned.kg)
+        when {
+            exercise.load == Load.Body -> session.no("${exercise.name} é com o peso do corpo, não tem carga pra mudar. Muda as repetições ou troca.")
+            kg < 0 || kg > most -> session.no("${kilos(kg)} é demais de uma vez. O máximo agora é ${kilos(most)}.")
+            kg == block.kg -> session.no("${exercise.name} já está com ${kilos(kg)}.")
+            else -> did(session.load(block, kg, "${exercise.name}: ${kilos(block.kg)} → ${kilos(kg)}"))
+        }
+    }
+
+    fun reps(session: Session, id: String, reps: Int) = session.on(id) { block, exercise ->
+        when (reps) {
+            !in 1..(if (exercise.timed) 300 else 50) -> session.no("$reps não faz sentido aqui.")
+            block.reps -> session.no("${exercise.name} já está com $reps.")
+            else -> did(session.reps(block, reps, "${exercise.name}: ${exercise.count(block.reps)} → ${exercise.count(reps)}${if (exercise.timed) "" else " repetições"}"))
+        }
+    }
+
+    fun sets(session: Session, id: String, sets: Int) = session.on(id) { block, exercise ->
+        when {
+            sets !in 1..8 -> session.no("$sets séries não faz sentido aqui.")
+            sets < block.done.size -> session.no("Já foram ${block.done.size} séries de ${exercise.name}.")
+            sets == block.sets -> session.no("${exercise.name} já está com $sets séries.")
+            else -> did(session.sets(block, sets, "${exercise.name}: ${block.sets} → $sets séries"))
+        }
+    }
+
+    fun swap(session: Session, from: String, to: String, sets: Int, reps: Int, kg: Double) = session.on(from) { block, old ->
+        val new = catalog[to]
+        val refusal = new?.let { catalog.refusal(it, gym, limits(session)) }
+        when {
+            new == null -> session.no("$to não existe no catálogo.")
+            session.blocks.any { it.id == to } -> session.no("${new.name} já está no treino.")
+            refusal != null -> session.no("${new.name} não pode: $refusal.")
+            sets !in 1..8 || reps !in 1..300 || kg !in 0.0..500.0 -> session.no("$sets séries de $reps com ${kilos(kg)} não faz sentido.")
+            else -> {
+                val load = if (new.load == Load.Body) 0.0 else kg
+                did(session.swap(block, to, sets, reps, load, "${old.name} → ${new.name}, ${new.say(sets, reps, load)}"))
+            }
+        }
+    }
+
+    fun postpone(session: Session, id: String) = session.on(id) { block, exercise ->
+        if (session.blocks.count { !it.finished } < 2) session.no("${exercise.name} é o último, não tem pra depois de quê.")
+        else did(session.postpone(block, "${exercise.name} ficou pra depois"))
+    }
+
+    fun drop(session: Session, id: String) = session.on(id) { block, exercise -> did(session.drop(listOf(block), "Tirei ${exercise.name}")) }
+
+    fun rest(session: Session, seconds: Int): Outcome {
+        val now = session.current?.rest ?: return session.no("O treino já acabou.")
+        if (seconds !in 15..300) return session.no("O descanso vai de 15 a 300 segundos.")
+        return if (seconds == now) session.no("O descanso já é esse.") else did(session.rest(seconds, "Descanso: ${clock(now)} → ${clock(seconds)}"))
+    }
+
+    // --- The quick buttons ---
+
+    fun easier(session: Session): Outcome {
+        val block = session.current ?: return session.no("O treino já acabou.")
+        return if (block.lightKg < block.kg) load(session, block.id, block.lightKg) else session.no("Essa já é a carga leve que eu separei. Me diz quanto dá que eu ajusto.")
+    }
+
+    fun fewer(session: Session): Outcome {
+        val block = session.current ?: return session.no("O treino já acabou.")
+        val timed = catalog[block.id]?.timed == true
+        val reps = if (timed) block.reps - 10 else block.reps - 2
+        return if (reps < (if (timed) 10 else 4)) session.no("Menos que isso já não vale a série. Me conta o que tá pegando.") else reps(session, block.id, reps)
+    }
+
+    /** Somebody else is on it: does the other exercise that the plan has ready, or comes back to this one later. */
+    fun busy(session: Session): Outcome {
+        val block = session.current ?: return session.no("O treino já acabou.")
+        val taken = catalog[block.id]?.needs.orEmpty().toSet()
+        val ready = ready(session, block)
+        val other = ready.firstOrNull { (one, _) -> one.needs.none { it in taken } } ?: ready.firstOrNull { (one, _) -> one.needs.toSet() != taken }
+        return when {
+            other != null -> replace(session, block, other)
+            session.blocks.count { !it.finished } > 1 -> postpone(session, block.id)
+            else -> session.no("É o último e não deixei outro pronto. Me fala o que tem livre.")
+        }
+    }
+
+    fun hurry(session: Session): Outcome {
+        val left = session.blocks.filter { !it.finished }
+        if (left.isEmpty()) return session.no("O treino já acabou.")
+        val extra = left.filter { !it.essential && it.done.isEmpty() }.let { if (it.size == left.size) it.drop(1) else it }
+        if (extra.isNotEmpty()) return did(session.drop(extra, "Tirei ${extra.map(::name).listed()}"))
+        val long = left.filter { it.sets - it.done.size > 1 && it.sets > 2 }
+        if (long.isEmpty()) return session.no("Já tá no mínimo que vale a pena.")
+        val after = long.fold(session) { now, one -> now.sets(one, one.sets - 1, "${name(one)}: ${one.sets} → ${one.sets - 1} séries") }
+        return Outcome(after.asOneSince(session), true, "Tirei uma série de ${long.map(::name).listed()}")
+    }
+
+    /** Writes it down for Sunday, and nothing else that forces the place stays in the workout. */
+    fun hurts(session: Session, place: String): Outcome {
+        val hurt = session.hurts(place)
+        val after = checked(hurt)
+        val what = after.changes.drop(hurt.changes.size)
+        return Outcome(after.asOneSince(session), true, if (what.isEmpty()) "Anotei a dor: ${place.lowercase()}. O que falta não força aí" else what.joinToString(". "))
+    }
+
+    /** Takes out whatever cannot be done, be it for a pain or because the gym changed since the plan was made. */
+    fun checked(session: Session): Session {
+        val limits = limits(session)
+        return session.blocks.filterNot { it.finished }.fold(session) { now, block ->
+            if (catalog[block.id]?.let { catalog.refusal(it, gym, limits) == null } == true) return@fold now
+            val other = ready(now, block).firstOrNull()
+            if (other != null) replace(now, block, other).session else now.drop(listOf(block), "Tirei ${name(block)}")
+        }
+    }
+
+    /** What the plan has ready to do instead, as long as it still can be done. */
+    private fun ready(session: Session, block: Block): List<Pair<Exercise, Double>> {
+        val limits = limits(session)
+        return block.swaps.mapNotNull { swap ->
+            catalog[swap.id]?.takeIf { one -> catalog.refusal(one, gym, limits) == null && session.blocks.none { it.id == one.id } }?.let { it to swap.kg }
+        }
+    }
+
+    private fun replace(session: Session, block: Block, other: Pair<Exercise, Double>): Outcome {
+        val (exercise, kg) = other
+        val timed = catalog[block.id]?.timed == true
+        val reps = if (timed == exercise.timed) block.reps else if (exercise.timed) 30 else 10
+        val sets = (block.sets - block.done.size).coerceAtLeast(1)
+        return did(session.swap(block, exercise.id, sets, reps, kg, "${name(block)} → ${exercise.name}, ${exercise.say(sets, reps, kg)}"))
+    }
+
+    companion object {
+        /** How long a pain from a workout counts. The server has the same number. */
+        private const val PAIN_DAYS = 14L
+    }
+}
+
+fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
+
+internal fun List<String>.listed() = if (size < 2) joinToString() else dropLast(1).joinToString() + " e " + last()

@@ -63,13 +63,21 @@ enum class Scene(
     ),
 }
 
-/** Paints a [scene] on a grid of [w] by [h] pixels. */
+/** Draws on top of a scene, on the same grid. [floor] is the row where the ground starts in the middle. */
+typealias Guest = (out: IntArray, w: Int, h: Int, floor: Int) -> Unit
+
+/**
+ * Paints a [scene] on a grid of [w] by [h] pixels.
+ *
+ * @param open whether to leave out the equipment and level the ground in the middle, for a [Guest].
+ */
 class PixelPainter(
     private val scene: Scene,
     private val w: Int,
     private val h: Int,
     private val actor: Actor,
     private val ceiling: Int,
+    open: Boolean = false,
 ) {
     private val sky = scene.sky.map { it.toInt() }
     private val sun = scene.sun.toInt()
@@ -77,11 +85,12 @@ class PixelPainter(
     private val horizon = (h * if (scene.water != null) 0.66f else 0.74f).roundToInt()
     private val sunRadius = max(4f, min(w * 0.105f, h * 0.17f))
     private val hills = scene.hills.mapIndexed { i, color -> color.toInt() to ridge(i) }
-    private val ground = Foreground(w, h, scene, actor)
+    private val ground = Foreground(w, h, scene, actor, open)
     private val foreground = ground.mask
     private val clouds = cloudStrip()
     private val still = stillPicture()
-    private val stage = if (w >= SMALLEST_STAGE) Stage(w, h, ground, scene) else null
+    private val stage = if (w >= SMALLEST_STAGE && !open) Stage(w, h, ground, scene) else null
+    val floor get() = ground.propFloor
 
     /** How high the sun is, from 0 (half behind the mountains) to 1. [frame] moves water, clouds and stars. */
     fun paint(out: IntArray, frame: Int, sunHeight: Float, pose: Float = 0f) {
@@ -211,7 +220,7 @@ class PixelPainter(
 private const val SMALLEST_STAGE = 56
 
 /** Everything in silhouette: the ground, the pines at the edge and the equipment. */
-internal class Foreground(private val w: Int, private val h: Int, scene: Scene, actor: Actor) {
+internal class Foreground(private val w: Int, private val h: Int, scene: Scene, actor: Actor, open: Boolean = false) {
     val mask = BooleanArray(w * h)
     private val seed = scene.seed
 
@@ -236,7 +245,14 @@ internal class Foreground(private val w: Int, private val h: Int, scene: Scene, 
         }
         for (x in 0 until w) for (y in ground[x] until h) set(x, y)
 
-        if (w >= SMALLEST_STAGE) {
+        if (open) {
+            propFloor = (h * 0.9f).roundToInt()
+            for (gx in 0 until w) {
+                val level = 1f - smooth((abs(gx - w / 2) - 58f) / 24f)
+                val top = lerp(ground[gx].toFloat(), propFloor.toFloat(), level).roundToInt()
+                for (y in 0 until h) mask[y * w + gx] = y >= top
+            }
+        } else if (w >= SMALLEST_STAGE) {
             val x = ((if (mirrored) 0.27f else 0.73f) * w).roundToInt()
             unit = (min(w, h) / 110f).coerceIn(0.6f, 2.4f)
             propX = x
@@ -403,6 +419,7 @@ internal fun mix(a: Int, b: Int, t: Float): Int {
  * @param actor somebody in the picture, moving with [pose].
  * @param ceiling how far from the top the sun has to stay.
  * @param pixel the size of one square of the picture.
+ * @param guest somebody else to draw in the middle, with nothing around.
  */
 @Composable
 fun PixelScene(
@@ -414,10 +431,14 @@ fun PixelScene(
     ceiling: Dp = 0.dp,
     pixel: Dp = 2.dp,
     animated: Boolean = true,
+    guest: Guest? = null,
 ) {
     PixelSurface(modifier, pixel, frameMillis = if (animated) 180 else 0) { w, h ->
-        val painter = PixelPainter(scene, w, h, actor, ceiling = (ceiling / pixel).toInt())
-        return@PixelSurface { out, frame -> painter.paint(out, frame, sun(), pose()) }
+        val painter = PixelPainter(scene, w, h, actor, ceiling = (ceiling / pixel).toInt(), open = guest != null)
+        return@PixelSurface { out, frame ->
+            painter.paint(out, frame, sun(), pose())
+            guest?.invoke(out, w, h, painter.floor)
+        }
     }
 }
 

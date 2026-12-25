@@ -32,12 +32,25 @@ const Env = z.object({
   // Whoever has it can send a notification to every phone.
   PUSH_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`").optional(),
   PUSH_FILE: z.string().default("data/push-tokens.json"),
+  // Profiles, plans and workouts. In the same volume as the phones, so there is nothing new to mount.
+  DATA_FILE: z.string().default("data/gymmr.db"),
+  // Where the image keeps what `art/animate.py` made.
+  SPRITES: z.string().default("sprites"),
   PORT: z.coerce.number().default(8787),
   MISTRAL_URL: z.url().default("https://api.mistral.ai"),
+  // The coach's voice. Without the key it stays silent and everything else works.
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_URL: z.url().default("https://openrouter.ai"),
+  // The paid one is fish-audio/s3-pro.
+  SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
+  // Where the coach's own lines are kept once somebody heard them.
+  BANK_FOLDER: z.string().default("data/voice"),
   // Per person and per day. An onboarding takes around 7 turns, a thousand characters and 2 minutes.
   DAILY_TURNS: quota(1_000),
   DAILY_SPEECH_CHARS: quota(30_000),
   DAILY_LISTEN_SECONDS: quota(1_800),
+  // Months somebody can ask for. Each one is a long answer at the highest effort.
+  DAILY_PLANS: quota(6),
 });
 
 export type Config = z.infer<typeof Env>;

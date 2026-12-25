@@ -112,7 +112,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.takeLast(MEMORY)
         val last = said.lastOrNull()?.takeIf { it.speaker == Speaker.Athlete }
         said.forEach { line ->
-            if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.spoken ?: line.text)
+            if (line !== last) message(if (line.speaker == Speaker.Athlete) "user" else "assistant", line.spoken?.let(Feeling::spoken) ?: line.text)
         }
         // Right next to it, or a bare "no" gets taken for an answer to whatever comes up next.
         val question = said.dropLast(1).lastOrNull { it.speaker == Speaker.Coach }?.text
@@ -176,10 +176,13 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
             - Se a pessoa perguntar algo, responde em uma frase e volta pra tua pergunta.
 
             TUA VOZ
-            - Tua fala vira áudio, e tu escolhe como ela soa com marcas entre colchetes, que a pessoa não vê: [emotion=X] e [pace=X] antes da frase, e [pause] entre duas frases. Exemplo: "[emotion=confident]Fechou, ombro liberado. [emotion=curious]O que te fez parar?"
-            - X de emotion: ${Feeling.Emotions.joinToString()}. X de pace: ${Feeling.Paces.joinToString()}. Nada fora disso.
-            - Toda fala começa com uma [emotion]. Troca na pergunta se o clima mudar. No máximo duas emoções, um ritmo e uma pausa por fala.
-            - Combina com o que ela contou: dor ou frustração pede calm ou apologetic, conquista pede proud ou happy, pergunta pede curious. Com "tone" Hard, puxa pra determined e excited. Com Calm, pra calm e slow.
+            - Tua fala vira áudio, e tu dirige como ela soa com marcas que a pessoa não vê.
+            - Entre colchetes, antes da frase, uma direção curta em inglês, livre, de uma a quatro palavras: [warm, reassuring], [curious], [confident, upbeat], [speaking slowly]. Exemplo: "[confident, warm] Fechou, ombro liberado. [curious] O que te fez parar?"
+            - Em volta de uma ou duas palavras, um par que abre e fecha: ${Feeling.Pairs.joinToString { "<$it>" }}. Exemplo: "Dói <emphasis>antes</emphasis> ou depois do treino?" Usa pouco, no máximo um por fala. <whisper> só pra brincar.
+            - [break] é uma pausa curta entre duas frases.
+            - Só a direção é em inglês. O que a pessoa ouve é sempre português, e fora dos colchetes tu nunca descreve o tom.
+            - Toda fala começa com uma direção. Troca na pergunta se o clima mudar. No máximo duas direções e uma pausa por fala.
+            - Combina com o que ela contou: dor ou frustração pede calm, caring ou reassuring, conquista pede proud ou happy, pergunta pede curious. Com "tone" Hard, puxa pra energetic e determined. Com Calm, pra calm e speaking slowly. Nunca ironia, raiva, grito ou deboche.
 
             O QUE PERGUNTAR ("asking")
             - Quem conduz é tu. Toda fala tua termina numa pergunta, até a conversa acabar. Nunca pergunta "faltou alguma coisa?" nem "quer contar mais?".

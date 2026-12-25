@@ -37,6 +37,8 @@ object Icons {
     val Muted = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5")
     val Unsure = lines("M8.5 9 A3.5 3.5 0 1 1 12 12.7 V14.2 M12 18 V18.1")
 
+    val List = lines("M9 6 H20 M9 12 H20 M9 18 H20 M4.5 6 V6.1 M4.5 12 V12.1 M4.5 18 V18.1")
+
     private fun lines(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

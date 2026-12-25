@@ -35,11 +35,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
 const val CHAT_MODEL = "mistral-5-flash"
-const val SPEECH_MODEL = "voxtral-mini-tts-3-1"
 const val LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1"
-
-/** Gabriela, the only preset voice whose language is Portuguese. */
-const val COACH_VOICE = "voice_480"
 
 /** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
 private const val MAX_REPLY_TOKENS = 256_000
@@ -55,6 +51,9 @@ interface Door {
 
     /** @throws IOException if there is no way to get one. */
     suspend fun token(): String
+
+    /** The token was turned down, so the next one has to be new. */
+    fun expired() = Unit
 }
 
 /**
@@ -67,9 +66,10 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
      * at the end. Thinking is left out.
      *
      * @param choice `auto` leaves it to the model, `any` makes it call a tool and `none` keeps it to text.
+     * @param parallel whether it may call several tools at once.
      * @param onText everything written so far, and whether that is all of it.
      */
-    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
+    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", parallel: Boolean = false, onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
         val body = buildJsonObject {
             put("model", CHAT_MODEL)
             // The least there is: the model always thinks, and somebody is waiting.
@@ -79,7 +79,7 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
             put("messages", messages)
             put("tools", tools)
             put("tool_choice", choice)
-            put("parallel_tool_calls", false)
+            put("parallel_tool_calls", parallel)
         }
         val text = StringBuilder()
         val calls = sortedMapOf<Int, ToolCall>()
@@ -123,21 +123,6 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
         else -> null
     }
 
-    /** Streams speech, giving [onAudio] base64 chunks of 32-bit float samples, mono, at 24 kHz. */
-    suspend fun speech(text: String, onAudio: suspend (String) -> Unit) {
-        val body = buildJsonObject {
-            put("model", SPEECH_MODEL)
-            put("input", text)
-            put("voice_id", COACH_VOICE)
-            put("language", "pt")
-            put("response_format", "pcm")
-            put("stream", true)
-        }
-        stream("/v1/audio/speech", body) { event ->
-            event["audio_data"]?.jsonPrimitive?.contentOrNull?.let { onAudio(it) }
-        }
-    }
-
     suspend fun listen(listener: WebSocketListener): WebSocket {
         val request = Request.Builder()
             .url("${door.url}/v1/audio/transcriptions/realtime?model=$LISTEN_MODEL")
@@ -163,9 +148,7 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
                         if (!line.startsWith("data:")) continue
                         val data = line.removePrefix("data:").trim()
                         if (data == "[DONE]") break
-                        val event = Json.parseToJsonElement(data).jsonObject
-                        onEvent(event)
-                        if ((event["type"] as? JsonPrimitive)?.contentOrNull == "speech.audio.done") break
+                        onEvent(Json.parseToJsonElement(data).jsonObject)
                     }
                 } catch (e: SerializationException) {
                     throw IOException("$path sent something unreadable", e)
@@ -175,8 +158,8 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
     }
 
     companion object {
-        private val JsonType = "application/json".toMediaType()
-        private val Http by lazy {
+        internal val JsonType = "application/json".toMediaType()
+        internal val Http by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
@@ -185,10 +168,14 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
 
         /** Null when this build has neither a server nor a test key: the app then asks its own questions. */
         fun connect(session: SessionStore): Mistral? = when {
-            BuildConfig.SERVER_URL.isNotBlank() -> Mistral(ServerDoor(BuildConfig.SERVER_URL.trimEnd('/'), session, Http))
+            BuildConfig.SERVER_URL.isNotBlank() -> Mistral(server(session)!!)
             BuildConfig.MISTRAL_TEST_KEY.isNotBlank() -> Mistral(TestKeyDoor)
             else -> null
         }
+
+        /** Our own server, if this build has one. */
+        fun server(session: SessionStore): Door? =
+            BuildConfig.SERVER_URL.takeIf(String::isNotBlank)?.let { ServerDoor(it.trimEnd('/'), session, Http) }
     }
 }
 
@@ -199,6 +186,10 @@ private object TestKeyDoor : Door {
 
 /** Our server, which trades the Google login for a token of its own the first time it is needed. */
 class ServerDoor(override val url: String, private val session: SessionStore, private val http: OkHttpClient) : Door {
+    override fun expired() {
+        session.serverToken = null
+    }
+
     override suspend fun token(): String {
         session.serverToken?.let { return it }
         val login = buildJsonObject {
@@ -223,7 +214,7 @@ class ServerDoor(override val url: String, private val session: SessionStore, pr
     }
 }
 
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, unused, _ -> unused.close() }

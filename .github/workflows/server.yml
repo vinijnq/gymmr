@@ -29,3 +29,22 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test
+
+  # Building it downloads the drawings of the exercises and converts them, which is what is most likely to break.
+  # The licence of the drawings does not let them out, so the image is never uploaded anywhere.
+  image:
+    name: Image and drawings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t gymmr-api server
+      - name: Start it and ask for a drawing
+        run: |
+          docker run -d --name api -p 8787:8787 -e MISTRAL_API_KEY=none -e DEV_LOGIN=true \
+            -e SESSION_SECRET="$(openssl rand -hex 32)" -v data:/app/data gymmr-api
+          curl --retry 10 --retry-delay 1 --retry-all-errors -fsS localhost:8787/health
+          token=$(curl -fsS -X POST localhost:8787/v1/session -d '{"dev":true}' | jq -r .token)
+          test "$(curl -fsS localhost:8787/v1/exercises -H "Authorization: Bearer $token" | jq '.sprites | length')" -ge 100
+          curl -fsS -o /dev/null localhost:8787/v1/exercises/squat.png -H "Authorization: Bearer $token"
+          curl -fsS localhost:8787/v1/training -H "Authorization: Bearer $token" | jq -e '.months == []'
