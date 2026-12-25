@@ -45,12 +45,15 @@ jobs:
       - name: Build
         run: ./gradlew assembleDebug -Pabi=arm64-v8a
 
-      - uses: actions/upload-artifact@v6
+      - name: Name the APK
+        run: mv app/build/outputs/apk/debug/app-debug.apk gymmr-debug.apk
+
+      # Not zipped, so a phone downloads something it can open. The artifact takes the file's name.
+      - uses: actions/upload-artifact@v7
         with:
-          name: gymmr-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: gymmr-debug.apk
+          archive: false
           if-no-files-found: error
-          compression-level: 0
           retention-days: 14
 
   test:
