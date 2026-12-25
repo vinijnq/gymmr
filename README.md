@@ -45,7 +45,7 @@ mistral.testKey=SUA_CHAVE
 
 - **`server.url`** é o jeito certo. A chave da Mistral fica só no servidor.
 - **`mistral.testKey`** vai direto na Mistral, e só existe no debug. Dá pra extrair a chave do APK, então ele não pode circular.
-- **Sem nenhum dos dois**, o app faz as mesmas perguntas sem IA.
+- **Sem nenhum dos dois**, o cadastro é só o das telas, sem a conversa no fim.
 
 ### Servidor
 
@@ -64,8 +64,9 @@ Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` e `server
 - `athlete/Field.kt` é a lista de tudo que o app quer saber. Cada campo tem um tipo, e dele saem a validação, o que a IA pode preencher, o controle na tela e o texto do resumo. **Pra perguntar algo novo, basta somar um campo.**
 - `athlete/Profile.kt` guarda as respostas, o que é palpite e o que a pessoa pulou. Um palpite da IA nunca troca o que a pessoa disse.
 - `gym/Gym.kt` é a academia, separada do perfil. "Não sei" conta como não ter.
+- O cadastro pergunta o principal em telas (`onboarding/`): tempo de treino, um boneco da dor, exercícios que ama e odeia, rotina e o tom do treinador. A conversa com a IA vem só no fim, pra quem quiser contar o que faltou.
 - Tudo fica no celular, separado por conta. "Apagar meus dados" está no menu da conta.
-- Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA.
+- Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também.
 
 Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
 

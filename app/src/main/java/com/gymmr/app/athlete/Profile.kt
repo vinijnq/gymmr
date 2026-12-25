@@ -73,7 +73,7 @@ data class Profile(
     }
 
     /** What the chat still has to find out, the most important first. */
-    val missing get() = Fields.Chat.filter { !has(it) && !skipped(it) && !pointless(it) }
+    val missing get() = Fields.Chat.filter { !it.later && !has(it) && !skipped(it) && !pointless(it) }
 
     /** What is not known, whether or not it was skipped. */
     val unknown get() = Fields.All.filter { !has(it) && !pointless(it) }

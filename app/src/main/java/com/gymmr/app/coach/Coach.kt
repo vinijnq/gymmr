@@ -16,10 +16,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Runs the conversation. The AI decides what to say and what it understood, this decides what to believe,
- * keeps it, and carries on with plain questions when the AI is out of reach.
+ * Runs the conversation. The AI decides what to say and what it understood, this decides what to believe
+ * and keeps it.
  *
- * @param brain null when there is no AI in this build, or the person did not want it.
+ * @param brain null when there is no AI in this build.
  */
 class Coach(
     private val store: AthleteStore,
@@ -42,9 +42,8 @@ class Coach(
         private set
 
     val conversation get() = store.conversation
-    val canListen get() = voice != null && !conversation.scripted
-    val canSpeak get() = voice != null && !conversation.scripted
-    val hasBrain get() = brain != null
+    val canListen get() = voice != null && !conversation.offline
+    val canSpeak get() = voice != null
 
     private var turn: Job? = null
     private var speech: Job? = null
@@ -52,32 +51,34 @@ class Coach(
 
     /** Opens the conversation, or picks it up where it stopped. */
     fun start() {
-        if (turn != null) return
+        if (turn != null || brain == null) return
         val last = conversation.lines.lastOrNull()
         when {
-            brain == null || conversation.scripted ->
-                if (last == null || last.speaker != Speaker.Coach) askScripted(first = last == null)
-            last == null || last.speaker != Speaker.Coach -> think()
+            last == null -> open(OPENING)
+            last.speaker == Speaker.Athlete && !conversation.offline -> think()
         }
     }
 
     /** More to talk about, after having finished once. */
     fun resume() {
         store.profile = store.profile.askAgain()
-        store.conversation = conversation.copy(finished = false, asking = null, replies = emptyList())
-        if (conversation.scripted || brain == null) askScripted() else think()
+        store.conversation = conversation.copy(finished = false, offline = false, asking = null, replies = emptyList())
+        if (conversation.lines.isEmpty()) open(OPENING) else if (conversation.lines.last().text != MORE) open(MORE)
+    }
+
+    /** The first words are ours: the screens already asked the questions, so this only leaves the door open. */
+    private fun open(words: String) {
+        say(Line(Speaker.Coach, words))
+        speak(words)
     }
 
     /** What the person wrote, said or picked from the suggestions. */
     fun answer(text: String) {
         val said = text.trim().take(MAX_LENGTH)
         if (said.isEmpty() || thinking) return
-        val field = conversation.question
         say(Line(Speaker.Athlete, said))
         if (Alarm.hears(said)) care()
-        if (!conversation.scripted) return think()
-        if (field != null) takeDown(field, said)
-        askScripted()
+        think()
     }
 
     /** What the person picked on a control, which needs no interpreting. */
@@ -85,21 +86,20 @@ class Coach(
         if (thinking) return
         store.profile = store.profile.with(field, value)
         say(Line(Speaker.Athlete, "${field.label}: ${field.kind.say(value)}", listOf(field.id)))
-        next()
+        think()
     }
 
     fun skip() {
         if (thinking) return
         conversation.question?.let { store.profile = store.profile.skip(it) }
         say(Line(Speaker.Athlete, "Prefiro pular essa."))
-        next()
+        think()
     }
-
-    private fun next() = if (conversation.scripted) askScripted() else think()
 
     /** Gives the AI another chance after it was out of reach. */
     fun tryAgain() {
-        store.conversation = conversation.copy(scripted = false)
+        if (thinking) return
+        store.conversation = conversation.copy(offline = false, lines = conversation.lines.filter { it.text != LOST })
         think()
     }
 
@@ -145,7 +145,7 @@ class Coach(
     }
 
     private fun think() {
-        val brain = brain ?: return askScripted()
+        val brain = brain ?: return
         thinking = true
         turn = scope.launch {
             try {
@@ -155,8 +155,8 @@ class Coach(
                 Log.w(TAG, "The AI is out of reach", e)
                 speech?.cancel()
                 saying = null
-                store.conversation = conversation.copy(scripted = true)
-                askScripted(lostAi = true)
+                store.conversation = conversation.copy(offline = true, asking = null, replies = emptyList())
+                say(Line(Speaker.Coach, LOST))
             } finally {
                 thinking = false
                 saying = null
@@ -203,30 +203,6 @@ class Coach(
         if (conversation.lines.takeLast(3).none { it.speaker == Speaker.Care }) say(Line(Speaker.Care, Alarm.ADVICE))
     }
 
-    /** Without the AI, free answers are kept as they were written. */
-    private fun takeDown(field: Field<*>, said: String) {
-        store.profile = when (field.kind) {
-            is Words -> store.profile.with(field.typed<List<String>>(), said.split(',', ';', '\n').map(String::trim).filter(String::isNotEmpty))
-            is Note -> store.profile.with(field.typed<String>(), said)
-            else -> return
-        }
-        noteOnLastAnswer(listOf(field.id))
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <T : Any> Field<*>.typed() = this as Field<T>
-
-    private fun askScripted(first: Boolean = false, lostAi: Boolean = false) {
-        val field = store.profile.missing.firstOrNull()
-        val opening = when {
-            lostAi -> "Perdi a conexão com a IA, mas dá pra seguir. "
-            first -> "Vou te fazer umas perguntas rápidas. Pode pular o que quiser. "
-            else -> ""
-        }
-        say(Line(Speaker.Coach, opening + (field?.question ?: "Era isso. Dá uma olhada no resumo.")))
-        store.conversation = conversation.copy(scripted = true, asking = field?.id, replies = emptyList(), finished = field == null)
-    }
-
     private fun say(line: Line) {
         store.conversation = conversation.copy(lines = conversation.lines + line)
     }
@@ -248,6 +224,9 @@ class Coach(
     private companion object {
         const val TAG = "Coach"
         const val MAX_LENGTH = 1_200
+        const val OPENING = "Faltou alguma coisa? Uma dor, tua rotina, o que tu quiser contar."
+        const val MORE = "Quer me contar mais alguma coisa?"
+        const val LOST = "Perdi a conexão com a IA. Dá pra tentar de novo ou seguir sem ela."
     }
 }
 

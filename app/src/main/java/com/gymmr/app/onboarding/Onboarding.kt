@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -47,6 +48,7 @@ import com.gymmr.app.ui.Icon
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.Ruler
+import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.SceneScreen
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
@@ -57,24 +59,40 @@ import com.gymmr.app.ui.veil
 /** From the first question to a profile, and a gym if there is one at hand. Every step is saved on the way. */
 @Composable
 fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
-    val stage = store.stage
+    // The chat and what comes before it only exist where there is an AI to talk to.
+    val stage = store.stage.let { if (ai.brain == null && (it == Stage.Notice || it == Stage.Chat)) Stage.Summary else it }
     fun go(to: Stage) {
         store.stage = to
     }
-    val back: (() -> Unit)? = Stage.entries.getOrNull(stage.ordinal - 1)?.let { { go(it) } }
+    val previous = when {
+        stage == Stage.Summary && ai.brain == null -> Stage.Tone
+        // Going back must not open a chat that was never agreed to.
+        stage == Stage.Summary && !store.conversation.accepted -> Stage.Notice
+        else -> Stage.entries.getOrNull(stage.ordinal - 1)
+    }
+    val back: (() -> Unit)? = previous?.let { { go(it) } }
     BackHandler(enabled = back != null) { back?.invoke() }
 
     when (stage) {
         Stage.Goal -> GoalStep(store, firstName) { go(Stage.You) }
         Stage.You -> YouStep(store, back) { go(Stage.Measures) }
         Stage.Measures -> MeasuresStep(store, back) { go(Stage.Week) }
-        Stage.Week -> WeekStep(store, back) { go(Stage.Notice) }
-        Stage.Notice -> NoticeStep(ai, back) { withAi ->
-            store.conversation = store.conversation.copy(scripted = !withAi)
-            go(Stage.Chat)
-        }
+        Stage.Week -> WeekStep(store, back) { go(Stage.Experience) }
+        Stage.Experience -> ExperienceStep(store, back) { go(Stage.Pain) }
+        Stage.Pain -> PainStep(store, back) { go(Stage.Exercises) }
+        Stage.Exercises -> ExercisesStep(store, onBack = { go(Stage.Pain) }, onDone = { go(Stage.Routine) })
+        Stage.Routine -> RoutineStep(store, back) { go(Stage.Tone) }
+        Stage.Tone -> ToneStep(store, ai.voice, back) { go(if (ai.brain != null) Stage.Notice else Stage.Summary) }
+        Stage.Notice -> NoticeStep(
+            back,
+            onAccept = {
+                store.conversation = store.conversation.copy(accepted = true, offline = false)
+                go(Stage.Chat)
+            },
+            onSkip = { go(Stage.Summary) },
+        )
         Stage.Chat -> ChatScreen(store, ai, onBack = { go(Stage.Notice) }, onDone = { go(Stage.Summary) })
-        Stage.Summary -> ProfileScreen(store, onBack = { go(Stage.Chat) }, doneText = "Tá certo", onDone = { go(Stage.Gym) })
+        Stage.Summary -> ProfileScreen(store, onBack = { back?.invoke() }, doneText = "Tá certo", onDone = { go(Stage.Gym) })
         Stage.Gym -> {
             var registering by remember { mutableStateOf(false) }
             if (registering) {
@@ -87,39 +105,43 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
     }
 }
 
-private val QuickSteps = listOf(Stage.Goal, Stage.You, Stage.Measures, Stage.Week)
+private val QuickSteps = listOf(
+    Stage.Goal, Stage.You, Stage.Measures, Stage.Week, Stage.Experience, Stage.Pain, Stage.Exercises, Stage.Routine, Stage.Tone,
+)
 
 @Composable
-private fun Step(
+internal fun Step(
     stage: Stage,
     title: String,
     subtitle: String?,
     onBack: (() -> Unit)?,
     ready: Boolean,
     onNext: () -> Unit,
+    scene: Scene = stage.scene,
+    sun: Float? = null,
     content: @Composable () -> Unit,
 ) {
     val at = QuickSteps.indexOf(stage) + 1
     SceneScreen(
-        scene = stage.scene,
+        scene = scene,
         actor = Actor.Athlete,
-        sun = at / (QuickSteps.size + 1f),
+        sun = sun ?: (at / (QuickSteps.size + 1f)),
         title = title,
         subtitle = subtitle,
         id = stage,
-        bar = { StepBar(onBack, at, QuickSteps.size, stage) },
+        bar = { StepBar(onBack, at, QuickSteps.size, scene.accent) },
         footer = { Button("Continuar", onNext, Modifier.fillMaxWidth(), enabled = ready) },
         content = { content() },
     )
 }
 
 @Composable
-private fun RowScope.StepBar(onBack: (() -> Unit)?, at: Int, of: Int, stage: Stage) {
+private fun RowScope.StepBar(onBack: (() -> Unit)?, at: Int, of: Int, accent: Color) {
     if (onBack != null) {
         IconButton(Icons.Back, "Voltar", onBack, color = veil())
         Spacer(Modifier.width(16.dp))
     }
-    Bar(at / of.toFloat(), stage.scene.accent, Modifier.weight(1f).padding(vertical = 22.dp), parts = of)
+    Bar(at / of.toFloat(), accent, Modifier.weight(1f).padding(vertical = 22.dp), parts = of)
 }
 
 @Composable
@@ -259,34 +281,26 @@ internal fun Label(text: String) = Text(text, Modifier.semantics { heading() }, 
 
 /** Says where the answers go before any of them does. Health is the sensitive part, so it is named. */
 @Composable
-private fun NoticeStep(ai: Ai, onBack: (() -> Unit)?, onStart: (withAi: Boolean) -> Unit) {
+internal fun NoticeStep(onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit) {
     val accent = Stage.Notice.scene.accent
     SceneScreen(
         scene = Stage.Notice.scene,
         actor = Actor.Dog,
         sun = 0.15f,
-        title = "Agora a gente conversa",
-        subtitle = if (ai.brain != null) {
-            "Um treinador com IA pergunta o que falta. Tu responde falando, escrevendo ou tocando."
-        } else {
-            "Faltam umas perguntas. Responde as que quiser."
-        },
+        title = "Faltou alguma coisa?",
+        subtitle = "Conta pro treinador com IA, falando ou escrevendo.",
         id = Stage.Notice,
         bar = { if (onBack != null) IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {
-            Button(if (ai.brain != null) "Aceito, bora conversar" else "Bora", { onStart(ai.brain != null) }, Modifier.fillMaxWidth())
-            if (ai.brain != null) TextButton("Responder sem IA", { onStart(false) }, Modifier.align(Alignment.CenterHorizontally))
+            Button("Aceito, bora conversar", onAccept, Modifier.fillMaxWidth())
+            TextButton("Não faltou nada", onSkip, Modifier.align(Alignment.CenterHorizontally))
         },
     ) {
-        val points = if (ai.brain != null) {
-            listOf(
-                "Tuas respostas vão pra IA da Mistral" to "Texto e voz, inclusive o que tu contar de lesão, dor e alergia. Ela pode guardar isso por um tempo.",
-                "Teu nome e teu e-mail ficam aqui" to "A gente não manda junto.",
-                "Tu manda no que conta" to "Dá pra pular qualquer pergunta, corrigir no fim e apagar tudo deste celular.",
-            )
-        } else {
-            listOf("Fica tudo neste celular" to "Dá pra pular, corrigir no fim e apagar quando quiser.")
-        }
+        val points = listOf(
+            "Teu perfil e a conversa vão pra IA da Mistral" to "Inclusive lesão, dor e alergia. Ela pode guardar um tempo.",
+            "Teu nome e teu e-mail ficam aqui" to "A gente não manda junto.",
+            "Tu manda no que conta" to "Dá pra corrigir no fim e apagar tudo deste celular.",
+        )
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             points.forEach { (title, text) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

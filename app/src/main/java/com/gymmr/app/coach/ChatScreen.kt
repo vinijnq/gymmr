@@ -15,6 +15,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,10 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.athlete.Choice
 import com.gymmr.app.athlete.Field
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Number
 import com.gymmr.app.athlete.Profile
-import com.gymmr.app.onboarding.Answer
 import com.gymmr.app.onboarding.ProfileScreen
 import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.ui.Actor
@@ -115,23 +116,21 @@ fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Un
         BoxWithConstraints(Modifier.fillMaxSize().background(LocalGround.current)) {
             val roomy = maxHeight / LocalDensity.current.fontScale > 700.dp
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Header(store, coach, roomy, onBack, onProfile = { showProfile = true })
+                Header(store, coach, roomy, onBack, onDone, onProfile = { showProfile = true })
                 Lines(coach, Modifier.weight(1f))
-                Column(
-                    // Long controls scroll on their own, so the last question never leaves the screen.
-                    Modifier.column().padding(bottom = 12.dp).heightIn(max = this@BoxWithConstraints.maxHeight * 0.5f).animateContentSize(),
-                ) { Reply(store.profile, coach, onDone) }
+                Column(Modifier.column().padding(bottom = 12.dp).animateContentSize()) { Reply(store.profile, coach, onDone) }
             }
         }
     }
 }
 
+/** A strip of sky and one line about the profile, so that the conversation gets the rest of the screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: () -> Unit, onProfile: () -> Unit) {
+private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: () -> Unit, onDone: () -> Unit, onProfile: () -> Unit) {
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val typing = WindowInsets.isImeVisible
-    val height by animateDpAsState(if (typing || !roomy) 64.dp else 176.dp, tween(300), label = "view")
+    val height by animateDpAsState(if (typing || !roomy) 64.dp else 112.dp, tween(300), label = "view")
     val known by animateFloatAsState(store.profile.completeness, tween(1200), label = "known")
     Box(Modifier.fillMaxWidth().height(height + statusBar)) {
         LivingScene(NightScene, Actor.Dog, Modifier.fillMaxSize(), sun = { known }, ceiling = statusBar + 40.dp)
@@ -148,30 +147,18 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
                     { coach.mute(!store.muted) }, color = veil(),
                 )
             }
+            TextButton("Pronto", onDone, Modifier.background(veil(), CircleShape), color = Colors.White)
         }
     }
-    ProfileStrip(store.profile, coach.conversation, known, onProfile)
-}
-
-/** The profile coming together: how much is known, and the last thing written down. */
-@Composable
-private fun ProfileStrip(profile: Profile, conversation: Conversation, known: Float, onClick: () -> Unit) {
-    val latest = conversation.lines.lastOrNull { it.learned.isNotEmpty() }?.learned?.lastOrNull()?.let { Fields[it] }
-    Column(
-        Modifier.column().padding(top = 10.dp).pressable(label = "Ver meu perfil", shape = CardShape, onClick = onClick)
-            .background(Colors.Card).border(1.dp, Colors.Border, CardShape).semantics(mergeDescendants = true) {}.padding(16.dp, 11.dp),
+    Row(
+        Modifier.column().padding(top = 8.dp).pressable(label = "Ver meu perfil", shape = CardShape, onClick = onProfile)
+            .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Teu perfil", Modifier.weight(1f), Type.Strong)
-            Text("${(known * 100).toInt()}%", style = Type.Strong.copy(color = NightScene.accent))
-        }
-        Spacer(Modifier.height(8.dp))
-        Bar(known, NightScene.accent)
-        val value = latest?.let(profile::say)
-        if (value != null) {
-            Spacer(Modifier.height(8.dp))
-            Text("${latest.label}: $value", style = Type.Small)
-        }
+        Text("Teu perfil", style = Type.Small)
+        Bar(known, NightScene.accent, Modifier.weight(1f))
+        Text("${(known * 100).toInt()}%", style = Type.Small.copy(color = NightScene.accent))
     }
 }
 
@@ -247,15 +234,20 @@ private fun Thinking() {
     }
 }
 
-/** Whatever fits the question: a control, suggestions, the keyboard or the microphone. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One line of things to tap, and the keyboard or the microphone. It never grows past that. */
 @Composable
 private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     val conversation = coach.conversation
     val hearing = coach.hearing
     if (hearing != null) return Listening(hearing, coach)
 
-    val field = conversation.question
+    if (conversation.offline) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button("Tentar de novo", { coach.tryAgain() }, Modifier.weight(1f))
+            Button("Ver meu resumo", onDone, Modifier.weight(1f), outlined = true)
+        }
+        return
+    }
     if (conversation.finished && !coach.thinking) {
         Button("Ver meu resumo", onDone, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
@@ -263,27 +255,29 @@ private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     if (coach.deaf) {
         Text("Não consegui te ouvir. Tenta de novo ou escreve.", Modifier.padding(bottom = 10.dp), Type.Small)
     }
-    val waiting = !coach.thinking && !conversation.finished
-    Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-        if (waiting && field != null && !field.isFreeText) {
-            Control(field, profile, coach)
-        }
-        if (waiting) {
-            FlowRow(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-                conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
-                if (field != null) Chip("Pular", { coach.skip() }, quiet = true)
-                Chip("Terminar", onDone, quiet = true)
-            }
+    if (!coach.thinking && !conversation.finished) {
+        val field = conversation.question
+        val values = field?.let { quickAnswers(it, coach) }.orEmpty()
+        val started = conversation.lines.any { it.speaker == Speaker.Athlete }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            values.forEach { (label, pick) -> Chip(label, pick) }
+            conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
+            if (field != null) Chip("Pular", { coach.skip() }, quiet = true)
+            if (!started) Chip("Não faltou nada", onDone)
         }
     }
-    // Without the AI, only questions with free answers can make sense of what is typed.
-    if (!conversation.scripted || (field?.isFreeText == true)) Writing(coach)
-    if (conversation.scripted && coach.hasBrain) TextButton("Ligar a IA", { coach.tryAgain() })
+    Writing(coach)
 }
 
-@Composable
-private fun <T : Any> Control(field: Field<T>, profile: Profile, coach: Coach) {
-    Answer(field, profile[field], NightScene.accent, onAnswer = { coach.answer(field, it) })
+/** The answers to [field] that are short enough to tap. Anything else is typed or said. */
+@Suppress("UNCHECKED_CAST") // Each kind only ever deals in its own type of value.
+private fun quickAnswers(field: Field<*>, coach: Coach): List<Pair<String, () -> Unit>> = when (val kind = field.kind) {
+    is Number -> kind.presets.map { value -> kind.say(value) to { coach.answer(field as Field<Double>, value) } }
+    is Choice<*> -> kind.options.map { option -> option.label to { coach.answer(field as Field<Any>, option as Any) } }
+    else -> emptyList()
 }
 
 @Composable
