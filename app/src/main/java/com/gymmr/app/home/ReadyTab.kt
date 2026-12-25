@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.Availability
 import com.gymmr.app.athlete.Clearance
@@ -37,19 +38,22 @@ import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 
-/** Where somebody can go from the home while there is no workout yet. */
+/** Where somebody can go from the home. */
 class ReadyActions(
+    val onMake: () -> Unit,
     val onGym: () -> Unit,
     val onCheckGym: () -> Unit,
     val onProfile: () -> Unit,
     val onChat: () -> Unit,
     val onErase: () -> Unit,
     val onSignOut: () -> Unit,
+    /** Null when the coach has no voice in this build. */
+    val onVoice: (() -> Unit)? = null,
 )
 
 /**
- * Today and Training before there is a workout. Without a gym they ask for one. With it, everything a
- * workout needs is here, and putting it together is the next thing to build.
+ * Today and Training before there is a plan. Without a gym they ask for one. With it, everything a plan needs
+ * is here, and it is one button away.
  */
 @Composable
 fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: ReadyActions) {
@@ -63,13 +67,13 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
             else -> "Só falta a academia"
         },
         subtitle = if (gym.saved) {
-            "Já te conheço e já sei o que tem na academia. Montar o treino chega na próxima versão."
+            "Já te conheço e já sei o que tem na academia. Monto um mês inteiro, semana por semana."
         } else {
             "Me diz que aparelhos ela tem e eu monto o treino com o que existe lá."
         },
         id = tab,
         tall = 276.dp,
-        bar = { AccountBar(account, actions.onSignOut, actions.onErase) },
+        bar = { AccountBar(account, actions.onSignOut, actions.onErase, actions.onVoice) },
     ) {
         if (profile[Fields.Clear] == Clearance.NeedsDoctor) {
             CareCard(Alarm.ADVICE)
@@ -77,6 +81,9 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
         }
         if (!gym.saved) {
             Button("Registrar academia", actions.onGym, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(28.dp))
+        } else {
+            Button("Montar meu treino", actions.onMake, Modifier.fillMaxWidth())
             Spacer(Modifier.height(28.dp))
         }
         if (tab == Tab.Training) {
@@ -98,7 +105,7 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
 private fun Heading(text: String) = Text(text, Modifier.semantics { heading() }, Type.Title)
 
 @Composable
-private fun GymCard(gym: Gym, actions: ReadyActions) {
+internal fun GymCard(gym: Gym, actions: ReadyActions, space: Dp = 20.dp) {
     Card {
         Column(Modifier.padding(18.dp)) {
             Heading(gym.name.ifBlank { "Tua academia" })
@@ -123,14 +130,14 @@ private fun GymCard(gym: Gym, actions: ReadyActions) {
         Divider()
         TextButton("Editar academia", actions.onGym, Modifier.padding(horizontal = 2.dp))
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(space))
 }
 
 /** The few things that say the most about somebody. */
 private val Highlights = listOf(Fields.Goals, Fields.TimesPerWeek, Fields.Minutes, Fields.Experience, Fields.Injuries, Fields.CoachTone)
 
 @Composable
-private fun ProfileCard(profile: Profile, actions: ReadyActions) {
+internal fun ProfileCard(profile: Profile, actions: ReadyActions) {
     Card {
         Column(Modifier.padding(18.dp, 18.dp, 18.dp, 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

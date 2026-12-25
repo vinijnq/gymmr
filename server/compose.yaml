@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     env_file: .env
     expose: ["8787"]
+    # The phones that get notifications, and the recordings of the coach's voice.
     volumes: [push:/app/data]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/health"]

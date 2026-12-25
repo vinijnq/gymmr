@@ -38,14 +38,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Fixed lines, so that trying a voice sends nothing about anybody. */
-private val Tone.sample get() = when (this) {
+internal val Tone.sample get() = when (this) {
     Tone.Hard -> "Bora! Mais duas. Não me vem dizer que já deu, que eu sei que dá."
     Tone.Calm -> "Boa. Respira, ajeita a postura e faz mais duas no teu tempo."
 }
 
-private val Tone.manner get() = when (this) {
-    Tone.Hard -> "[emotion=determined][pace=fast]"
-    Tone.Calm -> "[emotion=calm][pace=slow]"
+internal val Tone.manner get() = when (this) {
+    Tone.Hard -> "[energetic, determined, pushing hard] "
+    Tone.Calm -> "[calm, warm, unhurried] "
 }
 
 @Composable
@@ -61,7 +61,7 @@ internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?,
         if (voice == null || store.muted) return
         speech = scope.launch {
             try {
-                voice.say(option.manner + option.sample)
+                voice.say(option.manner + option.sample, store.voice)
             } catch (e: IOException) {
                 // The words are on the card anyway.
                 Log.w("ToneStep", "Could not speak", e)

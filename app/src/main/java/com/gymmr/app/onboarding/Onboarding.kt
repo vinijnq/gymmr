@@ -64,15 +64,16 @@ import com.gymmr.app.ui.veil
 @Composable
 fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
     val hasAi = ai.brain != null
-    val stage = store.stage.let { if (it.fits(store.profile, hasAi)) it else Stage.Summary }
+    val speaks = ai.voice?.speaks == true
+    val stage = store.stage.let { if (it.fits(store.profile, hasAi, speaks)) it else Stage.Summary }
     fun go(to: Stage) {
         store.stage = to
     }
     // What fits changes with the answers, so it is looked up when leaving and not before.
-    fun next() = go(Stage.entries.first { it > stage && it.fits(store.profile, hasAi) })
+    fun next() = go(Stage.entries.first { it > stage && it.fits(store.profile, hasAi, speaks) })
     val previous = Stage.entries.lastOrNull {
         // Going back must not open a chat that was never agreed to.
-        it < stage && it.fits(store.profile, hasAi) && (it != Stage.Chat || store.conversation.accepted)
+        it < stage && it.fits(store.profile, hasAi, speaks) && (it != Stage.Chat || store.conversation.accepted)
     }
     val back: (() -> Unit)? = previous?.let { { go(it) } }
     BackHandler(enabled = back != null) { back?.invoke() }
@@ -89,7 +90,8 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
         Stage.Week -> WeekStep(store, back, ::next)
         Stage.Routine -> RoutineStep(store, back, ::next)
         Stage.Food -> FoodStep(store, back, ::next)
-        Stage.Tone -> ToneStep(store, ai.voice, back, ::next)
+        Stage.Tone -> ToneStep(store, ai.voice?.takeIf { speaks }, back, ::next)
+        Stage.Voice -> VoiceStep(store, ai.voice, onBack = { back?.invoke() }, doneText = "Continuar", onDone = ::next)
         Stage.Notice -> NoticeStep(
             store.profile, back,
             onAccept = {
@@ -319,7 +321,7 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia, e ela pode guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo deste celular quando quiser.",
+                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia. O que o treinador fala vira voz na Fish Audio, pelo OpenRouter. Eles podem guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo quando quiser.",
                 style = Type.Small,
             )
         }

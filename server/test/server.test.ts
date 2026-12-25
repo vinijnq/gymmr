@@ -38,6 +38,9 @@ const env = {
   DEV_LOGIN: "true",
   GOOGLE_WEB_CLIENT_ID: "gymmr-web",
   MISTRAL_URL: mistral.url.origin,
+  OPENROUTER_API_KEY: "voice-key",
+  BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")),
+  DATA_FILE: ":memory:",
 };
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
@@ -74,7 +77,7 @@ afterAll(() => [mistral, ...servers].forEach((server) => server.stop(true)));
 
 test("nothing goes through without a session", async () => {
   expect((await post(`${api}/v1/chat/completions`, chat)).status).toBe(401);
-  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "voice_480" }, "made-up")).status).toBe(401);
+  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice: "feminina" }, "made-up")).status).toBe(401);
   expect((await fetch(`${api}/v1/audio/transcriptions/realtime`)).status).toBe(401);
   expect(seen).toEqual([]);
 });
@@ -156,13 +159,6 @@ test("the name of a cache goes through, and one that could be about a person doe
   expect(seen.at(-1)?.body).toMatchObject({ prompt_cache_key: "gymmr-notes" });
   expect((await post(url, { ...chat, prompt_cache_key: "rafa@example.com" }, token)).status).toBe(200);
   expect(JSON.stringify(seen.at(-1)?.body)).not.toContain("rafa");
-});
-
-test("speech is short, in Portuguese and in a preset voice", async () => {
-  expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(4_001), voice_id: "voice_480" }, token)).status).toBe(400);
-  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "someone-elses" }, token)).status).toBe(400);
-  await post(`${api}/v1/audio/speech`, { input: "Bora", voice_id: "voice_480" }, token);
-  expect(seen[0]?.body).toMatchObject({ model: "voxtral-mini-tts-3-1", language: "pt", response_format: "pcm" });
 });
 
 test("quotas run out", async () => {

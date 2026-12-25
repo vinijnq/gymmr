@@ -98,7 +98,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         var messages = messages(Briefing.notes, said, Briefing.toNote(profile, conversation, today()))
         var fixes = 0
         while (true) {
-            val call = mistral.chat(messages, Tools, cache = "gymmr-notes", choice = "any").calls.firstOrNull() ?: throw GarbledAnswer("No notes")
+            val call = mistral.chat(messages, Tools, choice = "any", cache = "gymmr-notes").calls.firstOrNull() ?: throw GarbledAnswer("No notes")
             val checked = keep(call.read())
             if (checked.refused.isEmpty() || fixes++ == MOST_FIXES) return checked
             messages = messages.after(call, checked)
@@ -108,7 +108,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
     private suspend fun speak(conversation: Conversation, checked: Checked, onText: (String, Boolean) -> Unit): String {
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.dropLast(1).takeLast(MEMORY)
         val messages = messages(Briefing.speech, said, Briefing.toSay(conversation, checked))
-        val text = mistral.chat(messages, Tools, cache = "gymmr-speech", choice = "none", onText).text
+        val text = mistral.chat(messages, Tools, choice = "none", cache = "gymmr-speech", onText = onText).text
         if (!text.isSpeech()) throw GarbledAnswer("Not something to say")
         return Feeling.spoken(text)
     }
@@ -120,7 +120,7 @@ class MistralBrain(private val mistral: Mistral, private val today: () -> LocalD
         }
         // The rules never change, and what does change goes last, so Mistral can reuse its cache.
         message("system", rules)
-        said.forEach { message(if (it.speaker == Speaker.Athlete) "user" else "assistant", it.spoken ?: it.text) }
+        said.forEach { message(if (it.speaker == Speaker.Athlete) "user" else "assistant", it.spoken?.let(Feeling::spoken) ?: it.text) }
         message("user", now)
     }
 

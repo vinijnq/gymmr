@@ -66,14 +66,14 @@ fun FoodTab(eaten: Eaten, onToggle: (Int) -> Unit) {
                     Modifier.semantics { heading() },
                     Type.Display,
                 )
-                Text("sobrando de ${eaten.plan.targetKcal.formatted()} hoje", style = Type.Muted)
+                Text("sobrando de ${eaten.target.formatted()} hoje", style = Type.Muted)
                 Spacer(Modifier.height(20.dp))
                 Bar(fraction, Scene.Valley.accent)
                 Spacer(Modifier.height(20.dp))
                 Macros(eaten)
                 Spacer(Modifier.height(28.dp))
                 Card {
-                    eaten.plan.meals.forEachIndexed { index, meal ->
+                    eaten.meals.forEachIndexed { index, meal ->
                         if (index > 0) Divider()
                         MealRow(meal, eaten.has(index), onClick = { onToggle(index) })
                     }

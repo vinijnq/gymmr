@@ -25,18 +25,24 @@ enum class Stage(val scene: Scene, val asks: Boolean = true) {
     Routine(Scene.Night),
     Food(Scene.Valley),
     Tone(Scene.Night),
+    Voice(Scene.Night, asks = false),
     Notice(Scene.Night, asks = false),
     Chat(Scene.Night, asks = false),
     Summary(Scene.Valley, asks = false),
     Gym(Scene.Sunset, asks = false),
     Done(Scene.Sunset, asks = false);
 
-    /** Whether it makes sense for this person. What was already said decides what is worth asking. */
-    fun fits(profile: Profile, hasAi: Boolean) = when (this) {
+    /**
+     * Whether it makes sense for this person. What was already said decides what is worth asking.
+     *
+     * @param speaks whether the coach has a voice in this build, to pick one.
+     */
+    fun fits(profile: Profile, hasAi: Boolean, speaks: Boolean = false) = when (this) {
         Target -> profile.canAimForWeight
         // Loads and favorites mean nothing to somebody who has never been to a gym.
         Strength -> (profile[Fields.Experience] ?: 0.0) >= 3
         Exercises -> (profile[Fields.Experience] ?: 0.0) > 0
+        Voice -> speaks
         Notice, Chat -> hasAi
         else -> true
     }

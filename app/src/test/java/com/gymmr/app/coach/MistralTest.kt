@@ -92,12 +92,12 @@ class MistralTest {
     @Test
     fun notesAreCheckedBeforeAnythingIsSaid() {
         server.enqueue(events("""{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"hmm"}]}]}}]}""", call(notes(months)), "[DONE]"))
-        server.enqueue(events(piece("[emotion=calm]Entendi, o om"), piece("bro te parou. [emotion=cur"), piece("ious]Dói quando?"), "[DONE]"))
+        server.enqueue(events(piece("[calm, caring] Entendi, o om"), piece("bro te parou. [cur"), piece("ious] Dói <emph"), piece("asis>quando</emphasis>?"), "[DONE]"))
         val order = mutableListOf<String>()
         val said = turn(keep = { order += "kept ${it.learned.single().field}"; fine }, onSay = { order += it }, onSaid = { order += it })
 
-        assertEquals("[emotion=calm]Entendi, o ombro te parou. [emotion=curious]Dói quando?", said)
-        assertEquals(listOf("kept trainingMonths", "Entendi, o om", "Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói quando?", said), order)
+        assertEquals("[calm, caring] Entendi, o ombro te parou. [curious] Dói <emphasis>quando</emphasis>?", said)
+        assertEquals(listOf("kept trainingMonths", "Entendi, o om", "Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói", "Entendi, o ombro te parou. Dói quando?", said), order)
 
         val first = sent()
         assertEquals("mistral-5-flash", first["model"]!!.jsonPrimitive.content)
@@ -249,14 +249,5 @@ class MistralTest {
             responses.forEach(server::enqueue)
             assertThrows(IOException::class.java) { turn() }
         }
-    }
-
-    @Test
-    fun speechComesInChunks() = runBlocking {
-        fun audio(data: String) = buildJsonObject { put("type", "speech.audio.delta"); put("audio_data", data) }.toString()
-        server.enqueue(events(audio("AAAA"), audio("BBBB"), """{"type":"speech.audio.done"}"""))
-        val chunks = mutableListOf<String>()
-        mistral.speech("Bora") { chunks += it }
-        assertEquals(listOf("AAAA", "BBBB"), chunks)
     }
 }
