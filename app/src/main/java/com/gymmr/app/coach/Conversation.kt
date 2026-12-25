@@ -1,0 +1,66 @@
+package com.gymmr.app.coach
+
+import com.gymmr.app.athlete.Field
+import com.gymmr.app.athlete.Fields
+import java.text.Normalizer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+@Serializable
+enum class Speaker { Athlete, Coach, /** The fixed advice to see a doctor. The AI never writes it. */ Care }
+
+/** @param learned the ids of the fields that came out of this line. */
+@Serializable
+data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList())
+
+/**
+ * @param asking the id of the field the last question is about, which decides the control shown for it.
+ * @param replies short answers to tap, for questions without a control.
+ * @param scripted whether the app is asking its own questions, without the AI.
+ * @param finished whether there is nothing left worth asking right now.
+ */
+@Serializable
+data class Conversation(
+    val lines: List<Line> = emptyList(),
+    val asking: String? = null,
+    val replies: List<String> = emptyList(),
+    val scripted: Boolean = false,
+    val finished: Boolean = false,
+) {
+    val question: Field<*>? get() = Fields[asking]
+}
+
+/** Something the AI understood, before the app has checked it. */
+class Learned(val field: String, val value: JsonElement, val sure: Boolean)
+
+/** What the AI answers with. */
+class Turn(
+    val say: String,
+    val learned: List<Learned> = emptyList(),
+    val unknown: List<String> = emptyList(),
+    val asking: String? = null,
+    val replies: List<String> = emptyList(),
+    val urgent: Boolean = false,
+    val finished: Boolean = false,
+)
+
+/** Signs that call for a doctor whether or not the AI is there to notice them. */
+object Alarm {
+    const val ADVICE = "Isso é coisa pra médico ver antes de tu treinar. Se estiver acontecendo agora, para tudo e liga 192."
+
+    private val signs = listOf(
+        """(dor|dores|aperto|pressao|pontada|queimacao)( \w+){0,3} (no|do) peito""",
+        """peito( \w+){0,2} (doi|doendo|aperta|apertado|apertando)""",
+        """tontura|tonto\b|tonta\b""",
+        """desmai|apaguei""",
+        """falta de ar|sem conseguir respirar""",
+        """infarto|avc\b|arritmia|cardiac|problema (no|de) coracao""",
+        """(perdi|perda de|sem) (a )?(forca|sensibilidade)( \w+){0,2} (no|na|nos|nas) (braco|perna|mao|pe|lado)""",
+    ).map(::Regex)
+    private val denied = Regex("""\b(nao|nunca|sem|nenhum|nenhuma|nem)\b( \w+){0,3} $""")
+
+    fun hears(text: String): Boolean {
+        val plain = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{M}"""), "")
+        return signs.any { sign -> sign.findAll(plain).any { !denied.containsMatchIn(plain.take(it.range.first)) } }
+    }
+}

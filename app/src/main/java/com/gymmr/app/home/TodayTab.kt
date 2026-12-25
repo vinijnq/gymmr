@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -56,13 +57,13 @@ import com.gymmr.app.ui.LivingScene
 import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
-import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
 import com.gymmr.app.ui.card
+import com.gymmr.app.ui.column
 import com.gymmr.app.ui.pressable
 import com.gymmr.app.ui.veil
 
@@ -93,7 +94,10 @@ fun TodayTab(
                     sun = { setsDone / workout.totalSets.toFloat() },
                     ceiling = statusBar + 60.dp,
                 )
-                TopBar(account, onSignOut, Modifier.align(Alignment.TopCenter).column().padding(top = statusBar))
+                Row(
+                    Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { AccountBar(account, onSignOut) }
             }
             Column(Modifier.align(Alignment.CenterHorizontally).column()) {
                 TodayBlock(workout, setsDone, finished, onTrain)
@@ -109,8 +113,6 @@ fun TodayTab(
         StatusBarScrim { scroll.value }
     }
 }
-
-private fun Modifier.column() = widthIn(max = Space.MaxWidth).fillMaxWidth().padding(horizontal = Space.Margin)
 
 /** Everything needed before leaving for the gym: what, when, what changed, and how much to load. */
 @Composable
@@ -160,38 +162,35 @@ private fun CoachBlock(workout: Workout) {
     }
 }
 
+/** The logo, and the way out. @param onErase leaves nothing about this account on the phone. */
 @Composable
-private fun TopBar(account: Account, onSignOut: () -> Unit, modifier: Modifier) {
+fun RowScope.AccountBar(account: Account, onSignOut: () -> Unit, onErase: (() -> Unit)? = null) {
     var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier.padding(top = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Wordmark()
-        Box {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .pressable(label = "Abrir conta") { menuOpen = true }
-                    .background(veil())
-                    .border(1.dp, Colors.Border, ButtonShape)
-                    .semantics { contentDescription = "Conta de ${account.name}" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    account.name.ifBlank { account.email }.take(1).uppercase(Portuguese),
-                    Modifier.clearAndSetSemantics {},
-                    Type.Strong,
-                )
-            }
-            if (menuOpen) AccountMenu(account, onDismiss = { menuOpen = false }, onSignOut = onSignOut)
+    Wordmark()
+    Spacer(Modifier.weight(1f))
+    Box {
+        Box(
+            Modifier
+                .size(48.dp)
+                .pressable(label = "Abrir conta") { menuOpen = true }
+                .background(veil())
+                .border(1.dp, Colors.Border, ButtonShape)
+                .semantics { contentDescription = "Conta de ${account.name}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                account.name.ifBlank { account.email }.take(1).uppercase(Portuguese),
+                Modifier.clearAndSetSemantics {},
+                Type.Strong,
+            )
         }
+        if (menuOpen) AccountMenu(account, onDismiss = { menuOpen = false }, onSignOut = onSignOut, onErase = onErase)
     }
 }
 
 @Composable
-private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -> Unit) {
+private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -> Unit, onErase: (() -> Unit)?) {
+    var sure by remember { mutableStateOf(false) }
     Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(0, with(LocalDensity.current) { 56.dp.roundToPx() }),
@@ -207,6 +206,13 @@ private fun AccountMenu(account: Account, onDismiss: () -> Unit, onSignOut: () -
             }
             Spacer(Modifier.height(4.dp))
             TextButton("Sair da conta", onSignOut)
+            if (onErase != null) {
+                TextButton(
+                    if (sure) "Apagar perfil, conversa e academia?" else "Apagar meus dados",
+                    { if (sure) onErase() else sure = true },
+                    color = if (sure) Colors.White else Colors.Gray,
+                )
+            }
         }
     }
 }

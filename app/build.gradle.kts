@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
 }
 
@@ -23,8 +24,21 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        // The 3D renderer is native code, so every kind of processor adds megabytes.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+
         val webClientId = localProperties.getProperty("google.webClientId", "")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
+        buildConfigField("String", "SERVER_URL", "\"${localProperties.getProperty("server.url", "")}\"")
+        buildConfigField("String", "MISTRAL_TEST_KEY", "\"\"")
+    }
+
+    buildTypes {
+        debug {
+            // Goes straight to Mistral while there is no server. Anybody can read it out of the APK, so it
+            // only ever exists in debug builds.
+            buildConfigField("String", "MISTRAL_TEST_KEY", "\"${localProperties.getProperty("mistral.testKey", "")}\"")
+        }
     }
 
     buildFeatures {
@@ -51,11 +65,15 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play)
     implementation(libs.googleid)
+    implementation(libs.serialization.json)
+    implementation(libs.okhttp)
+    implementation(libs.filament.utils)
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

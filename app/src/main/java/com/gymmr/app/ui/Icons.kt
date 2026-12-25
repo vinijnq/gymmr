@@ -1,0 +1,75 @@
+package com.gymmr.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Line drawings on a grid of 24, all with the same stroke. */
+object Icons {
+    val Back = lines("M15 5 L8 12 L15 19")
+    val Close = lines("M6 6 L18 18 M18 6 L6 18")
+    val Check = lines("M5 12.5 L10 17.5 L19 7")
+    val Send = lines("M12 19 V5 M6 11 L12 5 L18 11")
+    val Undo = lines("M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9")
+    val Plus = lines("M12 5 V19 M5 12 H19")
+    val Minus = lines("M5 12 H19")
+    val Mic = lines("M12 3 A3 3 0 0 1 15 6 V11 A3 3 0 0 1 9 11 V6 A3 3 0 0 1 12 3 M5.5 11 A6.5 6.5 0 0 0 18.5 11 M12 17.5 V21")
+    val Sound = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M15.5 9 A4.2 4.2 0 0 1 15.5 15 M18 6.5 A7.8 7.8 0 0 1 18 17.5")
+    val Muted = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5")
+    val Unsure = lines("M8.5 9 A3.5 3.5 0 1 1 12 12.7 V14.2 M12 18 V18.1")
+
+    private fun lines(path: String) = ImageVector.Builder(
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).addPath(
+        addPathNodes(path),
+        stroke = SolidColor(Color.White), strokeLineWidth = 2.1f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+    ).build()
+}
+
+@Composable
+fun Icon(icon: ImageVector, modifier: Modifier = Modifier, color: Color = Colors.White, size: Dp = 22.dp) {
+    Image(icon, null, modifier.size(size), colorFilter = ColorFilter.tint(color))
+}
+
+@Composable
+fun IconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    shape: Shape = CircleShape,
+    color: Color = Colors.Card,
+    iconColor: Color = Colors.White,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier
+            .size(size)
+            .pressable(enabled = enabled, shape = shape, onClick = onClick)
+            .background(color)
+            .border(1.dp, Colors.Border, shape)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, color = iconColor)
+    }
+}

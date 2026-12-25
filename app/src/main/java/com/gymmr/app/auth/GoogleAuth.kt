@@ -15,7 +15,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingExcept
 import com.gymmr.app.BuildConfig
 
 sealed interface SignInResult {
-    data class Success(val account: Account) : SignInResult
+    class Success(val account: Account, val idToken: String) : SignInResult
     data class Failure(val message: String) : SignInResult
     data object Cancelled : SignInResult
 }
@@ -23,8 +23,7 @@ sealed interface SignInResult {
 /**
  * Sign in with Google through Credential Manager.
  *
- * There is no server yet, so the ID token is only read on the phone. Once there is one, send it the
- * token and verify it there before trusting who this is.
+ * On the phone the ID token is only read. Our server is the one that verifies it, see `server/src/session.ts`.
  */
 class GoogleAuth(private val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID) {
 
@@ -39,7 +38,7 @@ class GoogleAuth(private val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT
         return try {
             val credential = CredentialManager.create(context).getCredential(context, request).credential
             val google = GoogleIdTokenCredential.createFrom(credential.data)
-            SignInResult.Success(Account(name = google.displayName.orEmpty(), email = google.id))
+            SignInResult.Success(Account(name = google.displayName.orEmpty(), email = google.id), google.idToken)
         } catch (e: GetCredentialCancellationException) {
             SignInResult.Cancelled
         } catch (e: NoCredentialException) {

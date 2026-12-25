@@ -17,11 +17,21 @@ class SessionStore(context: Context) {
     )
         private set
 
+    /** Proof of who this is, for the server to check. Google makes it last an hour, so it is not worth keeping. */
+    var googleIdToken: String? = null
+        private set
+
+    /** What our server gave in return. */
+    var serverToken: String?
+        get() = prefs.getString("serverToken", null)
+        set(value) = prefs.edit { putString("serverToken", value) }
+
     val seenLanding get() = prefs.getBoolean("seenLanding", false)
 
     fun markLandingSeen() = prefs.edit { putBoolean("seenLanding", true) }
 
-    fun signIn(account: Account) {
+    fun signIn(account: Account, googleIdToken: String? = null) {
+        this.googleIdToken = googleIdToken
         prefs.edit {
             putString("name", account.name)
             putString("email", account.email)
@@ -33,7 +43,9 @@ class SessionStore(context: Context) {
         prefs.edit {
             remove("name")
             remove("email")
+            remove("serverToken")
         }
+        googleIdToken = null
         account = null
     }
 }

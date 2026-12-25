@@ -1,0 +1,245 @@
+package com.gymmr.app.gym
+
+import android.annotation.SuppressLint
+import android.content.res.AssetManager
+import android.util.Log
+import android.view.Choreographer
+import android.view.TextureView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.Texture
+import com.google.android.filament.View
+import com.google.android.filament.android.UiHelper
+import com.google.android.filament.utils.IBLPrefilterContext
+import com.google.android.filament.utils.Manipulator
+import com.google.android.filament.utils.ModelViewer
+import com.google.android.filament.utils.Utils
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Whether this phone can draw in 3D. Finding out loads the renderer, so it only happens once. */
+private val canRender: Boolean by lazy {
+    try {
+        Utils.init()
+        true
+    } catch (e: LinkageError) {
+        Log.w("ModelView", "No 3D here", e)
+        false
+    }
+}
+
+/**
+ * A piece of equipment turning slowly in the light of the sunset, over whatever is behind it.
+ *
+ * @param nudge extra turn in degrees, for the model to follow the finger.
+ * @param onShown true once [item] can be seen, false while it is loading.
+ */
+@Composable
+fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    if (!canRender) return
+    val assets = LocalContext.current.assets
+    val shown by rememberUpdatedState(onShown)
+    var studio by remember { mutableStateOf<Studio?>(null) }
+
+    AndroidView(
+        factory = { context ->
+            TextureView(context).also {
+                it.isOpaque = false
+                studio = Studio(it, nudge)
+            }
+        },
+        modifier = modifier,
+        onRelease = {
+            studio?.close()
+            studio = null
+        },
+    )
+    val here = studio ?: return
+    LifecycleStartEffect(here) {
+        here.play()
+        onStopOrDispose { here.pause() }
+    }
+    LaunchedEffect(here, item) {
+        shown(false)
+        val model = withContext(Dispatchers.IO) { assets.model(item) } ?: return@LaunchedEffect
+        here.show(model, item.turn)
+        // Give it a couple of frames to be really there.
+        delay(120)
+        shown(true)
+    }
+}
+
+private fun AssetManager.model(item: Equipment): ByteBuffer? = try {
+    val bytes = open("equipment/${item.model}.glb").use { it.readBytes() }
+    ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
+} catch (e: IOException) {
+    Log.e("ModelView", "No model for $item", e)
+    null
+}
+
+/** One renderer that shows one model at a time. Everything happens on the main thread, as Filament wants. */
+@SuppressLint("ClickableViewAccessibility")
+private class Studio(view: TextureView, private val nudge: () -> Float) : Choreographer.FrameCallback {
+    private val engine = Engine.create()
+    private val camera = Manipulator.Builder()
+        .targetPosition(0f, 0f, 0f)
+        .orbitHomePosition(0f, DISTANCE * sin(TILT), DISTANCE * cos(TILT))
+        .viewport(1, 1)
+        .build(Manipulator.Mode.ORBIT)
+    private val viewer = ModelViewer(view, engine, UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply { isOpaque = false }, camera)
+    private val choreographer = Choreographer.getInstance()
+    private val reflections: Texture
+    private val sky: IndirectLight
+    private var playing = false
+    private var start = 0L
+    private var turn = 0f
+
+    init {
+        viewer.cameraFocalLength = 60f
+        viewer.scene.skybox = null
+        viewer.view.blendMode = View.BlendMode.TRANSLUCENT
+        viewer.renderer.clearOptions = viewer.renderer.clearOptions.apply {
+            clear = true
+            clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
+        }
+        viewer.view.antiAliasing = View.AntiAliasing.FXAA
+        viewer.view.multiSampleAntiAliasingOptions = viewer.view.multiSampleAntiAliasingOptions.apply { enabled = true }
+        viewer.view.ambientOcclusionOptions = viewer.view.ambientOcclusionOptions.apply { enabled = true }
+
+        // The sun comes low from the left, like in the pictures.
+        engine.lightManager.run {
+            val sun = getInstance(viewer.light)
+            setColor(sun, 1f, 0.84f, 0.70f)
+            setDirection(sun, 0.75f, -0.55f, -0.65f)
+            setIntensity(sun, 75_000f)
+        }
+        reflections = reflections()
+        sky = IndirectLight.Builder().reflections(reflections).intensity(26_000f).build(engine)
+        viewer.scene.indirectLight = sky
+    }
+
+    /** What shiny parts reflect: a dusky room with two big soft lights in it. Without it steel looks black. */
+    private fun reflections(): Texture {
+        val w = 128
+        val h = 64
+        val pixels = ByteBuffer.allocateDirect(w * h * 3 * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
+        fun glow(u: Float, v: Float, atU: Float, atV: Float, size: Float): Float {
+            val du = minOf(kotlin.math.abs(u - atU), 1 - kotlin.math.abs(u - atU)) * 2
+            val d = hypot(du, v - atV) / size
+            return exp(-d * d)
+        }
+        for (y in 0 until h) for (x in 0 until w) {
+            val u = (x + 0.5f) / w
+            val v = (y + 0.5f) / h
+            val sky = 0.55f * (1 - v) + 0.12f
+            val sun = 7f * glow(u, v, 0.30f, 0.36f, 0.20f)
+            val fill = 2.6f * glow(u, v, 0.80f, 0.30f, 0.30f)
+            pixels.putFloat(sky * 1.05f + sun + fill * 0.85f)
+            pixels.putFloat(sky * 0.86f + sun * 0.80f + fill * 0.86f)
+            pixels.putFloat(sky * 0.98f + sun * 0.62f + fill)
+        }
+        pixels.rewind()
+        val flat = Texture.Builder().width(w).height(h).levels(0xff)
+            .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R11F_G11F_B10F)
+            .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE)
+            .build(engine)
+        flat.setImage(engine, 0, Texture.PixelBufferDescriptor(pixels, Texture.Format.RGB, Texture.Type.FLOAT))
+        flat.generateMipmaps(engine)
+        val context = IBLPrefilterContext(engine)
+        val toCube = IBLPrefilterContext.EquirectangularToCubemap(context)
+        val blur = IBLPrefilterContext.SpecularFilter(context)
+        val cube = toCube.run(flat)
+        val result = blur.run(cube)
+        engine.destroyTexture(flat)
+        engine.destroyTexture(cube)
+        toCube.destroy()
+        blur.destroy()
+        context.destroy()
+        return result
+    }
+
+    fun show(model: ByteBuffer, turn: Float) {
+        this.turn = turn
+        start = System.nanoTime()
+        viewer.loadModelGlb(model)
+        place()
+    }
+
+    fun play() {
+        if (playing) return
+        playing = true
+        choreographer.postFrameCallback(this)
+    }
+
+    fun pause() {
+        playing = false
+        choreographer.removeFrameCallback(this)
+    }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        if (!playing) return
+        choreographer.postFrameCallback(this)
+        place()
+        viewer.render(frameTimeNanos)
+    }
+
+    /** Fits the model whichever way it faces, and turns it back and forth around its best side. */
+    private fun place() {
+        val asset = viewer.asset ?: return
+        val center = asset.boundingBox.center
+        val half = asset.boundingBox.halfExtent
+        val scale = 1f / max(hypot(half[0], half[2]) * 0.92f, half[1] * 1.12f)
+        val seconds = (System.nanoTime() - start) / 1e9f
+        val angle = (turn + SWING * sin(seconds * 2 * PI.toFloat() / SWING_SECONDS) + nudge()) * PI.toFloat() / 180
+        val c = cos(angle) * scale
+        val s = sin(angle) * scale
+        val transform = floatArrayOf(
+            c, 0f, -s, 0f,
+            0f, scale, 0f, 0f,
+            s, 0f, c, 0f,
+            -(c * center[0] + s * center[2]), -scale * center[1], s * center[0] - c * center[2], 1f,
+        )
+        engine.transformManager.run { setTransform(getInstance(asset.root), transform) }
+    }
+
+    fun close() {
+        pause()
+        viewer.destroyModel()
+        viewer.scene.indirectLight = null
+        engine.destroyIndirectLight(sky)
+        engine.destroyTexture(reflections)
+        viewer.destroy()
+    }
+
+    private companion object {
+        const val DISTANCE = 5.4f
+        const val TILT = 0.24f
+
+        /** How far it turns to each side, and how long going there and back takes. */
+        const val SWING = 32f
+        const val SWING_SECONDS = 9f
+    }
+}
