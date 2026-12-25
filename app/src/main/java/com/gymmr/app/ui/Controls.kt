@@ -34,7 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -145,26 +148,35 @@ fun PixelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, block
     }
 }
 
-/** Steps going up, on a grid of six by six. */
+/** Steps going up, and the sun they go up to. */
 @Composable
-private fun Logo(steps: Color, corner: Color, size: Dp = 26.dp) {
+private fun Logo(size: Dp = 28.dp) {
     Canvas(Modifier.size(size)) {
-        val unit = this.size.width / 6
-        for (step in 0..2) {
-            val height = (step + 1) * 2 * unit
-            // Each step runs all the way to the right, so no seams show between them.
-            val left = step * 2 * unit
-            drawRect(steps, Offset(left, this.size.height - height), Size(this.size.width - left, height))
+        val side = this.size.width
+        val round = side * 0.05f
+        // Drawn slightly small and then outlined with round joins, which is what softens the corners.
+        val steps = Path().apply {
+            moveTo(round, side - round)
+            lineTo(round, side * 0.70f)
+            lineTo(side * 0.37f, side * 0.70f)
+            lineTo(side * 0.37f, side * 0.40f)
+            lineTo(side * 0.69f, side * 0.40f)
+            lineTo(side * 0.69f, side * 0.10f)
+            lineTo(side - round, side * 0.10f)
+            lineTo(side - round, side - round)
+            close()
         }
-        drawRect(corner, Offset.Zero, Size(2 * unit, 2 * unit))
+        drawPath(steps, Colors.White)
+        drawPath(steps, Colors.White, style = Stroke(round * 2, join = StrokeJoin.Round))
+        drawCircle(Scene.Sunset.accent, side * 0.155f, Offset(side * 0.22f, side * 0.22f))
     }
 }
 
 @Composable
-fun Wordmark(modifier: Modifier = Modifier, color: Color = Colors.White, corner: Color = Scene.Sunset.accent) {
+fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(steps = color, corner)
-        Text("gymmr", style = Type.Title.copy(color = color, fontSize = Type.Title.fontSize * 0.85f))
+        Logo()
+        Text("gymmr", style = Type.Title.copy(fontSize = Type.Title.fontSize * 0.85f))
     }
 }
 

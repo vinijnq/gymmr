@@ -69,6 +69,8 @@ class PixelPainter(
     private val w: Int,
     private val rows: Int,
     private val fade: Boolean,
+    private val actor: Actor? = null,
+    private val ceiling: Int = 0,
 ) {
     /** A fading picture gets extra ground to dissolve, so the scene itself stays whole. */
     private val h = if (fade) (rows * 0.84f).roundToInt() else rows
@@ -77,22 +79,45 @@ class PixelPainter(
     private val sun = scene.sun.toInt()
     private val front = scene.front.toInt()
     private val horizon = (h * if (scene.water != null) 0.66f else 0.74f).roundToInt()
-    private val sunRadius = max(4f, min(w * 0.13f, h * 0.17f))
+    private val sunRadius = max(4f, min(w * (if (actor == null) 0.13f else 0.105f), h * 0.17f))
     private val hills = scene.hills.mapIndexed { i, color -> color.toInt() to ridge(i) }
-    private val foreground = Foreground(w, rows, h, scene).mask
+    private val ground = Foreground(w, rows, h, scene, actor)
+    private val foreground = ground.mask
+    private val clouds = cloudStrip()
+    private val still = stillPicture()
+    private val stage = actor?.let { Stage(w, rows, ground, scene) }
 
     /** How high the sun is, from 0 (half behind the mountains) to 1. [frame] moves water, clouds and stars. */
-    fun paint(out: IntArray, frame: Int, sunHeight: Float) {
+    fun paint(out: IntArray, frame: Int, sunHeight: Float, pose: Float = 0f) {
         val sunX = scene.sunX * w
-        val sunY = lerp(hills[0].second[sunX.toInt()].toFloat(), max(sunRadius * 1.6f, h * 0.24f), sunHeight)
+        val ridge = hills[0].second[sunX.toInt()].toFloat()
+        val top = max(max(sunRadius * 1.6f, h * 0.24f), ceiling + sunRadius).coerceAtMost(ridge - sunRadius * 0.4f)
+        val sunY = lerp(ridge, top, sunHeight)
         for (y in 0 until rows) for (x in 0 until w) {
-            out[y * w + x] = when {
+            val at = y * w + x
+            out[at] = when {
                 fade && fadedAway(x, y) -> 0
-                foreground[y * w + x] -> front
-                else -> land(x, y, frame) ?: sky(x, y, frame, sunX, sunY)
+                still[at] != 0 -> still[at]
+                y >= horizon && scene.water != null -> water(x, y, frame, scene.water.toInt())
+                else -> sky(x, y, frame, sunX, sunY)
             }
         }
+        stage?.perform(out, actor, pose)
     }
+
+    /** Everything that never moves, worked out once: the hills and what stands in front of them. */
+    private fun stillPicture() = IntArray(w * rows) { at ->
+        val x = at % w
+        val y = at / w
+        when {
+            foreground[at] -> if (actor != null && ground.lit(x, y)) mix(front, sun, rim(x)) else front
+            scene.water != null && y >= horizon -> 0
+            else -> land(x, y) ?: 0
+        }
+    }
+
+    /** Edges that face the sun catch its light, less so the further away they are. */
+    private fun rim(x: Int) = (0.62f - 0.5f * abs(x / w.toFloat() - scene.sunX)).coerceAtLeast(0.12f) * 0.85f
 
     private fun fadedAway(x: Int, y: Int): Boolean {
         val amount = (y - rows * 0.80f) / (rows * 0.20f)
@@ -110,11 +135,15 @@ class PixelPainter(
         }
     }
 
-    private fun land(x: Int, y: Int, frame: Int): Int? {
-        if (scene.water != null && y >= horizon) return water(x, y, frame, scene.water.toInt())
+    private fun land(x: Int, y: Int): Int? {
         for (i in hills.indices.reversed()) {
             val (color, top) = hills[i]
             if (y >= top[x]) {
+                // In fine pictures the crest in front of the sun glows.
+                if (actor != null && y == top[x]) {
+                    val near = (1f - abs(x - scene.sunX * w) / (w * 0.45f)).coerceAtLeast(0f)
+                    return mix(color, sun, near * 0.5f)
+                }
                 // Haze gathers at the foot of each range.
                 val depth = (y - top[x]) / (h * 0.22f)
                 return mix(color, sky[sky.lastIndex - 1], stepped(depth * 0.4f, 6, x, y).coerceAtMost(0.32f))
@@ -140,13 +169,13 @@ class PixelPainter(
     private fun sky(x: Int, y: Int, frame: Int, sunX: Float, sunY: Float): Int {
         val d = hypot(x + 0.5f - sunX, y + 0.5f - sunY) / sunRadius
         if (d <= 1f) return disc((x + 0.5f - sunX) / sunRadius, (y + 0.5f - sunY) / sunRadius, x, y)
-        val at = stepped(y / horizon.toFloat(), 22, x, y).coerceIn(0f, 1f) * (sky.size - 1)
+        val at = stepped(y / horizon.toFloat(), if (actor == null) 22 else 44, x, y).coerceIn(0f, 1f) * (sky.size - 1)
         val band = at.toInt().coerceAtMost(sky.size - 2)
         var color = mix(sky[band], sky[band + 1], at - band)
         if (scene.stars && y < h * 0.5f) star(x, y, frame)?.let { color = mix(color, sun, it) }
         cloud(x, y, frame)?.let { color = mix(color, scene.cloud.toInt(), it) }
         val glow = (1f - (d - 1f) / 3.4f).coerceIn(0f, 1f)
-        return mix(color, sun, stepped(glow * glow * 0.5f, 12, x, y).coerceIn(0f, 1f))
+        return mix(color, sun, stepped(glow * glow * 0.5f * settled(y), if (actor == null) 12 else 24, x, y).coerceIn(0f, 1f))
     }
 
     /** The sun warms up towards its lower edge. At night it is a moon, with craters. */
@@ -168,32 +197,71 @@ class PixelPainter(
     private fun cloud(x: Int, y: Int, frame: Int): Float? {
         val v = y / h.toFloat()
         if (v > 0.46f) return null
-        val drift = frame * 0.004f
-        val n = fbm(x / w.toFloat() * 3.4f + drift + (y / 2) * 0.013f, scene.seed + (y / 3) * 3 / max(1, h / 34) * 5)
-        return if (n > 0.66f) 0.75f else if (n > 0.62f) 0.4f else null
+        // The strip is twice as wide as the picture and reads back and forth, so it never ends.
+        val wide = w * 2
+        val at = (x + (frame * 0.0012f * w).toInt()) % (wide * 2)
+        val n = clouds.getOrNull(y * wide + if (at < wide) at else wide * 2 - 1 - at) ?: return null
+        return if (n > 0) n / 100f * settled(y) else null
+    }
+
+    /** In a fine picture everything thins out at the top, where plain sky may go on above it. */
+    private fun settled(y: Int) = if (actor == null) 1f else smooth(y / (h * 0.16f))
+
+    private fun cloudStrip(): ByteArray {
+        val wide = w * 2
+        return ByteArray(wide * (h * 0.46f + 1).toInt()) { i ->
+            val y = i / wide
+            val n = fbm(i % wide / w.toFloat() * 3.4f + (y / 2) * 0.013f, scene.seed + (y / 3) * 3 / max(1, h / 34) * 5)
+            // Fine pictures get thinner, softer clouds.
+            if (n > 0.66f) (if (actor == null) 75 else 48) else if (n > 0.62f) (if (actor == null) 40 else 24) else 0
+        }
     }
 }
 
 /** Everything in silhouette: the ground, the pines at the edge and the equipment. */
-private class Foreground(private val w: Int, private val rows: Int, h: Int, scene: Scene) {
+internal class Foreground(private val w: Int, private val rows: Int, h: Int, scene: Scene, actor: Actor?) {
     val mask = BooleanArray(w * rows)
     private val seed = scene.seed
+
+    /** Where the equipment stands, and how many pixels one unit of it takes. */
+    var propX = 0
+        private set
+    var propFloor = 0
+        private set
+    var unit = 1f
+        private set
+
+    /** Which way the sun is from the equipment: -1 for left, 1 for right. */
+    val sunSide = if (scene.sunX > 0.5f) 1 else -1
+    val dogX get() = propX + (sunSide * 31 * unit).roundToInt()
 
     init {
         val mirrored = scene.sunX > 0.5f
         val ground = IntArray(w) { x ->
             val u = if (mirrored) 1f - x / w.toFloat() else x / w.toFloat()
             val rise = smooth((u - 0.30f) / 0.40f)
-            (h * (0.985f - 0.115f * rise) - fbm(u * 6f, seed + 40) * h * 0.035f).roundToInt()
+            val low = if (actor == null) 0.985f else 0.955f
+            (h * (low - (low - 0.87f) * rise) - fbm(u * 6f, seed + 40) * h * 0.035f).roundToInt()
         }
         for (x in 0 until w) for (y in ground[x] until rows) set(x, y)
 
         // Too small to read below this size, so thumbnails stay a plain landscape.
         if (w >= 60) {
             val x = ((if (mirrored) 0.27f else 0.73f) * w).roundToInt()
-            val unit = (min(w, h) / 110f).coerceIn(0.6f, 1.6f)
-            val floor = (x - (16 * unit).toInt()..x + (16 * unit).toInt()).mapNotNull { ground.getOrNull(it) }.max()
-            draw(scene.prop, x, floor, unit)
+            unit = (min(w, h) / 110f).coerceIn(0.6f, 2.4f)
+            propX = x
+            propFloor = (x - (16 * unit).toInt()..x + (16 * unit).toInt()).mapNotNull { ground.getOrNull(it) }.max()
+            if (actor != null) {
+                // Level the ground where somebody trains, and where the dog sits.
+                propFloor = (h * 0.885f).roundToInt()
+                for (gx in 0 until w) {
+                    val away = (abs(gx - x) - 27 * unit).coerceAtLeast(0f).coerceAtMost((abs(gx - dogX) - 9 * unit).coerceAtLeast(0f))
+                    val level = 1f - smooth(away / (16 * unit))
+                    val top = lerp(ground[gx].toFloat(), propFloor.toFloat(), level).roundToInt()
+                    for (y in 0 until rows) mask[y * w + gx] = y >= top
+                }
+            }
+            draw(scene.prop, x, propFloor, unit, manned = actor == Actor.Athlete)
         }
         if (scene.prop != Prop.Palms && scene.prop != Prop.Hammock) {
             val edge = if (mirrored) 0.86f else 0.02f
@@ -205,11 +273,18 @@ private class Foreground(private val w: Int, private val rows: Int, h: Int, scen
         }
     }
 
+    /** True on the edges that face the sky or the sun. */
+    fun lit(x: Int, y: Int): Boolean {
+        fun open(px: Int, py: Int) = px in 0 until w && py in 0 until rows && !mask[py * w + px]
+        return open(x, y - 1) || open(x + sunSide, y)
+    }
+
     private fun set(x: Int, y: Int) {
         if (x in 0 until w && y in 0 until rows) mask[y * w + x] = true
     }
 
-    private fun draw(prop: Prop, cx: Int, floor: Int, unit: Float) {
+    /** With somebody training, the barbell is in their hands and not part of the scenery. */
+    private fun draw(prop: Prop, cx: Int, floor: Int, unit: Float, manned: Boolean) {
         fun box(x0: Number, y0: Number, x1: Number, y1: Number) {
             val left = (cx + x0.toFloat() * unit).roundToInt()
             val right = left + ((x1.toFloat() - x0.toFloat()) * unit).roundToInt().coerceAtLeast(1)
@@ -228,6 +303,10 @@ private class Foreground(private val w: Int, private val rows: Int, h: Int, scen
             }
         }
         when (prop) {
+            Prop.Bench if manned -> {
+                box(-14, 8, 15.4f, 10); box(-10, 0, -8.6f, 8); box(10, 0, 11.4f, 8)
+                box(-12, 0, -6.6f, 1); box(8, 0, 13.4f, 1); box(17, 0, 18.4f, 25); box(14.6f, 0, 20.8f, 1); box(15.6f, 21, 18.4f, 22)
+            }
             Prop.Bench -> {
                 box(-10, 0, -8.4f, 18); box(8.4f, 0, 10, 18)
                 box(-12, 0, -6, 1.4f); box(6, 0, 12, 1.4f)
@@ -237,7 +316,7 @@ private class Foreground(private val w: Int, private val rows: Int, h: Int, scen
             Prop.SquatRack -> {
                 box(-11, 0, -9, 40); box(9, 0, 11, 40)
                 box(-11, 38, 11, 40); box(-14, 0, -6, 1.6f); box(6, 0, 14, 1.6f)
-                barbell(27f)
+                if (!manned) barbell(27f)
             }
             Prop.PullUpBars -> {
                 box(-25, 0, -23, 32); box(-6, 0, -4, 42); box(13, 0, 15, 42); box(26, 0, 28, 24)
@@ -307,8 +386,8 @@ private fun bayer(x: Int, y: Int) = (Bayer[(y and 3) * 4 + (x and 3)] + 0.5f) / 
 /** Cuts a smooth value into [steps] and blends the edges with the classic pixel art checker. */
 private fun stepped(value: Float, steps: Int, x: Int, y: Int) = floor(value * steps + bayer(x, y)) / steps
 
-private fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+internal fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 private fun hash(a: Int, b: Int): Float {
     var n = a * 374761393 + b * 668265263
@@ -329,7 +408,7 @@ private fun fbm(x: Float, seed: Int): Float {
     return sum / 0.9375f
 }
 
-private fun mix(a: Int, b: Int, t: Float): Int {
+internal fun mix(a: Int, b: Int, t: Float): Int {
     fun channel(shift: Int): Int {
         val from = (a shr shift) and 0xFF
         return (from + (((b shr shift) and 0xFF) - from) * t).toInt() shl shift
@@ -341,6 +420,8 @@ private fun mix(a: Int, b: Int, t: Float): Int {
  * @param sun how high the sun stands, from 0 to 1.
  * @param pixel the size of one square of the picture.
  * @param fade lets the bottom crumble into whatever is behind.
+ * @param actor somebody in the picture, moving with [pose]. It also turns on the finer light.
+ * @param ceiling how far from the top the sun has to stay.
  */
 @Composable
 fun PixelScene(
@@ -350,9 +431,12 @@ fun PixelScene(
     pixel: Dp = 2.5.dp,
     fade: Boolean = false,
     animated: Boolean = true,
+    actor: Actor? = null,
+    pose: () -> Float = { 0f },
+    ceiling: Dp = 0.dp,
 ) {
     PixelSurface(modifier, pixel, frameMillis = if (animated) 180 else 0) { w, h ->
-        val painter = PixelPainter(scene, w, h, fade)
-        return@PixelSurface { out, frame -> painter.paint(out, frame, sun()) }
+        val painter = PixelPainter(scene, w, h, fade, actor, ceiling = (ceiling / pixel).toInt())
+        return@PixelSurface { out, frame -> painter.paint(out, frame, sun(), pose()) }
     }
 }

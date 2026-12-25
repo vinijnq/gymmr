@@ -12,7 +12,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
-import com.gymmr.app.entry.EntryScreen
 import com.gymmr.app.home.HomeScreen
 import com.gymmr.app.home.samplePlan
 import java.time.DayOfWeek
@@ -47,25 +46,23 @@ class ScreensTest {
     }
 
     @Test
-    fun landingMovesDownToTheFrontDoor() {
+    fun landingTrainsInEveryScene() {
         compose.mainClock.autoAdvance = false
         openApp()
-        compose.mainClock.advanceTimeBy(700)
+        compose.mainClock.advanceTimeBy(3300)
+        compose.onNodeWithContentDescription("Supino reto sobe de", substring = true).assertExists()
         snap("landing")
+        compose.mainClock.advanceTimeBy(14_000)
+        compose.onNodeWithContentDescription("Barra fixa com peso sobe de", substring = true).assertExists()
+        snap("landing-night")
+        compose.mainClock.advanceTimeBy(15_800)
+        compose.onNodeWithContentDescription("Agachamento livre sobe de", substring = true).assertExists()
+        snap("landing-dusk")
         compose.onNodeWithText("Começar").performClick()
-        compose.mainClock.advanceTimeBy(430)
+        compose.mainClock.advanceTimeBy(500)
         snap("landing-to-login")
-        compose.mainClock.advanceTimeBy(2000)
-        compose.onNodeWithText("Pode entrar.").assertIsDisplayed()
-        compose.onNodeWithText("Começar").assertDoesNotExist()
-    }
-
-    @Test
-    fun doorOpensWhileSigningIn() {
-        compose.setContent {
-            EntryScreen(atLogin = true, signingIn = true, error = null, onStart = {}, onBack = {}, onGoogle = {}, onSkip = null)
-        }
-        snap("login-opening")
+        compose.mainClock.advanceTimeBy(3000)
+        snap("login-dusk")
     }
 
     @Test

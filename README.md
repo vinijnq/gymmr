@@ -36,9 +36,9 @@ Ainda não existe servidor: o token do Google só é lido no celular. Quando exi
 
 ## Identidade
 
-- A abertura é a academia vista da rua (`entry/GymBuilding.kt`): fachada amarela e gente em pixel em cada janela. O login é a porta.
+- Na abertura e no login a paisagem vai de ponta a ponta, com alguém treinando nela (`ui/Stage.kt`). Pixel só na arte: texto, logo, botões e barras são lisos.
 - Dentro do app a interface é preta, branca e cinza. **Cor só vem das cenas.**
-- O logo são degraus subindo.
+- O logo são degraus subindo até o sol.
 - Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
 
