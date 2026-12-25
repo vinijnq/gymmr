@@ -78,7 +78,7 @@ cp .env.example .env    # preenche a chave da Mistral, o segredo da sessão e os
 docker compose up
 ```
 
-Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 ## Perfil e academia
 
