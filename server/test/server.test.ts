@@ -1,0 +1,163 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { websocket } from "@hono/bun";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createApp } from "../src/app";
+import { type Config, readConfig } from "../src/config";
+import { Quota } from "../src/quota";
+import { Sessions } from "../src/session";
+
+type Seen = { path: string; key: string | null; body?: any };
+let seen: Seen[] = [];
+let status = 200;
+
+/** Plays the part of Mistral. */
+const mistral = Bun.serve({
+  port: 0,
+  async fetch(request, server) {
+    const { pathname, search } = new URL(request.url);
+    const key = request.headers.get("authorization");
+    if (pathname.endsWith("/realtime")) {
+      seen.push({ path: pathname + search, key });
+      return server.upgrade(request) ? undefined : new Response(null, { status: 400 });
+    }
+    seen.push({ path: pathname, key, body: await request.json() });
+    return new Response('data: {"ok":true}\n\ndata: [DONE]\n\n', { status });
+  },
+  websocket: {
+    open: (ws) => void ws.send('{"type":"session.created"}'),
+    message: (ws, message) => void ws.send(`echo:${message}`),
+  },
+});
+
+const env = {
+  MISTRAL_API_KEY: "secret-key",
+  SESSION_SECRET: "x".repeat(32),
+  DEV_LOGIN: "true",
+  GOOGLE_WEB_CLIENT_ID: "gymmr-web",
+  MISTRAL_URL: mistral.url.origin,
+};
+const servers: ReturnType<typeof Bun.serve>[] = [];
+function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
+  const config = readConfig({ ...env, ...changes });
+  const server = Bun.serve({ port: 0, fetch: createApp(config, sessions).fetch, websocket });
+  servers.push(server);
+  return server.url.origin;
+}
+
+let api: string;
+let token: string;
+const post = (url: string, body: unknown, bearer?: string) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(bearer && { authorization: `Bearer ${bearer}` }) },
+    body: JSON.stringify(body),
+  });
+const devToken = async (url: string) => ((await (await post(`${url}/v1/session`, { dev: true })).json()) as { token: string }).token;
+const chat = { messages: [{ role: "user", content: "oi" }], response_format: { type: "json_schema" } };
+
+beforeAll(async () => {
+  api = start();
+  token = await devToken(api);
+});
+beforeEach(() => {
+  seen = [];
+  status = 200;
+});
+afterAll(() => [mistral, ...servers].forEach((server) => server.stop(true)));
+
+test("nothing goes through without a session", async () => {
+  expect((await post(`${api}/v1/chat/completions`, chat)).status).toBe(401);
+  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "voice_480" }, "made-up")).status).toBe(401);
+  expect((await fetch(`${api}/v1/audio/transcriptions/realtime`)).status).toBe(401);
+  expect(seen).toEqual([]);
+});
+
+test("dev login only exists when it is turned on", async () => {
+  expect((await post(`${start({ DEV_LOGIN: "false" })}/v1/session`, { dev: true })).status).toBe(401);
+});
+
+test("a Google token opens a session only if it was made for this app", async () => {
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: "RS256" }] });
+  const url = start({}, new Sessions(readConfig(env), keys));
+  const google = (audience: string) =>
+    new SignJWT().setProtectedHeader({ alg: "RS256" }).setSubject("42").setAudience(audience)
+      .setIssuer("https://accounts.google.com").setExpirationTime("1h").sign(privateKey);
+
+  expect((await post(`${url}/v1/session`, { googleIdToken: await google("another-app") })).status).toBe(401);
+  const opened = await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web") });
+  const session = ((await opened.json()) as { token: string }).token;
+  expect((await post(`${url}/v1/chat/completions`, chat, session)).status).toBe(200);
+});
+
+test("the server picks the model, not the phone", async () => {
+  const answer = await post(`${api}/v1/chat/completions`, { ...chat, model: "mistral-large-4", max_tokens: 1e6, tools: [{}] }, token);
+  expect(await answer.text()).toContain("[DONE]");
+  expect(seen[0]?.key).toBe("Bearer secret-key");
+  expect(seen[0]?.body).toEqual({ ...chat, model: "mistral-5-nano", reasoning_effort: "low", max_tokens: 3000, stream: true });
+});
+
+test("speech is short, in Portuguese and in a preset voice", async () => {
+  expect((await post(`${api}/v1/audio/speech`, { input: "a".repeat(701), voice_id: "voice_480" }, token)).status).toBe(400);
+  expect((await post(`${api}/v1/audio/speech`, { input: "oi", voice_id: "someone-elses" }, token)).status).toBe(400);
+  await post(`${api}/v1/audio/speech`, { input: "Bora", voice_id: "voice_480" }, token);
+  expect(seen[0]?.body).toMatchObject({ model: "voxtral-mini-tts-3-1", language: "pt", response_format: "pcm" });
+});
+
+test("quotas run out", async () => {
+  const url = start({ DAILY_TURNS: "2" });
+  const session = await devToken(url);
+  const statuses = [];
+  for (let i = 0; i < 3; i++) statuses.push((await post(`${url}/v1/chat/completions`, chat, session)).status);
+  expect(statuses).toEqual([200, 200, 429]);
+});
+
+test("a quota starts over the next day", () => {
+  let day = "2027-01-01";
+  const quota = new Quota(1, () => day);
+  expect([quota.take("a", 1), quota.take("a", 1), quota.take("b", 1)]).toEqual([true, false, true]);
+  day = "2027-01-02";
+  expect(quota.take("a", 1)).toBe(true);
+});
+
+test("Mistral's errors do not leak", async () => {
+  status = 401;
+  const answer = await post(`${api}/v1/chat/completions`, chat, token);
+  expect(answer.status).toBe(502);
+  expect(await answer.json()).toEqual({ error: "upstream" });
+});
+
+test("listening relays both ways and keeps what came before Mistral answered", async () => {
+  const phone = new WebSocket(`${api.replace("http", "ws")}/v1/audio/transcriptions/realtime`, {
+    headers: { authorization: `Bearer ${token}` },
+  } as never);
+  const got: string[] = [];
+  await new Promise<void>((resolve, reject) => {
+    phone.onopen = () => phone.send('{"type":"session.update"}');
+    phone.onmessage = (event) => got.push(event.data) === 2 && resolve();
+    phone.onerror = reject;
+  });
+  phone.close();
+  expect(got.sort()).toEqual(['echo:{"type":"session.update"}', '{"type":"session.created"}'].sort());
+  expect(seen[0]).toEqual({
+    path: "/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1",
+    key: "Bearer secret-key",
+  });
+});
+
+test("listening stops when the seconds run out", async () => {
+  const url = start({ DAILY_LISTEN_SECONDS: "1" });
+  const phone = new WebSocket(`${url.replace("http", "ws")}/v1/audio/transcriptions/realtime`, {
+    headers: { authorization: `Bearer ${await devToken(url)}` },
+  } as never);
+  const second = JSON.stringify({ type: "input_audio.append", audio: Buffer.alloc(32_000).toString("base64") });
+  const code = await new Promise((resolve) => {
+    phone.onopen = () => [second, second, second].forEach((message) => phone.send(message));
+    phone.onclose = (event) => resolve(event.code);
+  });
+  expect(code).toBe(1013);
+});
+
+test("a missing key is caught at the start", () => {
+  expect(() => readConfig({ ...env, MISTRAL_API_KEY: "" })).toThrow("MISTRAL_API_KEY");
+});
