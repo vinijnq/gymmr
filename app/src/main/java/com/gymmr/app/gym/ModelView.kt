@@ -115,8 +115,9 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
         modifier = modifier.drawBehind {
             // The shadow lies on the floor under the model, so it is laid there in perspective and turns with it.
             val here = studio ?: return@drawBehind
-            val picture = here.shadow?.picture ?: return@drawBehind
+            // Read first: it is what changes every frame, and what asks for this to be drawn again.
             val floor = here.floor ?: return@drawBehind
+            val picture = here.shadow?.picture ?: return@drawBehind
             val w = picture.width.toFloat()
             val h = picture.height.toFloat()
             warp.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, floor, 0, 4)
