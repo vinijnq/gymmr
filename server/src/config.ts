@@ -3,6 +3,19 @@ import { z } from "zod";
 const flag = z.enum(["true", "false"]).default("false").transform((value) => value === "true");
 const quota = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
+// Firebase's service account file, as it is or in base64 so that it fits on one line of an .env.
+const serviceAccount = z
+  .string()
+  .transform((text, ctx) => {
+    try {
+      return JSON.parse(text.trim().startsWith("{") ? text : Buffer.from(text, "base64").toString("utf8"));
+    } catch {
+      ctx.addIssue("is not the service account's JSON, nor that in base64");
+      return z.NEVER;
+    }
+  })
+  .pipe(z.object({ project_id: z.string(), client_email: z.string(), private_key: z.string(), token_uri: z.url() }));
+
 const Env = z.object({
   MISTRAL_API_KEY: z.string().min(1),
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
@@ -13,6 +26,12 @@ const Env = z.object({
     .string()
     .default("")
     .transform((list) => new Set(list.split(",").map((email) => email.trim().toLowerCase()).filter(Boolean))),
+  // Push notifications. Without the account they are off.
+  FCM_SERVICE_ACCOUNT: serviceAccount.optional(),
+  FCM_URL: z.url().default("https://fcm.googleapis.com"),
+  // Whoever has it can send a notification to every phone.
+  PUSH_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`").optional(),
+  PUSH_FILE: z.string().default("data/push-tokens.json"),
   PORT: z.coerce.number().default(8787),
   MISTRAL_URL: z.url().default("https://api.mistral.ai"),
   // Per person and per day. An onboarding takes around 15 turns, 3 thousand characters and 5 minutes.

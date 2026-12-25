@@ -11,6 +11,9 @@ val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
+// Firebase's own file, which is not committed: CI writes it from a secret. Without it there is no push.
+val googleServices = providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.orNull
+
 android {
     namespace = "com.gymmr.app"
     compileSdk {
@@ -36,6 +39,20 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${setting("google.webClientId")}\"")
         buildConfigField("String", "SERVER_URL", "\"${setting("server.url")}\"")
         buildConfigField("String", "MISTRAL_TEST_KEY", "\"\"")
+
+        // The same strings Google's Gradle plugin would make, from which Firebase starts by itself.
+        if (googleServices != null) {
+            val json = groovy.json.JsonSlurper().parseText(googleServices) as Map<*, *>
+            val project = json["project_info"] as Map<*, *>
+            val client = (json["client"] as List<*>).map { it as Map<*, *> }.first {
+                val info = (it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>
+                info["package_name"] == applicationId
+            }
+            resValue("string", "google_app_id", (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String)
+            resValue("string", "google_api_key", ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String)
+            resValue("string", "gcm_defaultSenderId", project["project_number"] as String)
+            resValue("string", "project_id", project["project_id"] as String)
+        }
     }
 
     buildTypes {
@@ -49,6 +66,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     testOptions {
@@ -78,6 +96,8 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.filament.utils)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))

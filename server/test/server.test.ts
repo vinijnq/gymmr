@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { websocket } from "@hono/bun";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "../src/app";
 import { type Config, readConfig } from "../src/config";
 import { Quota } from "../src/quota";
@@ -191,6 +194,51 @@ test("listening stops when the seconds run out", async () => {
     phone.onclose = (event) => resolve(event.code);
   });
   expect(code).toBe(1013);
+});
+
+test("a notification reaches the phones that registered, for whoever has the secret", async () => {
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
+  const sent: any[] = [];
+  const google = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      if (new URL(request.url).pathname === "/token") return Response.json({ access_token: "for-fcm" });
+      const { message } = (await request.json()) as { message: { token: string } };
+      sent.push([request.headers.get("authorization"), message]);
+      return new Response(null, { status: message.token === "gone" ? 404 : 200 });
+    },
+  });
+  servers.push(google);
+  const account = {
+    project_id: "gymmr", client_email: "push@example.com", private_key: await exportPKCS8(privateKey),
+    token_uri: `${google.url.origin}/token`,
+  };
+  const file = join(mkdtempSync(join(tmpdir(), "push-")), "phones.json");
+  const changes = {
+    FCM_SERVICE_ACCOUNT: Buffer.from(JSON.stringify(account)).toString("base64"),
+    FCM_URL: google.url.origin, PUSH_SECRET: "s".repeat(32), PUSH_FILE: file,
+  };
+  const url = start(changes);
+  const session = await devToken(url);
+
+  expect((await post(`${url}/v1/push/token`, { token: "phone" })).status).toBe(401);
+  for (const phone of ["phone", "gone", "phone"]) await post(`${url}/v1/push/token`, { token: phone }, session);
+  const notice = { title: "Treino", body: "Bora" };
+  expect((await post(`${url}/push/send`, notice, "wrong")).status).toBe(401);
+  expect((await post(`${url}/push/send`, notice, session)).status).toBe(401);
+
+  // A restart keeps the phones, and an address that Firebase no longer knows is dropped.
+  const after = start(changes);
+  const send = async () => (await post(`${after}/push/send`, notice, "s".repeat(32))).json();
+  expect(await send()).toEqual({ sent: 1, failed: 1 });
+  expect(await send()).toEqual({ sent: 1, failed: 0 });
+  expect(sent[0][0]).toBe("Bearer for-fcm");
+  expect(sent[0][1].notification).toEqual(notice);
+});
+
+test("push is off without an account", async () => {
+  expect((await post(`${api}/v1/push/token`, { token: "phone" }, token)).status).toBe(503);
+  expect((await post(`${api}/push/send`, { title: "a", body: "b" }, "s".repeat(32))).status).toBe(401);
 });
 
 test("a missing key is caught at the start", () => {

@@ -2,7 +2,9 @@ import { upgradeWebSocket } from "@hono/bun";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { timingSafeEqual } from "node:crypto";
 import type { Config } from "./config";
+import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
 
@@ -14,6 +16,14 @@ const MAX_REPLY_TOKENS = 3000;
 const MAX_LISTEN_SECONDS = 180;
 /** 16 kHz, 16 bits, one channel. */
 const AUDIO_BYTES_PER_SECOND = 32_000;
+
+const Phone = z.object({ token: z.string().min(1).max(4096) });
+const Notice = z.object({ title: z.string().min(1).max(100), body: z.string().min(1).max(500) });
+
+function same(given: string, secret: string) {
+  const [a, b] = [Buffer.from(given), Buffer.from(secret)];
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 const Login = z.union([z.object({ googleIdToken: z.string() }), z.object({ dev: z.literal(true) })]);
 
@@ -32,6 +42,7 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
+  const push = new Push(config);
 
   const app = new Hono<{ Variables: { person: string } }>();
 
@@ -53,12 +64,30 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     return token ? c.json({ token }) : c.json({ error: "unauthorized" }, 401);
   });
 
+  // Outside /v1: whoever sends has the secret, not a session.
+  app.post("/push/send", async (c) => {
+    const given = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    if (!config.PUSH_SECRET || !given || !same(given, config.PUSH_SECRET)) return c.json({ error: "unauthorized" }, 401);
+    if (!push.on) return c.json({ error: "push_off" }, 503);
+    const notice = Notice.safeParse(await c.req.json().catch(() => null));
+    if (!notice.success) return c.json({ error: "bad_request" }, 400);
+    return c.json(await push.send(notice.data.title, notice.data.body));
+  });
+
   app.use("/v1/*", async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     const person = token && (await sessions.person(token));
     if (!person) return c.json({ error: "unauthorized" }, 401);
     c.set("person", person);
     await next();
+  });
+
+  app.post("/v1/push/token", async (c) => {
+    if (!push.on) return c.json({ error: "push_off" }, 503);
+    const phone = Phone.safeParse(await c.req.json().catch(() => null));
+    if (!phone.success) return c.json({ error: "bad_request" }, 400);
+    push.register(phone.data.token, c.var.person);
+    return c.json({ ok: true });
   });
 
   /** Sends a request on and streams the answer back as it comes. */
