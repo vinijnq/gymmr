@@ -3,6 +3,10 @@ package com.gymmr.app.gym
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
@@ -14,10 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.gymmr.app.BuildConfig
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.IndirectLight
@@ -29,6 +35,7 @@ import com.google.android.filament.utils.IBLPrefilterContext
 import com.google.android.filament.utils.Manipulator
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
+import com.gymmr.app.BuildConfig
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -41,6 +48,11 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Whether this phone can draw in 3D. Finding out loads the renderer, so it only happens once. */
 private val canRender: Boolean by lazy {
@@ -89,6 +101,8 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
     if (!attempt.allowed) return
     val shown by rememberUpdatedState(onShown)
     var studio by remember { mutableStateOf<Studio?>(null) }
+    val warp = remember { Matrix() }
+    val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
 
     AndroidView(
         factory = { context ->
@@ -98,7 +112,16 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
                 studio = Studio(it, nudge)
             }
         },
-        modifier = modifier,
+        modifier = modifier.drawBehind {
+            // The shadow lies on the floor under the model, so it is laid there in perspective and turns with it.
+            val here = studio ?: return@drawBehind
+            val picture = here.shadow?.picture ?: return@drawBehind
+            val floor = here.floor ?: return@drawBehind
+            val w = picture.width.toFloat()
+            val h = picture.height.toFloat()
+            warp.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, floor, 0, 4)
+            drawIntoCanvas { it.nativeCanvas.drawBitmap(picture, warp, paint) }
+        },
         onRelease = {
             studio?.close()
             studio = null
@@ -114,8 +137,9 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
     }
     LaunchedEffect(here, item) {
         shown(false)
-        val model = withContext(Dispatchers.IO) { assets.model(item) } ?: return@LaunchedEffect
-        here.show(model, item.turn)
+        val (model, shadow) = withContext(Dispatchers.IO) { assets.model(item) to assets.shadow(item) }
+        if (model == null) return@LaunchedEffect
+        here.show(model, item.turn, shadow)
         // Really drawn, not just asked for: shaders compile with the first frames.
         here.drawn(3)
         shown(true)
@@ -128,6 +152,22 @@ private fun AssetManager.model(item: Equipment): ByteBuffer? = try {
     ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
 } catch (e: IOException) {
     Log.e("ModelView", "No model for $item", e)
+    null
+}
+
+/**
+ * A picture of the shadow under a model, and the square of floor it covers, in the model's own meters.
+ * `art/shadows.mjs` makes both.
+ */
+internal class Shadow(val picture: Bitmap, val x: Float, val floor: Float, val z: Float, val half: Float)
+
+internal fun AssetManager.shadow(item: Equipment): Shadow? = try {
+    val squares = open("equipment/shadows.json").use { it.reader().readText() }
+    val (x, floor, z, half) = Json.parseToJsonElement(squares).jsonObject.getValue(item.model).jsonArray.map { it.jsonPrimitive.float }
+    val picture = open("equipment/${item.model}_shadow.png").use { BitmapFactory.decodeStream(it) }
+    picture?.let { Shadow(it, x, floor, z, half) }
+} catch (e: IOException) {
+    Log.e("ModelView", "No shadow for $item", e)
     null
 }
 
@@ -148,6 +188,13 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
     private var start = 0L
     private var turn = 0f
     private var rendered = 0
+
+    var shadow: Shadow? = null
+        private set
+
+    /** Where the four corners of the shadow's square fall on the screen, as x and y in turn. */
+    var floor by mutableStateOf<FloatArray?>(null)
+        private set
 
     init {
         viewer.cameraFocalLength = FOCAL_LENGTH
@@ -214,8 +261,10 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
         return result
     }
 
-    fun show(model: ByteBuffer, turn: Float) {
+    fun show(model: ByteBuffer, turn: Float, shadow: Shadow?) {
         this.turn = turn
+        this.shadow = shadow
+        floor = null
         start = System.nanoTime()
         viewer.loadModelGlb(model)
         place()
@@ -269,6 +318,27 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
             -(c * center[0] + s * center[2]), -scale * center[1], s * center[0] - c * center[2], 1f,
         )
         engine.transformManager.run { setTransform(getInstance(asset.root), transform) }
+        shadow?.let { floor = onScreen(it, center, c, s, scale) }
+    }
+
+    /**
+     * Where the shadow's square ends up, seen by the same camera as the model: orbiting [DISTANCE] away,
+     * [TILT] up and looking at the middle. [c] and [s] are the turn, already scaled.
+     */
+    private fun onScreen(cast: Shadow, center: FloatArray, c: Float, s: Float, scale: Float): FloatArray {
+        val focal = view.height / 2f * FOCAL_LENGTH / HALF_SENSOR
+        val y = scale * (cast.floor - center[1])
+        val out = FloatArray(8)
+        Corners.forEachIndexed { i, (cornerX, cornerZ) ->
+            val dx = cast.x + cornerX * cast.half - center[0]
+            val dz = cast.z + cornerZ * cast.half - center[2]
+            val x = c * dx + s * dz
+            val z = -s * dx + c * dz
+            val depth = DISTANCE - y * sin(TILT) - z * cos(TILT)
+            out[i * 2] = view.width / 2f + x / depth * focal
+            out[i * 2 + 1] = view.height / 2f - (y * cos(TILT) - z * sin(TILT)) / depth * focal
+        }
+        return out
     }
 
     /**
@@ -294,5 +364,8 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
         /** How far it turns to each side, and how long going there and back takes. */
         const val SWING = 32f
         const val SWING_SECONDS = 9f
+
+        /** In the order of the picture's corners, going round from its top left. */
+        val Corners = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)
     }
 }

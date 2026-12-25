@@ -68,7 +68,7 @@ Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` e `server
 - Tudo fica no celular, separado por conta. "Apagar meus dados" está no menu da conta.
 - Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também.
 
-Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
+Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, a sombra do 3D sai de `art/shadows.mjs`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
 
 ## Identidade
 

@@ -27,10 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -118,15 +114,7 @@ private fun EquipmentCard(
             if (live) {
                 ModelView(
                     item, nudge, onShown = { turning = it },
-                    Modifier.fillMaxSize().graphicsLayer { alpha = model }.drawBehind {
-                        // The floor under the model. The pictures come with their own.
-                        val wide = Size(size.width * 0.8f, size.height * 0.16f)
-                        val center = Offset(size.width / 2, size.height * 0.84f)
-                        drawOval(
-                            Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent), center, wide.width / 2),
-                            Offset(center.x - wide.width / 2, center.y - wide.height / 2), wide,
-                        )
-                    },
+                    Modifier.fillMaxSize().graphicsLayer { alpha = model },
                 )
             }
             stamps()
