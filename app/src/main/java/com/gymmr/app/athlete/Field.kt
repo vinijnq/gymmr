@@ -56,9 +56,11 @@ enum class Clearance(override val label: String) : Option {
     Cleared("Liberado"), WithLimits("Liberado com restrição"), NotChecked("Não passou por médico"), NeedsDoctor("Precisa passar no médico"),
 }
 
+/** What can be trained on its own. Names are stored, and each one is a group of pieces on the figure (see body/Body.kt). */
 enum class Muscle(override val label: String) : Option {
     Chest("Peito"), Back("Costas"), Shoulders("Ombros"), Biceps("Bíceps"), Triceps("Tríceps"), Abs("Abdômen"),
     Glutes("Glúteos"), Quads("Quadríceps"), Hamstrings("Posterior"), Calves("Panturrilha"),
+    Traps("Trapézio"), Forearms("Antebraço"), Obliques("Oblíquos"), LowerBack("Lombar"), Adductors("Adutores"),
 }
 
 enum class Cooks(override val label: String) : Option { Always("Cozinha sempre"), Sometimes("Cozinha às vezes"), Never("Não cozinha") }
