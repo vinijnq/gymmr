@@ -319,7 +319,7 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia, e ela pode guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo deste celular quando quiser.",
+                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia, e ela pode guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo quando quiser.",
                 style = Type.Small,
             )
         }

@@ -530,7 +530,7 @@ class OnboardingTest {
         open()
         tapLabel("Conta de Rafa Lima")
         tap("Apagar meus dados")
-        tap("Apagar perfil, conversa e academia?")
+        tap("Apagar tudo, aqui e no servidor?")
         compose.onNodeWithText("Rafa, o que tu quer da academia?").assertIsDisplayed()
         assertFalse(saved.profile.has(Fields.Age))
         assertFalse(saved.gym.saved)

@@ -30,12 +30,21 @@ export class Push {
     this.save();
   }
 
-  async send(title: string, body: string): Promise<{ sent: number; failed: number }> {
+  /** Drops the phones of somebody who erased everything. */
+  forget(person: string) {
+    for (const [token, whose] of [...this.phones]) if (whose === person) this.phones.delete(token);
+    this.save();
+  }
+
+  /** @param to one person, or everybody. */
+  async send(title: string, body: string, to?: string): Promise<{ sent: number; failed: number }> {
+    if (!this.on) return { sent: 0, failed: 0 };
     const account = this.config.FCM_SERVICE_ACCOUNT!;
     const bearer = await this.accessToken();
     let sent = 0;
     let failed = 0;
-    for (const token of [...this.phones.keys()]) {
+    for (const [token, person] of [...this.phones]) {
+      if (to !== undefined && person !== to) continue;
       const answer = await fetch(`${this.config.FCM_URL}/v1/projects/${account.project_id}/messages:send`, {
         method: "POST",
         headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },

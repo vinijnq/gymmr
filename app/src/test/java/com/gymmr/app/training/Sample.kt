@@ -1,0 +1,118 @@
+package com.gymmr.app.training
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Muscle
+import com.gymmr.app.athlete.Profile
+import com.gymmr.app.athlete.Sex
+import com.gymmr.app.gym.Equipment
+import com.gymmr.app.gym.Gym
+import com.gymmr.app.gym.Has
+import java.io.File
+import java.time.LocalDate
+
+/** Somebody in the second week of a plan, for tests and pictures. */
+object Sample {
+    /** A Wednesday, which has the legs. */
+    val Day: LocalDate = LocalDate.of(2026, 3, 11)
+    val Gym = Equipment.entries.fold(Gym(name = "Academia do bairro", saved = true)) { gym, item -> gym.with(item, Has.Yes) }
+    val Athlete = Profile().with(Fields.SexField, Sex.Male).with(Fields.TimesPerWeek, 4.0).with(Fields.Minutes, 60.0).with(Fields.Weight, 78.0)
+
+    private fun item(id: String, sets: Int, reps: Int, kg: Double, light: Double, why: String, vararg swaps: Swap, essential: Boolean = true, rest: Int = 90) =
+        Item(id, sets, reps, kg, light, rest, essential, why, swaps.toList())
+
+    private fun push(kg: Double) = listOf(
+        item("bench-press", 4, 8, kg, 55.0, "Fechou quatro de oito com 60\u00A0kg achando fácil, então sobe.", Swap("db-bench-press", 24.0), rest = 120),
+        item("incline-db-press", 3, 10, 22.0, 18.0, "Mantém até sair redondo.", Swap("incline-bench-press", 45.0)),
+        item("cable-fly", 3, 12, 12.5, 10.0, "Leve e controlado, pra fechar o peito.", essential = false),
+        item("tricep-pushdown", 4, 12, 27.5, 22.5, "Sobe quando fechar as quatro.", Swap("skull-crusher", 25.0)),
+    )
+
+    private val pull = listOf(
+        item("lat-pulldown", 4, 10, 55.0, 47.5, "Fechou 52,5\u00A0kg sobrando repetição.", Swap("pull-up", 0.0)),
+        item("barbell-row", 4, 10, 50.0, 44.0, "Mesma carga, com o tronco mais firme.", Swap("single-arm-db-row", 24.0)),
+        item("barbell-curl", 3, 10, 26.0, 22.0, "Sobe 2\u00A0kg.", essential = false),
+    )
+    private val legs = listOf(
+        item("squat", 4, 8, 80.0, 70.0, "Duas semanas sobrando com 76\u00A0kg.", Swap("leg-press", 150.0), rest = 150),
+        item("leg-press", 4, 12, 160.0, 140.0, "Mantém, o agachamento já subiu."),
+        item("leg-curl", 3, 12, 40.0, 35.0, "Atrás da coxa pra equilibrar."),
+        item("dumbbell-calf-raise", 4, 15, 22.0, 18.0, "Segura embaixo um segundo.", essential = false),
+    )
+
+    private fun week(start: LocalDate, number: Int) = Week(
+        number, start.plusWeeks(number - 1L).toString(),
+        listOf("Achar as cargas", "Subir onde sobrou", "Semana mais forte", "Aliviar e fechar bem")[number - 1],
+        "Semana passada tu fechou os quatro treinos e o agachamento sobrou. Subi a perna e deixei o ombro igual.".takeIf { number == 2 },
+        listOf(
+            Workout("w$number-0", 0, "Peito e tríceps", "Peito primeiro, que é tua prioridade.", 55, push(if (number == 1) 60.0 else 62.0)),
+            Workout("w$number-1", 1, "Costas e bíceps", "Puxada depois de um dia empurrando.", 50, pull),
+            Workout("w$number-2", 2, "Perna completa", "Dia de perna longe do outro treino pesado.", 65, legs),
+            Workout("w$number-4", 4, "Peito e tríceps leve", "Segunda dose de peito, com menos carga.", 50, push(56.0)),
+        ),
+    )
+
+    private fun log(id: String, workout: Workout, week: Week, less: Double) = Log(
+        id, workout.id, week.start, LocalDate.parse(week.start).plusDays(workout.day.toLong()).toString(), workout.title, 58, End.Done,
+        workout.items.map { Entry(it.id, Planned(it.sets, it.reps, it.kg), List(it.sets) { _ -> DoneSet((it.kg - less).coerceAtLeast(0.0), it.reps, Feel.Easy) }) },
+    )
+
+    fun month(day: LocalDate = Day): Month {
+        val start = monday(day).minusWeeks(1)
+        return Month("m2", 2, start.toString(), "Base forte", "Quatro treinos por semana, com peito e perna duas vezes, porque é onde tu quer crescer.", (1..4).map { week(start, it) })
+    }
+
+    private val Review = Review(
+        "Tu fechou 14 de 16 treinos. O peito e o quadríceps foram os que mais subiram. As costas ficaram paradas, então no mês novo elas vêm primeiro.",
+        14, 16,
+        listOf(
+            Evolution(Muscle.Chest, 46.0, 38.0, 24_000.0, 8.4), Evolution(Muscle.Quads, 40.0, 40.0, 41_000.0, 6.1), Evolution(Muscle.Triceps, 38.5, 30.0, 9_000.0, 4.0),
+            Evolution(Muscle.Back, 32.0, 30.0, 20_000.0, 0.0), Evolution(Muscle.Hamstrings, 18.0, 12.0, 8_000.0, 3.2), Evolution(Muscle.Calves, 16.0, 0.0, 6_000.0, null),
+        ),
+    )
+
+    /** @param doneToday whether today's workout is over too. */
+    fun book(day: LocalDate = Day, doneToday: Boolean = false): Book {
+        val month = month(day)
+        val (first, second) = month.weeks
+        val before = month.copy(id = "m1", number = 1, start = LocalDate.parse(month.start).minusWeeks(4).toString(), title = "Começo", review = Review)
+        val logs = first.workouts.map { log("a${it.day}", it, first, less = 4.0) } +
+            second.workouts.filter { it.day < day.dayOfWeek.value - 1 || (doneToday && it.day == day.dayOfWeek.value - 1) }.map { log("b${it.day}", it, second, less = 0.0) }
+        return Book(agreed = true, months = listOf(month, before), logs = logs)
+    }
+
+    fun session(day: LocalDate = Day, workout: Int = 2, now: Long = System.currentTimeMillis()): Session {
+        val week = month(day).weeks[1]
+        return Session.of(week.workouts[workout], week, day, now - 12 * 60_000)
+    }
+
+    /**
+     * Drawings made here, so that no picture in the repository has RepDB's art in it: its licence does not
+     * allow that, and the real ones only come from the server.
+     */
+    fun drawStandIns(context: Context, frames: Int = 9) {
+        val folder = File(context.noBackupFilesDir, "exercises").apply { mkdirs() }
+        val strip = Bitmap.createBitmap(FRAME * frames, FRAME, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(strip)
+        fun box(frame: Int, color: Long, left: Int, top: Int, right: Int, bottom: Int) =
+            canvas.drawRect(frame * FRAME + left.toFloat(), top.toFloat(), frame * FRAME + right.toFloat(), bottom.toFloat(), Paint().apply { this.color = color.toInt() })
+        repeat(frames) { frame ->
+            val lift = 34 * frame / (frames - 1).coerceAtLeast(1)
+            box(frame, 0xFF5B4468, 34, 116, 94, 120)
+            for (x in listOf(50, 68)) { box(frame, 0xFFF2B48A, x, 84, x + 10, 112); box(frame, 0xFFFFF3DC, x - 2, 112, x + 14, 117) }
+            box(frame, 0xFF5A2F6B, 48, 74, 80, 92)
+            box(frame, 0xFFFF9D5C, 48, 44, 80, 76); box(frame, 0xFFD9703F, 74, 44, 80, 76)
+            box(frame, 0xFFF2B48A, 56, 24, 72, 42); box(frame, 0xFF4A2230, 55, 20, 73, 28)
+            for (x in listOf(38, 82)) box(frame, 0xFFF2B48A, x, minOf(48, 66 - lift), x + 8, maxOf(56, 72 - lift))
+            box(frame, 0xFFA796B8, 14, 66 - lift, 114, 70 - lift)
+            for (x in listOf(14, 106)) box(frame, 0xFF55466B, x, 54 - lift, x + 8, 82 - lift)
+        }
+        Catalog.of(context).exercises.forEach { exercise -> File(folder, "${exercise.id}.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // Robolectric's own graphics only find Java's classes if the first picture is read on this thread.
+        BitmapFactory.decodeFile(File(folder, "squat.png").path)
+    }
+}

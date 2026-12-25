@@ -1,0 +1,97 @@
+import { Database } from "bun:sqlite";
+import { chmodSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import type { Athlete, Log, Month } from "./data";
+import type { MuscleWeek } from "./numbers";
+
+/**
+ * What each account has here: profile, gym, plans, workouts and how every muscle has been doing. It is about
+ * people's health, so every question to the database names whose it is, nothing of it is ever logged, and
+ * erasing leaves nothing behind.
+ */
+export class Store {
+  private readonly db: Database;
+
+  constructor(file: string) {
+    if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
+    this.db = new Database(file, { create: true, strict: true });
+    if (file !== ":memory:") chmodSync(file, 0o600);
+    // `secure_delete` writes over what is erased, instead of only forgetting where it was.
+    this.db.run("PRAGMA journal_mode = WAL");
+    this.db.run("PRAGMA secure_delete = ON");
+    this.db.run(`CREATE TABLE IF NOT EXISTS athlete (person TEXT PRIMARY KEY, body TEXT NOT NULL, planned TEXT NOT NULL DEFAULT '')`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS month (person TEXT NOT NULL, number INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, number))`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS workout (person TEXT NOT NULL, id TEXT NOT NULL, week TEXT NOT NULL, day TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, id))`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS muscle_week (
+      person TEXT NOT NULL, week TEXT NOT NULL, muscle TEXT NOT NULL, sets REAL NOT NULL, volume REAL NOT NULL,
+      exercise TEXT, best REAL, PRIMARY KEY (person, week, muscle))`);
+  }
+
+  athlete(person: string): Athlete | null {
+    const row = this.db.query<{ body: string }, [string]>("SELECT body FROM athlete WHERE person = ?").get(person);
+    return row && JSON.parse(row.body);
+  }
+
+  saveAthlete(person: string, athlete: Athlete) {
+    this.db.query("INSERT INTO athlete (person, body) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET body = excluded.body").run(person, JSON.stringify(athlete));
+  }
+
+  /** Everybody with a profile, and the Monday of the last week that was planned for them. */
+  people(): { person: string; planned: string }[] {
+    return this.db.query<{ person: string; planned: string }, []>("SELECT person, planned FROM athlete").all();
+  }
+
+  markPlanned(person: string, week: string) {
+    this.db.query("UPDATE athlete SET planned = ? WHERE person = ?").run(week, person);
+  }
+
+  /** The newest first. */
+  months(person: string): Month[] {
+    return this.db.query<{ body: string }, [string]>("SELECT body FROM month WHERE person = ? ORDER BY number DESC").all(person).map((row) => JSON.parse(row.body));
+  }
+
+  saveMonth(person: string, month: Month) {
+    this.db.query("INSERT INTO month (person, number, body) VALUES (?, ?, ?) ON CONFLICT (person, number) DO UPDATE SET body = excluded.body")
+      .run(person, month.number, JSON.stringify(month));
+  }
+
+  /** From the oldest on. */
+  logs(person: string, since = ""): Log[] {
+    return this.db.query<{ body: string }, [string, string]>("SELECT body FROM workout WHERE person = ? AND day >= ? ORDER BY day, rowid").all(person, since)
+      .map((row) => JSON.parse(row.body));
+  }
+
+  /** Saving the same workout again replaces it, so the phone may send it as often as it takes. */
+  saveLog(person: string, log: Log) {
+    this.db.query(`INSERT INTO workout (person, id, week, day, body) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (person, id) DO UPDATE SET week = excluded.week, day = excluded.day, body = excluded.body`)
+      .run(person, log.id, log.week, log.day, JSON.stringify(log));
+  }
+
+  saveMuscles(person: string, week: string, muscles: MuscleWeek[]) {
+    this.db.transaction(() => {
+      this.db.query("DELETE FROM muscle_week WHERE person = ? AND week = ?").run(person, week);
+      for (const one of muscles) {
+        this.db.query("INSERT INTO muscle_week (person, week, muscle, sets, volume, exercise, best) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .run(person, week, one.muscle, one.sets, one.volume, one.exercise, one.best);
+      }
+    })();
+  }
+
+  muscles(person: string): (MuscleWeek & { week: string })[] {
+    return this.db.query<MuscleWeek & { week: string }, [string]>(
+      "SELECT week, muscle, sets, volume, exercise, best FROM muscle_week WHERE person = ? ORDER BY week, muscle").all(person);
+  }
+
+  erase(person: string) {
+    this.db.transaction(() => {
+      for (const table of ["athlete", "month", "workout", "muscle_week"]) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
+    })();
+    // The log of changes still has what was erased until it is folded in.
+    this.db.run("PRAGMA wal_checkpoint(TRUNCATE)");
+  }
+
+  close() {
+    this.db.close();
+  }
+}

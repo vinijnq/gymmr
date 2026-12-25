@@ -55,6 +55,9 @@ interface Door {
 
     /** @throws IOException if there is no way to get one. */
     suspend fun token(): String
+
+    /** The token was turned down, so the next one has to be new. */
+    fun expired() = Unit
 }
 
 /**
@@ -67,9 +70,10 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
      * at the end. Thinking is left out.
      *
      * @param choice `auto` leaves it to the model, `any` makes it call a tool and `none` keeps it to text.
+     * @param parallel whether it may call several tools at once.
      * @param onText everything written so far, and whether that is all of it.
      */
-    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
+    suspend fun chat(messages: JsonArray, tools: JsonArray, choice: String = "auto", parallel: Boolean = false, onText: (String, Boolean) -> Unit = { _, _ -> }): Reply {
         val body = buildJsonObject {
             put("model", CHAT_MODEL)
             // The least there is: the model always thinks, and somebody is waiting.
@@ -79,7 +83,7 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
             put("messages", messages)
             put("tools", tools)
             put("tool_choice", choice)
-            put("parallel_tool_calls", false)
+            put("parallel_tool_calls", parallel)
         }
         val text = StringBuilder()
         val calls = sortedMapOf<Int, ToolCall>()
@@ -175,8 +179,8 @@ class Mistral(private val door: Door, private val http: OkHttpClient = Http) {
     }
 
     companion object {
-        private val JsonType = "application/json".toMediaType()
-        private val Http by lazy {
+        internal val JsonType = "application/json".toMediaType()
+        internal val Http by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
@@ -199,6 +203,10 @@ private object TestKeyDoor : Door {
 
 /** Our server, which trades the Google login for a token of its own the first time it is needed. */
 class ServerDoor(override val url: String, private val session: SessionStore, private val http: OkHttpClient) : Door {
+    override fun expired() {
+        session.serverToken = null
+    }
+
     override suspend fun token(): String {
         session.serverToken?.let { return it }
         val login = buildJsonObject {
@@ -223,7 +231,7 @@ class ServerDoor(override val url: String, private val session: SessionStore, pr
     }
 }
 
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
     waiting.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, unused, _ -> unused.close() }

@@ -38,6 +38,7 @@ const env = {
   DEV_LOGIN: "true",
   GOOGLE_WEB_CLIENT_ID: "gymmr-web",
   MISTRAL_URL: mistral.url.origin,
+  DATA_FILE: ":memory:",
 };
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {

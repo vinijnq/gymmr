@@ -3,17 +3,18 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
+import { Coach } from "./coach";
 import type { Config } from "./config";
+import { CHAT_MODEL, MAX_REPLY_TOKENS } from "./mistral";
 import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
+import { Store } from "./store";
+import { sprites, training } from "./training";
 
-const CHAT_MODEL = "mistral-5-flash";
 const SPEECH_MODEL = "voxtral-mini-tts-3-1";
 const LISTEN_MODEL = "voxtral-mini-transcribe-realtime-3-1";
 
-/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
-const MAX_REPLY_TOKENS = 256_000;
 const MAX_LISTEN_SECONDS = 180;
 /** 16 kHz, 16 bits, one channel. */
 const AUDIO_BYTES_PER_SECOND = 32_000;
@@ -56,12 +57,15 @@ const Speech = z.object({ input: z.string().min(1).max(4_000), voice_id: z.strin
 /**
  * Stands between the app and Mistral. The paths are Mistral's own, so the app speaks one protocol, and
  * nothing anybody says is stored or logged here: what goes through may be about somebody's health.
+ *
+ * Under `/v1/training` is the one thing that is kept: what the plans are made of, for each account.
  */
-export function createApp(config: Config, sessions = new Sessions(config)) {
+export function createApp(config: Config, sessions = new Sessions(config), store = new Store(config.DATA_FILE), now = () => new Date()) {
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
   const push = new Push(config);
+  const coach = new Coach(config, store, (person, title, body) => push.send(title, body, person), now);
 
   const app = new Hono<{ Variables: { person: string } }>();
 
@@ -108,6 +112,9 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     push.register(phone.data.token, c.var.person);
     return c.json({ ok: true });
   });
+
+  app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), (person) => push.forget(person)));
+  app.route("/v1/exercises", sprites(config.SPRITES));
 
   /** Sends a request on and streams the answer back as it comes. */
   async function forward(path: string, body: object, signal: AbortSignal): Promise<Response> {
@@ -185,5 +192,5 @@ export function createApp(config: Config, sessions = new Sessions(config)) {
     return c.json({ error: "upstream" }, 502);
   });
 
-  return app;
+  return Object.assign(app, { coach });
 }

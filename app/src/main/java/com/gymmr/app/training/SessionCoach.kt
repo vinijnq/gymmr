@@ -1,0 +1,179 @@
+package com.gymmr.app.training
+
+import android.util.Log as Console
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.athlete.Clearance
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.Alarm
+import com.gymmr.app.coach.Feeling
+import com.gymmr.app.coach.Talk
+import com.gymmr.app.coach.Voice
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * What the coach has to show for itself.
+ *
+ * @param say its words, or null while there are none yet.
+ * @param changes what is different in the workout, line by line.
+ * @param undo whether that can still be taken back.
+ */
+class Note(val say: String?, val changes: List<String> = emptyList(), val undo: Boolean = changes.isNotEmpty())
+
+/** Runs the workout that is going on: what the person does, what the buttons change and what the AI changes. */
+class SessionCoach(
+    private val store: AthleteStore,
+    override val catalog: Catalog,
+    private val brain: GymBrain?,
+    voice: Voice?,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : Floor {
+    override val session: Session get() = checkNotNull(store.going.session)
+    override val changer get() = Changer(catalog, store.gym, store.profile, store.book.logs)
+    override val profile get() = store.profile
+    override val book get() = store.book
+    override val now get() = clock()
+
+    val talk = Talk(voice, scope) { store.muted }
+    var note by mutableStateOf<Note?>(null)
+        private set
+    var thinking by mutableStateOf(false)
+        private set
+    val canTalk get() = brain != null
+
+    private var turn: Job? = null
+    private val said = mutableListOf<Exchange>()
+
+    /** How many changes there were when the person last asked for something. */
+    private var asked = 0
+
+    /** What the doctor's answer was before the workout was stopped, for when that was a slip of the finger. */
+    private var clearance: Clearance? = null
+
+    private fun change(session: Session) {
+        store.going = Going(session)
+    }
+
+    // --- Doing it ---
+
+    fun complete(feel: Feel) {
+        val block = session.current ?: return
+        change(session.complete(block.kg, session.repsNow ?: block.reps, feel, now))
+        if (!thinking) note = null
+    }
+
+    fun undoSet() = change(session.undoSet())
+    fun skipRest() = change(session.skipRest())
+    fun moreRest() = change(session.moreRest(30))
+    fun adjust(kg: Double, reps: Int) = change(session.adjust(kg, reps))
+
+    fun first(block: Block) {
+        change(session.first(block))
+        note = null
+    }
+
+    /** Leaves out whatever cannot be done. */
+    fun check() = change(changer.checked(session))
+
+    // --- Changing it ---
+
+    /** A quick button: at once, and with or without a connection. */
+    fun quick(change: Changer.(Session) -> Outcome) {
+        turn?.cancel()
+        val before = session
+        val outcome = changer.change(before)
+        change(outcome.session)
+        note = if (outcome.changed) Note(null, outcome.session.changes.drop(before.changes.size)) else Note(outcome.text)
+        talk.say((if (outcome.changed) "[emotion=confident]" else "[emotion=calm]") + aloud(outcome.text))
+    }
+
+    fun undo() {
+        turn?.cancel()
+        talk.quiet()
+        change(session.undo())
+        note = Note("Voltei como tava.")
+    }
+
+    fun dismiss() {
+        note = null
+    }
+
+    /** Shown the moment it happens, before there is a word about it. */
+    override fun apply(outcome: Outcome) {
+        change(outcome.session)
+        note = Note(null, session.changes.drop(asked))
+    }
+
+    /** What the person said or wrote. */
+    fun hear(text: String) {
+        val words = text.trim().take(MAX_LENGTH)
+        if (words.isEmpty() || thinking) return
+        // Not something to wait for the AI with, or to leave to its judgement.
+        if (Alarm.hears(words)) return stop()
+        val brain = brain ?: return
+        val before = session
+        thinking = true
+        note = Note(null)
+        asked = before.changes.size
+        fun changes() = session.changes.drop(before.changes.size)
+        turn = scope.launch {
+            try {
+                val answer = brain.turn(this@SessionCoach, words, said.toList()) { note = Note(it, changes()) } ?: return@launch
+                note = Note(Feeling.written(answer), changes())
+                said += Exchange(words, answer)
+                talk.say(answer)
+            } catch (e: IOException) {
+                Console.w(TAG, "The AI is out of reach: ${e.message}")
+                note = if (changes().isEmpty()) Note(LOST) else Note(null, changes())
+            } finally {
+                thinking = false
+                store.going.session?.let { change(it.asOneSince(before)) }
+            }
+        }
+    }
+
+    fun listen() {
+        if (!thinking) talk.listen(::hear)
+    }
+
+    fun mute(muted: Boolean) {
+        store.muted = muted
+        if (muted) talk.quiet()
+    }
+
+    // --- Stopping ---
+
+    /** Fixed words, because this is not the place for the AI to improvise. */
+    override fun stop() {
+        note = null
+        if (session.stopped) return
+        clearance = store.profile[Fields.Clear]
+        store.profile = store.profile.with(Fields.Clear, Clearance.NeedsDoctor)
+        change(session.stop())
+        talk.say(Feeling.calm("Para tudo e senta um pouco. ${Alarm.ADVICE}"))
+    }
+
+    /** It was a slip of the finger. */
+    fun resume() {
+        talk.quiet()
+        store.profile = clearance?.let { store.profile.with(Fields.Clear, it) } ?: store.profile.without(Fields.Clear)
+        change(session.resume())
+    }
+
+    fun hush() = talk.hush()
+
+    /** Arrows and units are for reading. */
+    private fun aloud(text: String) = text.replace(Regex("""(\d\S*) → """), "de $1 pra ").replace(" → ", " vira ").replace("\u00A0kg", " quilos").replace("×", "de")
+
+    private companion object {
+        const val TAG = "SessionCoach"
+        const val MAX_LENGTH = 2_000
+        const val LOST = "Tô sem conexão agora. Os botões aqui embaixo funcionam mesmo assim."
+    }
+}

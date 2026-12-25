@@ -8,10 +8,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +21,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.athlete.Clearance
+import com.gymmr.app.athlete.Fields
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
@@ -32,7 +37,9 @@ import com.gymmr.app.gym.GymScreen
 import com.gymmr.app.home.HomeScreen
 import com.gymmr.app.home.ReadyActions
 import com.gymmr.app.home.ReadyTab
-import com.gymmr.app.home.samplePlan
+import com.gymmr.app.home.Tab
+import com.gymmr.app.home.TodayTab
+import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.Notices
 import com.gymmr.app.notify.Push
 import com.gymmr.app.notify.Reminders
@@ -40,6 +47,23 @@ import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
 import com.gymmr.app.onboarding.ProfileScreen
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.training.Catalog
+import com.gymmr.app.training.Changer
+import com.gymmr.app.training.Connection
+import com.gymmr.app.training.Going
+import com.gymmr.app.training.LocalSprites
+import com.gymmr.app.training.MakeScreen
+import com.gymmr.app.training.Session
+import com.gymmr.app.training.SessionScreen
+import com.gymmr.app.training.Sprites
+import com.gymmr.app.training.Today
+import com.gymmr.app.training.Trainer
+import com.gymmr.app.training.Week
+import com.gymmr.app.training.Workout
+import com.gymmr.app.training.scene
+import com.gymmr.app.ui.Scene
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -62,6 +86,9 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
 
     if (account != null) {
         val store = remember(account.email) { AthleteStore(context, account.email) }
+        val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope) }
+        val online = remember { Connection.watch(context) }
+        LaunchedEffect(trainer) { trainer.run(online) }
         // Once per start: the server may have lost the phone's address, or Firebase given it a new one.
         LaunchedEffect(account.email) { Push.register(context) }
         val signOut = {
@@ -71,7 +98,14 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
             scope.launch { auth.signOut(context) }
             Unit
         }
-        if (store.stage == Stage.Done) SignedIn(store, account, ai, signOut) else Onboarding(store, ai, account.name.substringBefore(' '))
+        CompositionLocalProvider(LocalSprites provides trainer.sprites) {
+            if (store.stage == Stage.Done) {
+                val connected by online.collectAsState(true)
+                SignedIn(store, trainer, account, ai, connected, signOut)
+            } else {
+                Onboarding(store, ai, account.name.substringBefore(' '))
+            }
+        }
         return
     }
 
@@ -103,32 +137,53 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
     )
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
-private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: () -> Unit) {
+private fun SignedIn(store: AthleteStore, trainer: Trainer, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     AskForPush()
+    val catalog = Catalog.of(LocalContext.current)
+    val today = Today.of(store.book, rememberDay())
+    val scene = store.going.session?.workout?.let { id -> store.book.months.firstNotNullOfOrNull { month -> month.weeks.flatMap { it.workouts }.find { it.id == id } } }?.scene(catalog)
+        ?: today?.workout?.scene(catalog) ?: Scene.Sunset
     val home = { page = Page.Home }
+    val actions = ReadyActions(
+        onMake = { page = Page.Make },
+        onGym = { page = Page.Gym },
+        onCheckGym = { page = Page.CheckGym },
+        onProfile = { page = Page.Profile },
+        onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
+        onErase = trainer::erase,
+        onSignOut = onSignOut,
+    )
+    fun train(workout: Workout, week: Week) {
+        // Only one at a time, and never against what a doctor still has to look at.
+        if (store.going.session == null) {
+            if (store.profile[Fields.Clear] == Clearance.NeedsDoctor) {
+                page = Page.Make
+                return
+            }
+            val fresh = Session.of(workout, week, LocalDate.now(), System.currentTimeMillis())
+            // The gym or a pain may have changed since the plan was made.
+            store.going = Going(Changer(catalog, store.gym, store.profile, store.book.logs).checked(fresh))
+        }
+        page = Page.Workout
+    }
     when (page) {
-        Page.Home -> {
-            // Workouts are still samples, so nobody gets to see them. Meals are too, and say so in the README.
-            val plan = remember { samplePlan() }
-            HomeScreen(plan, account, onSignOut) { tab ->
-                ReadyTab(
-                    tab, store.profile, store.gym, account,
-                    ReadyActions(
-                        onGym = { page = Page.Gym },
-                        onCheckGym = { page = Page.CheckGym },
-                        onProfile = { page = Page.Profile },
-                        onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
-                        onErase = store::eraseEverything,
-                        onSignOut = onSignOut,
-                    ),
+        Page.Home -> HomeScreen(scene) { tab, eaten, onFood ->
+            when {
+                today == null -> ReadyTab(tab, store.profile, store.gym, account, actions)
+                tab == Tab.Today -> TodayTab(
+                    today, store.going.session, catalog, eaten, account,
+                    onTrain = { train(it, today.week) }, onMake = actions.onMake, onFood = onFood, onSignOut = onSignOut, onErase = trainer::erase,
                 )
+                else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) })
             }
         }
+        Page.Workout -> if (store.going.session != null) SessionScreen(store, trainer, ai, scene, online, home) else LaunchedEffect(Unit) { home() }
+        Page.Make -> MakeScreen(store, trainer, onClose = home, onGym = { page = Page.Gym })
         Page.Gym -> GymScreen(store, onClose = home, onSaved = home)
         Page.CheckGym -> GymScreen(store, onClose = home, onSaved = home, start = GymMode.Swipe)
         Page.Profile -> {
@@ -148,6 +203,17 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
             )
         }
     }
+}
+
+/** Today, which changes under an app that stays open past midnight. */
+@Composable
+private fun rememberDay(): LocalDate {
+    var day by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleResumeEffect(Unit) {
+        day = LocalDate.now()
+        onPauseOrDispose {}
+    }
+    return day
 }
 
 /** Push shows nothing without the permission, so a build that has push asks for it at home. */

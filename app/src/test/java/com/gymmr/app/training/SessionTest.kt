@@ -1,0 +1,183 @@
+package com.gymmr.app.training
+
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.gym.Equipment
+import com.gymmr.app.gym.Has
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** What may change in a workout, how it is taken back, and what never may. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SessionTest {
+    private val catalog = Catalog.of(RuntimeEnvironment.getApplication())
+    private val changer = Changer(catalog, Sample.Gym, Sample.Athlete, emptyList())
+    private val legs = Sample.session()
+    private val push = Sample.session(workout = 0)
+
+    private fun Session.did(times: Int = 1, feel: Feel = Feel.Good) = (1..times).fold(this) { now, _ -> now.complete(now.current!!.kg, now.current!!.reps, feel, 1_000) }
+
+    @Serializable
+    private class Case(val injuries: List<String>, val avoids: List<String>, val surgeries: List<String>, val refused: List<String>)
+
+    @Test
+    fun whatHurtsRulesOutTheSameExercisesAsOnTheServer() {
+        val cases = Json.decodeFromString<List<Case>>(File("../server/test/limits.json").readText())
+        assertTrue(cases.size > 5)
+        cases.forEach { case ->
+            val profile = Sample.Athlete.with(Fields.Injuries, case.injuries).with(Fields.Avoids, case.avoids).with(Fields.Surgeries, case.surgeries)
+            val limits = catalog.limits(profile)
+            assertEquals(case.injuries.toString(), case.refused, catalog.exercises.filter { catalog.refusal(it, Sample.Gym, limits) != null }.map { it.id })
+        }
+    }
+
+    @Test
+    fun aSetIsMarkedAndTheNextExerciseFollows() {
+        val one = legs.did()
+        assertEquals(1, one.current!!.done.size)
+        assertEquals(1_000 + 150_000, one.restUntil)
+        val two = legs.did(4)
+        assertEquals("leg-press", two.current!!.id)
+        assertTrue("There is a rest between exercises too", two.restUntil > 0)
+        assertEquals("squat", two.undoSet().current!!.id)
+        assertEquals(3, two.undoSet().current!!.done.size)
+        val all = legs.did(legs.totalSets)
+        assertTrue(all.finished)
+        assertEquals(0, all.restUntil)
+        assertEquals(End.Done, all.log(5_000).end)
+        assertEquals(legs.totalSets, all.log(5_000).entries.sumOf { it.sets.size })
+    }
+
+    @Test
+    fun aHandOnTheNumbersKeepsTheLoadButNotTheAim() {
+        val after = legs.adjust(82.0, 6).complete(82.0, 6, Feel.Hard, 0)
+        assertEquals(82.0, after.current!!.kg, 0.0)
+        assertEquals(8, after.current!!.reps)
+        assertNull(after.repsNow)
+        assertEquals(Planned(4, 8, 80.0), after.log(0).entries.first().planned)
+    }
+
+    @Test
+    fun undoingAChangeKeepsTheSetsDoneSince() {
+        val lighter = changer.easier(legs.did()).session
+        assertEquals(70.0, lighter.current!!.kg, 0.0)
+        assertEquals(80.0, lighter.current!!.done.single().kg, 0.0)
+        val back = lighter.did().undo()
+        assertEquals(80.0, back.current!!.kg, 0.0)
+        assertEquals(listOf(80.0, 70.0), back.current!!.done.map { it.kg })
+        assertEquals(emptyList<String>(), back.changes)
+        assertFalse(back.canUndo)
+    }
+
+    @Test
+    fun aSwapKeepsWhatWasDoneAndCanBeTakenBack() {
+        val swapped = changer.busy(legs.did(2)).session
+        // The plan's other option for squats is the leg press, which is already in the workout: so it waits.
+        assertEquals("leg-press", swapped.current!!.id)
+        assertEquals(listOf("leg-press", "squat"), swapped.blocks.take(2).map { it.id })
+        assertEquals(2, swapped.blocks[1].done.size)
+
+        val other = changer.busy(push.did(1)).session
+        assertEquals("db-bench-press", other.current!!.id)
+        assertEquals(24.0, other.current!!.kg, 0.0)
+        assertEquals(3, other.current!!.sets)
+        assertEquals("bench-press", other.current!!.insteadOf)
+        assertEquals(push.totalSets, other.totalSets)
+        val back = other.did().undo()
+        assertEquals("bench-press", back.current!!.id)
+        assertEquals("What was lifted stays on the record", 2, back.doneSets)
+    }
+
+    @Test
+    fun littleTimeTakesOutWhatMattersLeast() {
+        val short = changer.hurry(push).session
+        assertEquals(listOf("bench-press", "incline-db-press", "tricep-pushdown"), short.blocks.map { it.id })
+        val shorter = changer.hurry(short)
+        assertTrue(shorter.changed)
+        assertEquals(short.totalSets - 3, shorter.session.totalSets)
+        assertEquals("One button, one undo", short.blocks, shorter.session.undo().blocks)
+    }
+
+    @Test
+    fun painTakesOutEverythingThatForcesThePlace() {
+        val after = changer.hurts(legs, "Joelho")
+        assertTrue(after.session.pains.single().place == "Joelho")
+        assertTrue(after.session.blocks.none { (catalog[it.id]!!.stress["Knee"] ?: 0) >= 2 })
+        assertTrue(after.session.changes.isNotEmpty())
+        assertEquals("Nothing is up for a swap that hurts too", emptyList<String>(), changer.allowed(after.session).filter { (it.stress["Knee"] ?: 0) >= 2 }.map { it.id })
+        assertEquals(legs.blocks, after.session.undo().blocks)
+        assertEquals(emptyList<Pain>(), after.session.undo().pains)
+    }
+
+    @Test
+    fun onlyWhatExistsAndCanBeDoneGetsIn() {
+        fun no(outcome: Outcome) = assertFalse(outcome.text, outcome.changed).also { assertEquals(legs, outcome.session) }
+        no(changer.swap(legs, "squat", "moon-walk", 3, 10, 20.0))
+        no(changer.swap(legs, "squat", "leg-press", 3, 10, 20.0))
+        no(changer.swap(legs, "bench-press", "leg-extension", 3, 10, 20.0))
+        no(changer.load(legs, "squat", 300.0))
+        no(changer.load(legs, "squat", -1.0))
+        no(changer.reps(legs, "squat", 0))
+        no(changer.sets(legs, "squat", 40))
+        no(changer.rest(legs, 5))
+        val poor = Changer(catalog, Sample.Gym.with(Equipment.LegExtension, Has.No), Sample.Athlete, emptyList())
+        no(poor.swap(legs, "squat", "leg-extension", 3, 10, 20.0))
+        assertTrue(changer.swap(legs, "squat", "leg-extension", 3, 10, 20.0).changed)
+    }
+
+    @Test
+    fun aGymThatChangedIsNoticedAtTheStart() {
+        val gym = Sample.Gym.with(Equipment.SquatRack, Has.No)
+        val checked = Changer(catalog, gym, Sample.Athlete, emptyList()).checked(push)
+        assertEquals("db-bench-press", checked.current!!.id)
+        assertEquals(push.blocks.drop(1), checked.blocks.drop(1))
+    }
+
+    @Test
+    fun anExerciseThatIsNoLongerThereIsLeftOut() {
+        assertTrue(Sample.month().weeks.flatMap { it.workouts }.flatMap { it.items }.all { item -> catalog[item.id] != null && item.swaps.all { catalog[it.id] != null } })
+        val strange = legs.copy(blocks = legs.blocks.mapIndexed { index, block -> if (index == 0) block.copy(id = "gone", swaps = emptyList()) else block })
+        assertEquals("leg-press", changer.checked(strange).current!!.id)
+    }
+
+    @Test
+    fun anOldPainFadesAndARecentOneCounts() {
+        fun log(day: String) = push.log(0).copy(day = day, pains = listOf(Pain("Joelho")))
+        fun allowed(day: String) = Changer(catalog, Sample.Gym, Sample.Athlete, listOf(log(day))).allowed(push).any { it.id == "squat" }
+        assertFalse(allowed(Sample.Day.minusDays(3).toString()))
+        assertTrue(allowed(Sample.Day.minusDays(30).toString()))
+    }
+
+    @Test
+    fun itIsAllThereAfterTheAppIsKilled() {
+        val busy = changer.fewer(changer.busy(push.did(2)).session).session.did()
+        val back = Json.decodeFromString<Session>(Json.encodeToString(busy))
+        assertEquals(busy, back)
+        assertEquals(busy.undo(), back.undo())
+        assertNotEquals(busy, back.undo())
+    }
+
+    @Test
+    fun theDayPicksTheWorkout() {
+        val book = Sample.book()
+        fun on(day: Long) = Today.of(book, monday(Sample.Day).plusDays(day))!!
+        assertEquals("Perna completa", on(2).workout.title)
+        assertEquals("Rest days look ahead", 4, on(3).workout.day)
+        val sunday = monday(Sample.Day).plusDays(6)
+        assertEquals("And back once nothing is ahead", "w2-0", Today.of(book.copy(logs = emptyList()), sunday)!!.workout.id)
+        assertTrue(Today.of(book, Sample.Day.plusWeeks(8))!!.over)
+        assertFalse(Today.of(book.copy(months = book.months.take(1)), Sample.Day.minusWeeks(3))!!.started)
+        assertNull(Today.of(Book(), Sample.Day))
+    }
+}

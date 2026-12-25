@@ -9,6 +9,15 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
   <img src="app/src/test/screenshots/gym-swipe.png" width="200" alt="Aparelhos da academia">
 </p>
 
+<p>
+  <img src="app/src/test/screenshots/today.png" width="200" alt="Treino de hoje">
+  <img src="app/src/test/screenshots/session.png" width="200" alt="Treino rodando">
+  <img src="app/src/test/screenshots/session-coach.png" width="200" alt="Coach mudando a carga no meio do treino">
+  <img src="app/src/test/screenshots/training-review.png" width="200" alt="O que cada músculo evoluiu no mês">
+</p>
+
+Nestes prints quem faz os exercícios é um boneco de teste. No app são os desenhos do [RepDB](https://repdb.co), que a licença não deixa pôr aqui (ver [Animações](#animações)).
+
 ## Rodar
 
 Abre a pasta no Android Studio, ou:
@@ -70,7 +79,7 @@ mistral.testKey=SUA_CHAVE
 
 ### Servidor
 
-Hono e Bun, em `server/`. Guarda a chave, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. Não grava nem registra o que passa por ele.
+Hono e Bun, em `server/`. Guarda a chave, confere o login do Google, escolhe os modelos e limita quanto cada pessoa usa por dia. O que passa pela conversa e pela voz não é gravado nem vai pro log. O que ele guarda, pra quem aceitou montar o treino, está em [Dados no servidor](#dados-no-servidor).
 
 ```
 cd server
@@ -80,6 +89,47 @@ docker compose up
 
 Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
+O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
+
+## Treino
+
+A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
+
+- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. O Mistral 5 Flash roda com raciocínio `high` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana. O servidor recusa o que não vale e diz por quê, e a IA corrige.
+- **Domingo, às 20h de quem treina** (`server/src/coach.ts`): lê a semana (feito, falta, dor, o que mudou na hora) e ajusta a próxima. Na quarta semana fecha o mês, diz o que cada músculo evoluiu e monta o seguinte. Quem passa 14 dias sem treinar não gasta nada.
+- **Catálogo fechado** (`server/catalog/`): a IA só escolhe por id. O servidor e o app leem os mesmos dois arquivos, e os dois conferem se o exercício existe, se a academia tem o aparelho e se ele respeita dores e movimentos evitados. `server/test/limits.json` garante que as duas versões da regra dão o mesmo resultado.
+- **Histórico por músculo**: séries, volume e a melhor força estimada por semana, na tabela `muscle_week`, com os nomes do enum `Muscle`. É o que um ranking vai precisar.
+- Sem academia registrada não tem treino. Com sinal de alerta (`NeedsDoctor`) também não, até a pessoa dizer que o médico liberou.
+
+### Treino rodando
+
+`training/SessionScreen.kt` é a tela, `Session.kt` é o estado e `Changer.kt` é tudo que pode mudar nele.
+
+- Dizer como foi a série já marca ela como feita. Cada mudança é salva na hora, então fechar o app ou ficar sem internet não perde nada, e o treino vai pro servidor quando a conexão volta.
+- **O coach muda de verdade** (`GymBrain.kt`): a primeira resposta tem que ser uma ferramenta, o `Changer` aplica ou recusa, e só depois a IA fala, a partir do que as ferramentas disseram que aconteceu. A tela mostra o que mudou e um toque desfaz tudo daquela vez, sem perder as séries feitas.
+- **Os botões rápidos funcionam sem internet**, porque usam o que a IA deixou pronto no plano: a carga leve do dia e as trocas pra quando o aparelho estiver ocupado.
+- Dor no peito, tontura e parecidos param o treino na hora, com aviso fixo e a voz calma, sem esperar a IA.
+
+### Dados no servidor
+
+Só depois do "Aceito" na tela de montar o treino. Ficam num SQLite em `/app/data/gymmr.db`, por conta: perfil, academia, planos, treinos feitos e histórico por músculo. **São dados de saúde.** Toda consulta passa pela conta da sessão, nenhum caminho recebe o id de outra pessoa, e o log só tem caminho, status e tempo. "Apagar meus dados" apaga no celular e no servidor. Sem internet, o celular termina de apagar lá assim que ela volta, antes de mandar qualquer outra coisa.
+
+Num celular novo, entrar com a mesma conta traz tudo de volta.
+
+O app funciona com um servidor mais antigo: o que já existe continua, e montar o treino avisa que o servidor ainda vai ser atualizado.
+
+### Animações
+
+Os desenhos são do [RepDB](https://repdb.co): **Exercise data by RepDB (repdb.co)**. Esse crédito, com o link, também aparece no app.
+
+A licença deixa usar no app, redimensionar e recolorir, mas não republicar. Por isso **nenhuma imagem do RepDB, nem convertida, pode entrar no git, numa release, num print do repositório ou num artefato do CI**. O que fica aqui é só o script. Os detalhes estão em `licenses/REPDB.md`.
+
+- O build do servidor baixa o RepDB num commit fixo e roda `server/art/animate.py`, que classifica cada pixel pela cor, reduz pra 128x128 por voto de maioria e troca pela paleta do app.
+- 40 exercícios se movem pelas juntas, em 9 quadros. As juntas de cada um estão em `server/art/rigs.json`. O resto alterna as duas poses.
+- O app busca em `/v1/exercises`, só com login, guarda no celular e já deixa baixado tudo que o plano usa. Sem o desenho, mostra a foto do aparelho.
+
+Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/sprites` (precisa de `numpy`, `pillow` e `scipy`). Deixa a saída fora do repositório.
+
 ## Perfil e academia
 
 - `athlete/Field.kt` é a lista de tudo que o app quer saber. Cada campo tem um tipo, e dele saem a validação, o que a IA pode preencher, o controle na tela e o texto do resumo. **Pra perguntar algo novo, basta somar um campo.**
@@ -87,7 +137,7 @@ Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALL
 - `gym/Gym.kt` é a academia, separada do perfil. "Não sei" conta como não ter.
 - O cadastro são telas curtas (`onboarding/`), e quais aparecem depende das respostas (`Stage.fits`): quem nunca treinou não vê cargas nem exercícios, e peso alvo só aparece pra quem quer mudar o seu e tem pra onde ir com saúde.
 - `coach/Hunch.kt` acha no perfil o que um bom treinador puxaria: uma dor sem explicação, foco num músculo e ódio do exercício dele, muitos treinos pra quem está começando. **É o código que escolhe o próximo assunto, e a IA que conversa.** Cada assunto aparece uma vez só, e a conversa tem até 6 respostas.
-- Tudo fica no celular, separado por conta. "Apagar meus dados" está no menu da conta.
+- Tudo fica no celular, separado por conta. Quem monta o treino aceita guardar uma parte no servidor (ver [Dados no servidor](#dados-no-servidor)). "Apagar meus dados" está no menu da conta e vale pros dois.
 - Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também, e tocar no peito já liga ele.
 
 Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, a sombra do 3D sai de `art/shadows.mjs`, e a entrada vai em `gym/Gym.kt`. As origens estão em `licenses/EQUIPMENT.md`.
@@ -100,18 +150,18 @@ Pra somar um aparelho: modelo e imagem saem de `art/equipment.py`, a sombra do 3
 BodyMap(sex, tall = 380.dp, paint = { part, side -> cores[part.muscle] }, onTap = { part, side -> ... })
 ```
 
-Hoje ele serve pro foco, pra dor e pro resumo. Pra um ranking por músculo, é a mesma chamada com a cor da divisão: os 15 músculos estão em `Muscle`, e as cargas do cadastro em `Fields.CurrentLifts`. Os desenhos saem de `art/body.mjs` e a licença está em `licenses/BODY-MIT.txt`.
+Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ranking por músculo, é a mesma chamada com a cor da divisão: os 15 músculos estão em `Muscle`, e o histórico de cada um vem do servidor. Os desenhos saem de `art/body.mjs` e a licença está em `licenses/BODY-MIT.txt`.
 
 ## Identidade
 
 - Cada tela tem uma paisagem, e o chão dela continua atrás do conteúdo. **Cor só vem das cenas.**
 - Pixel só na arte: texto, logo, botões e barras são lisos.
-- O atleta (`ui/Stage.kt`) é parte da paisagem, não demonstração de exercício. No treino rodando fica só o cachorro.
+- O atleta (`ui/Stage.kt`) é parte da paisagem, não demonstração de exercício. No treino rodando ele sai, e quem demonstra é o desenho do exercício, na mesma grade de pixels da cena.
 - O logo são degraus subindo até o sol.
 - Cada treino tem uma cena em pixel art (`ui/PixelScene.kt`), desenhada por código. O sol sobe conforme as séries são feitas. A dieta tem o vale e o descanso tem a praia.
 - Fonte: Mona Sans, licença OFL em `licenses/`.
 
-Treinos, cargas e refeições ainda são de exemplo e ficam em `home/Plan.kt`. Os treinos só aparecem nos testes, até existir a IA que monta o treino. A dieta ainda mostra os exemplos.
+A dieta ainda é de exemplo e fica em `home/Meals.kt`.
 
 ## Testes
 
@@ -120,4 +170,6 @@ Treinos, cargas e refeições ainda são de exemplo e ficam em `home/Plan.kt`. O
 cd server && bun test
 ```
 
-Com `MISTRAL_API_KEY` no ambiente, `LiveTest` também roda e chama a Mistral de verdade.
+Com `MISTRAL_API_KEY` no ambiente, `LiveTest` no app e `live.test.ts` no servidor também rodam e chamam a Mistral de verdade.
+
+Os prints usam um boneco desenhado no próprio teste (`training/Sample.kt`), nunca a arte do RepDB.

@@ -69,6 +69,9 @@ android {
         resValues = true
     }
 
+    // The exercises there are and what hurts where. The server goes by the same two files.
+    sourceSets["main"].assets.srcDir("../server/catalog")
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

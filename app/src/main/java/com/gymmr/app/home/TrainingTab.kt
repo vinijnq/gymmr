@@ -1,6 +1,8 @@
 package com.gymmr.app.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +19,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,22 +32,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Profile
+import com.gymmr.app.body.BodyMap
+import com.gymmr.app.gym.Gym
+import com.gymmr.app.notify.ReminderCard
+import com.gymmr.app.training.Catalog
+import com.gymmr.app.training.Credit
+import com.gymmr.app.training.Evolution
+import com.gymmr.app.training.Item
+import com.gymmr.app.training.Month
+import com.gymmr.app.training.Thumb
+import com.gymmr.app.training.Today
+import com.gymmr.app.training.Week
+import com.gymmr.app.training.Workout
+import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Actor
+import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.CardShape
+import com.gymmr.app.ui.Chip
+import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Text
+import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.pressable
+import kotlin.math.roundToInt
 
-/** The whole week, one card per day. Tap a day to see its exercises. */
+/** The whole month, a week at a time and one card per day. Tap a day to see its exercises. */
 @Composable
-fun TrainingTab(plan: Plan) {
-    var open by rememberSaveable { mutableIntStateOf(plan.today) }
+fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit) {
+    val month = today.month
+    var number by rememberSaveable(month.id, today.week.number) { mutableIntStateOf(today.week.number) }
+    val week = month.weeks.find { it.number == number } ?: today.week
+    val thisWeek = week.number == today.week.number
+    var open by rememberSaveable(month.id, week.number) { mutableStateOf(today.workout.id.takeIf { thisWeek }) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
@@ -53,19 +82,46 @@ fun TrainingTab(plan: Plan) {
                 .padding(Space.Margin, 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(Modifier.padding(bottom = 8.dp)) {
-                Text("Tua semana", Modifier.semantics { heading() }, Type.Title)
-                Text("Toca num dia pra ver os exercícios.", style = Type.Muted)
+            Column {
+                Text("Mês ${month.number}", style = Type.Small)
+                Text(month.title, Modifier.semantics { heading() }, Type.Title)
+                Spacer(Modifier.height(4.dp))
+                Text(month.why, style = Type.Muted)
             }
-            plan.week.forEachIndexed { index, workout ->
-                val day = if (index == plan.today) "Hoje" else DayNames[index]
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                month.weeks.forEach { one -> Chip("Semana ${one.number}", { number = one.number }, selected = one.number == week.number, accent = Scene.Sunset.accent) }
+            }
+            WeekWords(week)
+            repeat(7) { day ->
+                val workout = week.workouts.find { it.day == day }
+                val name = if (thisWeek && today.isToday(day)) "Hoje" else DayNames[day]
                 if (workout == null) {
-                    RestDay(day)
+                    RestDay(name)
                 } else {
-                    TrainingDay(day, workout, index == open, onClick = { open = if (open == index) -1 else index })
+                    val log = today.book.logOf(workout, week)
+                    TrainingDay(
+                        if (log != null) "$name, feito" else name, workout, catalog, workout.id == open,
+                        onClick = { open = if (open == workout.id) null else workout.id },
+                        onTrain = if (log == null && thisWeek) ({ onTrain(workout) }) else null,
+                    )
                 }
             }
+            today.book.lastReview?.let { ReviewCard(it, profile) }
+            Button("Refazer o plano", actions.onMake, Modifier.fillMaxWidth(), outlined = true)
+            GymCard(gym, actions, space = 0.dp)
+            ProfileCard(profile, actions)
+            ReminderCard(profile)
+            Credit()
         }
+    }
+}
+
+/** What this week is for, and what the coach changed after reading the one before. */
+@Composable
+private fun WeekWords(week: Week) {
+    Column(Modifier.fillMaxWidth().background(Scene.Sunset.accent, CardShape).padding(16.dp, 14.dp)) {
+        Text(week.focus, style = Type.Small.copy(color = Colors.Black, fontWeight = Type.Strong.fontWeight))
+        week.note?.let { Text(it, style = Type.Small.copy(color = Colors.Black)) }
     }
 }
 
@@ -91,23 +147,74 @@ private fun DaySummary(scene: Scene, actor: Actor, day: String, title: String, d
 }
 
 @Composable
-private fun TrainingDay(day: String, workout: Workout, open: Boolean, onClick: () -> Unit) {
-    Card(Modifier.pressable(label = if (open) "Fechar" else "Ver exercícios", shape = CardShape, onClick = onClick), Color(workout.scene.front)) {
+private fun TrainingDay(day: String, workout: Workout, catalog: Catalog, open: Boolean, onClick: () -> Unit, onTrain: (() -> Unit)?) {
+    val scene = workout.scene(catalog)
+    Card(Modifier.pressable(label = if (open) "Fechar" else "Ver exercícios", shape = CardShape, onClick = onClick), Color(scene.front)) {
         DaySummary(
-            workout.scene, Actor.Athlete, day, workout.title,
-            "${workout.exercises.size} exercícios, ${workout.totalSets} séries, uns ${workout.minutes}\u00A0minutos",
+            scene, Actor.Athlete, day, workout.title,
+            "${workout.items.size} exercícios, ${workout.totalSets} séries, uns ${workout.minutes}\u00A0minutos",
         )
         AnimatedVisibility(open) {
             Column {
-                workout.exercises.forEach { exercise ->
-                    Divider()
-                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(20.dp, 12.dp)) {
-                        Text(exercise.name, Modifier.weight(1f))
-                        Text("${exercise.sets} × ${exercise.reps}", style = Type.Muted)
-                        Text(exercise.load, Modifier.padding(start = 16.dp), Type.Strong)
-                    }
-                }
+                Divider()
+                Text(workout.why, Modifier.padding(20.dp, 14.dp, 20.dp, 6.dp), Type.Small)
+                workout.items.forEach { PlannedRow(it, catalog) }
+                if (onTrain != null) TextButton("Fazer esse agora", onTrain, Modifier.padding(horizontal = 4.dp), color = scene.accent)
             }
         }
     }
 }
+
+/** An exercise, how much of it and why the coach picked that load. */
+@Composable
+private fun PlannedRow(item: Item, catalog: Catalog) {
+    val exercise = catalog[item.id] ?: return
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(20.dp, 9.dp), Arrangement.spacedBy(14.dp)) {
+        Thumb(exercise, 58.dp)
+        Column(Modifier.weight(1f)) {
+            Text(exercise.name, style = Type.Strong)
+            Text(exercise.say(item.sets, item.reps, item.kg), style = Type.Small.copy(color = Colors.White))
+            Text(item.why, style = Type.Small)
+        }
+    }
+}
+
+/** What every muscle did in a month that is over. */
+@Composable
+private fun ReviewCard(month: Month, profile: Profile) {
+    val review = month.review ?: return
+    val accent = Scene.Valley.accent
+    val trained = review.muscles.filter { it.sets > 0 }.sortedByDescending { it.strength ?: -999.0 }
+    val of = trained.associateBy { it.muscle }
+    val best = trained.maxOfOrNull { it.strength ?: 0.0 }?.coerceAtLeast(1.0) ?: 1.0
+    Card(color = Color(Scene.Valley.front)) {
+        Column(Modifier.padding(20.dp)) {
+            Text("O que evoluiu no mês ${month.number}", Modifier.semantics { heading() }, Type.Title)
+            Text("${review.done} de ${review.planned} treinos feitos", style = Type.Small)
+            Spacer(Modifier.height(10.dp))
+            Text(review.text)
+            Spacer(Modifier.height(16.dp))
+            BodyMap(
+                profile[Fields.SexField], tall = 300.dp,
+                // The stronger it got, the brighter. Trained and nothing to compare with is just tinted.
+                paint = { part, _ -> part.muscle?.let(of::get)?.let { accent.copy(alpha = 0.22f + 0.78f * ((it.strength ?: 0.0) / best).coerceIn(0.0, 1.0).toFloat()) } },
+                captions = false,
+            )
+            Spacer(Modifier.height(12.dp))
+            trained.forEachIndexed { index, one ->
+                if (index > 0) Divider()
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(if ((one.strength ?: 0.0) > 0) accent else Colors.Empty, CircleShape))
+                    Text(one.muscle.label, Modifier.weight(1f), Type.Strong)
+                    Text("${one.sets.formatted()} séries", style = Type.Small)
+                    Text(one.strengthText, Modifier.width(76.dp), Type.Strong.copy(color = if ((one.strength ?: 0.0) > 0) accent else Colors.Gray, textAlign = TextAlign.End))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("A porcentagem é quanto a força subiu, comparando teus melhores exercícios pra cada músculo.", style = Type.Small)
+        }
+    }
+}
+
+private val Evolution.strengthText: String
+    get() = strength?.roundToInt()?.let { if (it > 0) "+$it%" else "$it%" } ?: "novo"

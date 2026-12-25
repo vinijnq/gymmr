@@ -1,0 +1,225 @@
+package com.gymmr.app.training
+
+import android.util.Log as Console
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.athlete.Fields
+import com.gymmr.app.onboarding.Stage
+import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+
+/** What the month being made looks like so far. */
+class Making(val month: String? = null, val weeks: List<String> = emptyList())
+
+/** Why there is no plan, in words for the person. */
+enum class Trouble(val text: String) {
+    Offline("Não consegui falar com o servidor. Vê a internet e tenta de novo."),
+    OldServer("O servidor ainda não sabe montar treino. Ele vai ser atualizado, tenta mais tarde."),
+    NoServer("Essa versão do app não tem servidor, e sem ele não dá pra montar o treino."),
+    Quota("Por hoje já montei planos demais. Amanhã a gente faz outro."),
+    Gym("Falta registrar a academia, com pelo menos um aparelho."),
+    Doctor("Antes de montar, um médico precisa te liberar."),
+    Failed("A IA se enrolou montando o plano. Tenta de novo."),
+}
+
+/**
+ * Keeps the phone and the server telling the same story, and has the plan made. The phone comes first:
+ * everything works from what is stored here, and the server gets it when it can.
+ *
+ * Nothing leaves the phone until the person agrees to it.
+ */
+class Trainer(
+    private val store: AthleteStore,
+    private val server: TrainingServer?,
+    val sprites: Sprites,
+    private val scope: CoroutineScope,
+) {
+    /** Null when nothing is being made. */
+    var making by mutableStateOf<Making?>(null)
+        private set
+    var trouble by mutableStateOf<Trouble?>(null)
+
+    private val one = Mutex()
+    private var work: Job? = null
+
+    /** Looks after everything for as long as it is not cancelled. [online] says when the connection comes back. */
+    @OptIn(FlowPreview::class)
+    suspend fun run(online: Flow<Boolean>) = kotlinx.coroutines.coroutineScope {
+        launch { online.distinctUntilChanged().collectLatest { if (it) sync() } }
+        // Somebody going through their profile changes it many times in a row.
+        launch { snapshotFlow { store.profile to store.gym }.drop(1).debounce(SETTLE_MILLIS).collectLatest { sync() } }
+    }
+
+    /** Sends what the server has not got and takes what is new there. Whatever fails is left for the next time. */
+    suspend fun sync() {
+        val server = server ?: return
+        try {
+            val kept = one.withLock {
+                if (store.erasing) {
+                    server.erase()
+                    store.erasing = false
+                }
+                if (!store.book.agreed) return restore(server)
+                exchange(server)
+            }
+            if (kept.making && making == null) make()
+            store.book.month(LocalDate.now())?.let { month -> sprites.prepare(month.weeks.flatMap { it.workouts }.flatMap { it.items }.flatMap { listOf(it.id) + it.swaps.map(Swap::id) }.distinct()) }
+        } catch (e: IOException) {
+            Console.i(TAG, "Not in step with the server: ${e.message}")
+        }
+    }
+
+    private suspend fun exchange(server: TrainingServer): Kept {
+        tell(server)
+        val sending = store.book.unsent
+        sending.chunked(MOST_LOGS).forEach { server.send(it) }
+        val kept = server.read()
+        // Another workout may have ended in the meantime, and erasing may have started.
+        if (store.book.agreed) store.book = store.book.copy(unsent = store.book.unsent.filter { log -> sending.none { it === log } }).with(kept)
+        return kept
+    }
+
+    private suspend fun tell(server: TrainingServer) {
+        val athlete = Athlete(store.profile, store.gym, ZoneId.systemDefault().id)
+        val text = Json.encodeToString(Athlete.serializer(), athlete)
+        if (text == store.book.told) return
+        server.tell(athlete)
+        if (store.book.agreed) store.book = store.book.copy(told = text)
+    }
+
+    /** On a new phone, picks up where the old one was, unless the person already started over here. */
+    private suspend fun restore(server: TrainingServer) {
+        fun untouched() = store.stage == Stage.entries.first() && Fields.All.none(store.profile::has) && !store.erasing
+        if (!untouched()) return
+        val kept = server.read()
+        val athlete = kept.athlete ?: return
+        if (!untouched()) return
+        store.profile = athlete.profile
+        store.gym = athlete.gym
+        store.book = Book(agreed = true).with(kept)
+        store.stage = Stage.Done
+    }
+
+    /** The person said yes to [Book.agreed], so from here on the server keeps their plan. */
+    fun agreeAndMake() {
+        store.book = store.book.copy(agreed = true)
+        make()
+    }
+
+    /** Has the AI make the next month. It goes on at the server if the app is closed. */
+    fun make() {
+        if (work?.isActive == true) return
+        if (server == null) {
+            trouble = Trouble.NoServer
+            return
+        }
+        trouble = null
+        making = Making()
+        work = scope.launch {
+            try {
+                follow(server)
+            } catch (e: OldServer) {
+                trouble = Trouble.OldServer
+            } catch (e: Refused) {
+                trouble = when (e.why) {
+                    "no_gym", "no_profile" -> Trouble.Gym
+                    "needs_doctor" -> Trouble.Doctor
+                    "quota" -> Trouble.Quota
+                    else -> Trouble.Failed
+                }
+            } catch (e: IOException) {
+                Console.w(TAG, "The plan did not come: ${e.message}")
+                trouble = Trouble.Offline
+            } finally {
+                making = null
+            }
+            // On its own, or trying again right away would find this still busy.
+            scope.launch { sync() }
+        }
+    }
+
+    private suspend fun follow(server: TrainingServer) {
+        val before = one.withLock { exchange(server) }
+        val had = before.months.firstOrNull()?.id
+        var tries = 0
+        while (true) {
+            try {
+                making = Making()
+                server.makeMonth { step ->
+                    val now = making ?: Making()
+                    when (step.step) {
+                        "month" -> making = Making(step.text, now.weeks)
+                        "week" -> making = Making(now.month, now.weeks + step.text)
+                    }
+                    tries = 0
+                }
+                store.book = store.book.with(server.read())
+                return
+            } catch (e: OldServer) {
+                throw e
+            } catch (e: Refused) {
+                throw e
+            } catch (e: IOException) {
+                // Only the line dropped. Asking for a month again could make a second one, so first see how it went.
+                val now = again(server, e) { ++tries }
+                if (now.months.firstOrNull()?.id.let { it != null && it != had }) {
+                    store.book = store.book.with(now)
+                    return
+                }
+                if (!now.making && tries > 1) throw e
+            }
+        }
+    }
+
+    private suspend fun again(server: TrainingServer, cause: IOException, count: () -> Int): Kept {
+        while (true) {
+            if (count() > TRIES) throw cause
+            delay(RETRY_MILLIS)
+            try {
+                return server.read()
+            } catch (e: IOException) {
+                Console.i(TAG, "Still no line: ${e.message}")
+            }
+        }
+    }
+
+    /** Puts a workout away, here at once and on the server when it can be. */
+    fun finish(session: Session, now: Long) {
+        if (session.doneSets > 0 || session.stopped) store.book = store.book.with(session.log(now))
+        store.going = Going()
+        scope.launch { sync() }
+    }
+
+    fun erase() {
+        work?.cancel()
+        making = null
+        trouble = null
+        store.eraseEverything()
+        scope.launch { sync() }
+    }
+
+    private companion object {
+        const val TAG = "Trainer"
+        const val SETTLE_MILLIS = 2_000L
+        const val RETRY_MILLIS = 4_000L
+        const val TRIES = 5
+        const val MOST_LOGS = 50
+    }
+}
