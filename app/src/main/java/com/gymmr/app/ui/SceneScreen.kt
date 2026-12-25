@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -29,9 +28,11 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,27 +66,46 @@ fun SceneScreen(
             // Without room for both, the answers win over the view.
             val spare = maxHeight / LocalDensity.current.fontScale
             val view = tall ?: if (spare < 520.dp) 84.dp else (maxHeight * 0.27f).coerceAtMost(260.dp)
+            // What the landscape may shrink to, so that answers which nearly fit do not leave a little scroll behind.
+            val smallest = tall ?: minOf(view, 84.dp)
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 key(id) {
                     val scroll = rememberScrollState()
-                    Column(Modifier.weight(1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box {
-                            LivingScene(scene, actor, Modifier.fillMaxWidth().height(view + statusBar), sun = { height }, ceiling = statusBar + 58.dp)
-                            Row(
-                                Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                content = bar,
-                            )
-                        }
-                        Column(Modifier.column()) {
-                            Text(title, Modifier.semantics { heading() }, Headline)
-                            if (subtitle != null) {
-                                Spacer(Modifier.height(6.dp))
-                                Text(subtitle, style = Type.Muted)
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val room = constraints.maxHeight
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                            Layout(
+                                content = {
+                                    Box {
+                                        LivingScene(scene, actor, Modifier.fillMaxSize(), sun = { height }, ceiling = statusBar + 58.dp)
+                                        Row(
+                                            Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            content = bar,
+                                        )
+                                    }
+                                    Column(Modifier.column()) {
+                                        Text(title, Modifier.semantics { heading() }, Headline)
+                                        if (subtitle != null) {
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(subtitle, style = Type.Muted)
+                                        }
+                                        Spacer(Modifier.height(20.dp))
+                                        content()
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                },
+                            ) { (art, body), limits ->
+                                // The answers are measured first, and the landscape takes what they leave.
+                                val answers = body.measure(limits.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
+                                val least = (smallest + statusBar).roundToPx()
+                                val most = (view + statusBar).roundToPx()
+                                val picture = art.measure(Constraints.fixed(limits.maxWidth, (room - answers.height).coerceIn(least, most)))
+                                layout(limits.maxWidth, picture.height + answers.height) {
+                                    picture.place(0, 0)
+                                    answers.place((limits.maxWidth - answers.width) / 2, picture.height)
+                                }
                             }
-                            Spacer(Modifier.height(22.dp))
-                            content()
-                            Spacer(Modifier.height(24.dp))
                         }
                     }
                 }

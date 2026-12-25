@@ -25,7 +25,8 @@ android {
         versionName = "0.1.0"
 
         // The 3D renderer is native code, so every kind of processor adds megabytes.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // CI only packs the one phones use, with -Pabi=arm64-v8a.
+        ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a,armeabi-v7a,x86_64").split(",") }
 
         val webClientId = localProperties.getProperty("google.webClientId", "")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
@@ -49,6 +50,11 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+}
+
+// Robolectric spends most of a test run on a single thread, so the classes are split between two processes.
+tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
 }
 
 // The interface is ours. Any dependency that drags Material in loses it here.

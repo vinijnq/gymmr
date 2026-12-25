@@ -3,6 +3,8 @@ package com.gymmr.app
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -24,6 +26,7 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
+import com.gymmr.app.athlete.Tone
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
@@ -118,27 +121,58 @@ class OnboardingTest {
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     private fun tapLabel(label: String) = compose.onNodeWithContentDescription(label).performClick()
 
+    /** A page that fits must not give way under the finger, not even a little. */
+    private fun assertNothingScrolls(where: String) {
+        compose.waitForIdle()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().forEach {
+            assertEquals(where, 0f, it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
+        }
+    }
+
     private fun quickSteps(prefix: String) {
         open()
         compose.onNodeWithText("Continuar").assertIsNotEnabled()
         tap("Ganhar massa")
         tap("Ficar mais forte")
         snap("$prefix-goal")
+        assertNothingScrolls("goal")
         tap("Continuar")
         compose.onNodeWithContentDescription("Idade").performSemanticsAction(SemanticsActions.SetProgress) { it(28f) }
         compose.onNodeWithText("Homem").performScrollTo().performClick()
         snap("$prefix-you")
+        assertNothingScrolls("you")
         tap("Continuar")
         compose.onNodeWithContentDescription("Peso").performSemanticsAction(SemanticsActions.SetProgress) { it(82.5f) }
         compose.onNodeWithContentDescription("Altura").performSemanticsAction(SemanticsActions.SetProgress) { it(178f) }
         snap("$prefix-measures")
+        assertNothingScrolls("measures")
         tap("Continuar")
         compose.onNodeWithContentDescription("Sábado").performScrollTo().performClick()
         repeat(2) { tapLabel("Domingo") }
         compose.onNodeWithText("4").performScrollTo().performClick()
         snap("$prefix-week")
+        assertNothingScrolls("week")
+        tap("Continuar")
+        snap("$prefix-experience")
+        assertNothingScrolls("experience")
+        tap("Continuar")
+        tapLabel("Ombro direito")
+        snap("$prefix-pain")
+        assertNothingScrolls("pain")
+        tap("Continuar")
+        snap("$prefix-exercises")
+        tapLabel("Amo")
+        tapLabel("Odeio")
+        tap("Pular")
+        snap("$prefix-routine")
+        assertNothingScrolls("routine")
+        tap("Continuar")
+        tap("Puxa forte")
+        snap("$prefix-tone")
+        assertNothingScrolls("tone")
         tap("Continuar")
         snap("$prefix-notice")
+        assertNothingScrolls("notice")
     }
 
     @Test
@@ -151,6 +185,11 @@ class OnboardingTest {
         assertEquals(178.0, profile[Fields.Height])
         assertEquals(Availability.Maybe, profile[Fields.Days]?.get(5))
         assertEquals(Availability.No, profile[Fields.Days]?.get(6))
+        assertEquals(listOf("Ombro direito"), profile[Fields.Injuries])
+        assertEquals(listOf("Supino reto"), profile[Fields.Loves])
+        assertEquals(listOf("Agachamento livre"), profile[Fields.Hates])
+        assertEquals(Tone.Hard, profile[Fields.CoachTone])
+        assertEquals(60.0, profile[Fields.Minutes])
     }
 
     @Test
@@ -160,7 +199,6 @@ class OnboardingTest {
     private fun chat(prefix: String) {
         store.profile = quickAnswers()
         store.stage = Stage.Notice
-        brain.turns += Turn("Ganhar massa em 4 treinos por semana, fechou. Há quanto tempo tu treina?", asking = "trainingMonths")
         brain.turns += Turn(
             "O ombro te parou, entendi. Ele dói em algum movimento?",
             listOf(fact("trainingMonths", "24"), fact("injuries", """["Ombro"]""")),
@@ -168,7 +206,7 @@ class OnboardingTest {
         )
         open()
         tap("Aceito, bora conversar")
-        compose.onNodeWithText("Há quanto tempo", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Faltou alguma coisa? Uma dor", substring = true).assertIsDisplayed()
         snap("$prefix-start")
         compose.onNode(hasSetTextAction()).performTextInput("Treino há 2 anos mas parei por causa do ombro")
         tapLabel("Enviar")
@@ -183,11 +221,11 @@ class OnboardingTest {
         assertEquals(listOf("Ombro"), saved.profile[Fields.Injuries])
         assertEquals(2, voice.said.size)
 
-        // A field with a control of its own is answered there, with no need for the AI to read it.
+        // A field with a few answers is picked right there, with no need for the AI to read it.
         brain.turns += Turn("Anotado. Quanto tempo tu tem por treino?", listOf(fact("injuries", """["Ombro, dói acima da cabeça"]""")), asking = "minutes")
         brain.turns += Turn("Uma hora rende bem. Quantas horas tu dorme?", asking = "sleepHours")
         tap("Acima da cabeça")
-        tap("60 minutos")
+        compose.onNodeWithText("60 minutos").performScrollTo().performClick()
         assertEquals(60.0, saved.profile[Fields.Minutes])
         assertEquals("Tempo por treino: 60 minutos", brain.heard.last())
         snap("chat-control")
@@ -202,7 +240,6 @@ class OnboardingTest {
         Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Quantas horas tu dorme por noite?", asking = "sleepHours")
         brain.turns += Turn("Seis horas é pouco pra crescer. E o trabalho, é mais sentado?", listOf(fact("sleepHours", "6")), asking = "job")
         open()
         compose.mainClock.autoAdvance = false
@@ -223,7 +260,6 @@ class OnboardingTest {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
         store.muted = true
-        brain.turns += Turn("Há quanto tempo tu treina?", asking = "trainingMonths")
         open()
         compose.onNodeWithContentDescription("Ligar a voz").assertIsDisplayed()
         assertEquals(emptyList<String>(), voice.said)
@@ -233,7 +269,6 @@ class OnboardingTest {
     fun warningSignsGetTheSameAdviceWhateverTheAiSays() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Tem alguma lesão ou dor?", asking = "injuries", replies = listOf("Nenhuma"))
         brain.turns += Turn("Entendi. Quanto tempo tu tem por treino?", asking = "minutes")
         open()
         compose.onNode(hasSetTextAction()).performTextInput("às vezes sinto uma pressão no peito")
@@ -244,44 +279,50 @@ class OnboardingTest {
     }
 
     @Test
-    fun withoutTheAiTheQuestionsGoOn() {
+    fun losingTheConnectionLeavesAWayOut() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
         open()
-        compose.onNodeWithText("Perdi a conexão", substring = true).assertIsDisplayed()
-        tap("2 anos")
-        tap("Treinando agora")
-        compose.onNodeWithText("Tem alguma lesão", substring = true).assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).performTextInput("Joelho esquerdo, lombar")
+        compose.onNode(hasSetTextAction()).performTextInput("Meu joelho dói")
         tapLabel("Enviar")
-        assertEquals(24.0, saved.profile[Fields.Experience])
-        assertEquals(listOf("Joelho esquerdo", "lombar"), saved.profile[Fields.Injuries])
+        compose.onNodeWithText("Perdi a conexão", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ver meu resumo").assertIsDisplayed()
         snap("chat-offline")
 
-        brain.turns += Turn("Voltei. Que movimento tu evita?", asking = "avoids")
-        tap("Ligar a IA")
-        compose.onNodeWithText("Voltei. Que movimento tu evita?").assertIsDisplayed()
+        brain.turns += Turn("Voltei. Dói quando?")
+        tap("Tentar de novo")
+        compose.onNodeWithText("Voltei. Dói quando?").assertIsDisplayed()
+        assertEquals("Meu joelho dói", brain.heard.last())
     }
 
     @Test
-    fun withoutAnyAiItFinishesAnyway() {
+    fun withoutAnyAiThereIsNoChat() {
         store.profile = quickAnswers()
         store.stage = Stage.Notice
         open(Ai())
-        tap("Bora")
-        repeat(40) { if (!saved.conversation.finished) compose.onNodeWithText("Pular").performScrollTo().performClick() }
-        tap("Ver meu resumo")
         compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+        compose.onNodeWithText("Aceito, bora conversar").assertDoesNotExist()
+    }
+
+    @Test
+    fun skippingTheChatSendsNothing() {
+        store.profile = quickAnswers()
+        store.stage = Stage.Notice
+        open()
+        tap("Não faltou nada")
+        compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+        tapLabel("Voltar")
+        compose.onNodeWithText("Aceito, bora conversar").assertIsDisplayed()
+        assertEquals(emptyList<String?>(), brain.heard)
+        assertEquals(emptyList<String>(), voice.said)
     }
 
     @Test
     fun closingHalfwayPicksUpWhereItStopped() {
         store.profile = quickAnswers()
-        store.stage = Stage.Chat
-        brain.turns += Turn("Há quanto tempo tu treina?", asking = "trainingMonths")
+        store.stage = Stage.Pain
         open()
-        assertEquals(Stage.Chat, saved.stage)
-        assertEquals("trainingMonths", saved.conversation.asking)
+        assertEquals(Stage.Pain, saved.stage)
         assertEquals(store.profile, saved.profile)
         // Somebody else on the same phone sees none of it.
         assertFalse(AthleteStore(compose.activity, "outra@example.com").profile.has(Fields.Age))
@@ -315,8 +356,10 @@ class OnboardingTest {
         store.stage = Stage.Gym
         open()
         snap("$prefix-invite")
+        assertNothingScrolls("invite")
         tap("Registrar agora")
         snap("$prefix-pick")
+        assertNothingScrolls("pick")
         tap("Me mostra um por um")
         snap("$prefix-swipe")
         compose.onNodeWithText("Halteres").performTouchInput { down(center); moveBy(Offset(width * 0.3f, 20f)) }
@@ -400,7 +443,12 @@ class OnboardingTest {
         tap("Continuar")
         compose.onNodeWithText("3").performScrollTo().performClick()
         snap("large-text-week")
-        brain.turns += Turn("Há quanto tempo tu treina?", asking = "trainingMonths")
+        tap("Continuar")
+        tap("Continuar")
+        tap("Continuar")
+        tap("Pular")
+        tap("Continuar")
+        compose.onNodeWithText("Puxa forte").performScrollTo().performClick()
         tap("Continuar")
         tap("Aceito, bora conversar")
         snap("large-text-chat")

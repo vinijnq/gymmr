@@ -16,7 +16,8 @@ data class Line(val speaker: Speaker, val text: String, val learned: List<String
 /**
  * @param asking the id of the field the last question is about, which decides the control shown for it.
  * @param replies short answers to tap, for questions without a control.
- * @param scripted whether the app is asking its own questions, without the AI.
+ * @param accepted whether the person agreed to what they say going to the AI.
+ * @param offline whether the AI was out of reach the last time.
  * @param finished whether there is nothing left worth asking right now.
  */
 @Serializable
@@ -24,7 +25,8 @@ data class Conversation(
     val lines: List<Line> = emptyList(),
     val asking: String? = null,
     val replies: List<String> = emptyList(),
-    val scripted: Boolean = false,
+    val accepted: Boolean = false,
+    val offline: Boolean = false,
     val finished: Boolean = false,
 ) {
     val question: Field<*>? get() = Fields[asking]

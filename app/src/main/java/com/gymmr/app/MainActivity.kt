@@ -29,6 +29,7 @@ import com.gymmr.app.home.HomeScreen
 import com.gymmr.app.home.ReadyActions
 import com.gymmr.app.home.ReadyTab
 import com.gymmr.app.home.samplePlan
+import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
 import com.gymmr.app.onboarding.ProfileScreen
 import com.gymmr.app.onboarding.Stage
@@ -107,7 +108,7 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
                         onGym = { page = Page.Gym },
                         onCheckGym = { page = Page.CheckGym },
                         onProfile = { page = Page.Profile },
-                        onChat = { page = Page.Chat },
+                        onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
                         onErase = store::eraseEverything,
                         onSignOut = onSignOut,
                     ),
@@ -120,6 +121,16 @@ private fun SignedIn(store: AthleteStore, account: Account, ai: Ai, onSignOut: (
             BackHandler(onBack = home)
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home)
         }
-        Page.Chat -> ChatScreen(store, ai, onBack = home, onDone = home, more = true)
+        Page.Chat -> if (store.conversation.accepted) {
+            ChatScreen(store, ai, onBack = home, onDone = home, more = true)
+        } else {
+            // Whoever skipped the chat still has to be told where their words go.
+            BackHandler(onBack = home)
+            NoticeStep(
+                onBack = home,
+                onAccept = { store.conversation = store.conversation.copy(accepted = true, offline = false) },
+                onSkip = home,
+            )
+        }
     }
 }
