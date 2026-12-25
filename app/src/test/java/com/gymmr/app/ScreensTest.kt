@@ -18,6 +18,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Clearance
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
@@ -343,9 +344,10 @@ class ScreensTest {
     }
 
     private fun openMaking(server: TrainingServer?) = Trainer(store, server, Sprites(File("none"), null), CoroutineScope(Dispatchers.Unconfined)).also { trainer ->
-        store.profile = Sample.Athlete
+        store.profile = Sample.Athlete.with(Fields.Injuries, listOf("Ombro direito, dói no treino")).with(Fields.Priority, listOf(Muscle.Back))
         store.gym = Sample.Gym
-        compose.setContent { MakeScreen(store, trainer, {}, {}) }
+        val sprites = Sprites(File(compose.activity.noBackupFilesDir, "exercises"), null)
+        compose.setContent { CompositionLocalProvider(LocalSprites provides sprites) { MakeScreen(store, trainer, {}, {}) } }
     }
 
     @Test
@@ -358,29 +360,43 @@ class ScreensTest {
         compose.onNodeWithText(Trouble.NoServer.text).assertIsDisplayed()
     }
 
-    @Test
-    fun theMonthShowsUpWeekByWeek() {
+    /** A server that gets this far and then keeps the line open. */
+    private fun making(name: String, last: String, vararg steps: String) {
         val web = MockWebServer()
         web.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = MockResponse.Builder().apply {
                 if (request.url.encodedPath.endsWith("month")) {
-                    body(
-                        listOf("""{"step":"month","text":"Base forte: peito e perna duas vezes"}""", """{"step":"week","week":1,"text":"Achar as cargas"}""", """{"step":"week","week":2,"text":"Subir onde sobrou"}""")
-                            .joinToString("") { "data: $it\n\n" } + ": wait\n\n".repeat(400),
-                    ).throttleBody(400, 1, TimeUnit.SECONDS)
+                    body(steps.joinToString("") { "data: $it\n\n" } + ": wait\n\n".repeat(900)).throttleBody(1_200, 1, TimeUnit.SECONDS)
                 } else body("{}")
             }.build()
         }
         web.start()
+        Sample.drawStandIns(compose.activity)
         openMaking(TrainingServer(object : Door {
             override val url = web.url("").toString().trimEnd('/')
             override suspend fun token() = "token"
         }))
         tap("Aceito, monta meu treino")
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Subir onde sobrou").fetchSemanticsNodes().isNotEmpty() }
-        snap("making")
+        compose.waitUntil(8_000) { compose.onAllNodesWithText(last, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(1_500)
+        snap(name)
         web.close()
     }
+
+    @Test
+    fun whileTheAiThinksTheScreenSaysAboutWhat() {
+        making("making-thinking", "Avaliando: Puxada na frente", """{"step":"thinking"}""", """{"step":"considering","text":"squat"}""", """{"step":"considering","text":"lat-pulldown"}""")
+        compose.onNodeWithText("4 treinos por semana, 60\u00A0minutos cada").assertExists()
+        compose.onNodeWithText("Tirei", substring = true).assertExists()
+    }
+
+    @Test
+    fun theMonthShowsUpWeekByWeek() = making(
+        "making", "Subir onde sobrou",
+        """{"step":"month","text":"Base forte: peito e perna duas vezes"}""",
+        """{"step":"week","week":1,"text":"Achar as cargas","exercises":["bench-press","incline-db-press","lat-pulldown","barbell-row","squat","leg-press","leg-curl"]}""",
+        """{"step":"week","week":2,"text":"Subir onde sobrou","exercises":["bench-press","incline-db-press","lat-pulldown","barbell-row","squat","leg-press","leg-curl"]}""",
+    )
 
     @Test
     fun aDoctorComesFirst() {

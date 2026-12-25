@@ -36,9 +36,9 @@ class Kept(
     val making: Boolean = false,
 )
 
-/** How far a month being made is. */
+/** How far a month being made is. @param exercises the ids of what is in a week that was just finished. */
 @Serializable
-class Step(val step: String, val week: Int = 0, val text: String = "", val error: String = "")
+class Step(val step: String, val week: Int = 0, val text: String = "", val error: String = "", val exercises: List<String> = emptyList())
 
 /** The server is from before it knew about workouts. It will be updated, so this passes. */
 class OldServer : IOException("The server does not know about workouts yet")

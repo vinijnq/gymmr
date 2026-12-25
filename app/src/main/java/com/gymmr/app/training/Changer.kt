@@ -52,6 +52,13 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         return catalog.exercises.filter { it.id !in taken && catalog.refusal(it, gym, limits) == null }.sortedByDescending { one -> one.main.count { it in main } }
     }
 
+    /** How many exercises this gym has, and how many of those are left once what hurts is taken out. */
+    fun choices(): Pair<Int, Int> {
+        val none = catalog.limits(Profile())
+        val limits = catalog.limits(profile)
+        return catalog.exercises.count { catalog.refusal(it, gym, none) == null } to catalog.exercises.count { catalog.refusal(it, gym, limits) == null }
+    }
+
     private fun name(block: Block) = name(block.id)
     private fun name(id: String) = catalog[id]?.name ?: id
     private fun Session.no(text: String) = Outcome(this, false, text)

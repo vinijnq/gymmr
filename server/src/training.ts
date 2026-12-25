@@ -62,11 +62,13 @@ export function training(store: Store, coach: Coach, plans: Quota, forget: (pers
     const running = job;
     return streamSSE(c, async (stream) => {
       let gone = false;
+      let leave = () => {};
       stream.onAbort(() => {
         gone = true;
+        leave();
       });
       const beat = setInterval(() => void stream.write(": still here\n\n"), HEARTBEAT_MS);
-      const leave = running.follow((step) => {
+      leave = running.follow((step) => {
         if (!gone) void stream.writeSSE({ data: JSON.stringify(step) });
       });
       await running.over;

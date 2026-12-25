@@ -83,10 +83,15 @@ fun ExerciseScene(scene: Scene, exercise: Exercise?, modifier: Modifier, sun: ()
 
 private const val SUNK = 4
 
-/** The peak of an exercise, held still. As big as fits in whole pixels, because half a pixel would blur it. */
+/**
+ * A small drawing of an exercise. As big as fits in whole pixels, because half a pixel would blur it.
+ *
+ * @param moving whether it does the exercise, or just holds its peak. A long list of them moving would be a lot.
+ */
 @Composable
-fun Thumb(exercise: Exercise, size: Dp, modifier: Modifier = Modifier) {
+fun Thumb(exercise: Exercise, size: Dp, modifier: Modifier = Modifier, moving: Boolean = false) {
     val strip = rememberStrip(exercise.id)
+    val clock = if (moving) rememberClock(Strip.STEP) else null
     Box(modifier.size(size).clip(ThumbShape).background(Colors.Card).border(1.dp, Colors.Border, ThumbShape), Alignment.Center) {
         if (strip == null) {
             exercise.needs.firstOrNull()?.let { Picture(it, Modifier.fillMaxSize()) }
@@ -95,7 +100,8 @@ fun Thumb(exercise: Exercise, size: Dp, modifier: Modifier = Modifier) {
             Canvas(Modifier.fillMaxSize()) {
                 val side = (this.size.width.toInt() / FRAME).coerceAtLeast(1) * FRAME
                 val at = IntOffset((this.size.width.toInt() - side) / 2, (this.size.height.toInt() - side) / 2)
-                drawImage(image, IntOffset((strip.frames - 1) * FRAME, 0), IntSize(FRAME, FRAME), at, IntSize(side, side), filterQuality = FilterQuality.None)
+                val frame = clock?.let { strip.frame(it.longValue) } ?: (strip.frames - 1)
+                drawImage(image, IntOffset(frame * FRAME, 0), IntSize(FRAME, FRAME), at, IntSize(side, side), filterQuality = FilterQuality.None)
             }
         }
     }

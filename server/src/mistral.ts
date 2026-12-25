@@ -15,10 +15,11 @@ export const shape = (properties: Record<string, object>) => ({ type: "object", 
 /**
  * Asks once and reads the answer as it streams.
  *
+ * @param onThought every piece of its thinking, as it comes. Only to tell how far it is: it may be about somebody's health.
  * @returns what the model wrote, its thinking included, for the next question to carry along: without it the
  *   model loses track of what it was doing. And the tools it called.
  */
-async function ask(config: Config, messages: Message[], tools: Tool[], signal: AbortSignal): Promise<{ blocks: Block[]; calls: Call[] }> {
+async function ask(config: Config, messages: Message[], tools: Tool[], signal: AbortSignal, onThought: (text: string) => void): Promise<{ blocks: Block[]; calls: Call[] }> {
   const answer = await fetch(`${config.MISTRAL_URL}/v1/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${config.MISTRAL_API_KEY}`, "content-type": "application/json" },
@@ -56,8 +57,12 @@ async function ask(config: Config, messages: Message[], tools: Tool[], signal: A
     if (typeof delta?.content === "string" && delta.content) write("text", delta.content);
     if (Array.isArray(delta?.content)) {
       for (const block of delta.content as Block[]) {
-        if (block.type === "thinking") write("thinking", (block.thinking ?? []).map((part) => part.text ?? "").join(""));
-        else if (block.type === "text" && block.text) write("text", block.text);
+        if (block.type === "thinking") {
+          const thought = (block.thinking ?? []).map((part) => part.text ?? "").join("");
+          write("thinking", thought);
+          onThought(thought);
+        }
+        if (block.type === "text" && block.text) write("text", block.text);
       }
     }
     for (const part of delta?.tool_calls ?? []) {
@@ -102,10 +107,11 @@ export async function work(
   next: () => string,
   signal: AbortSignal,
   rounds = 14,
+  onThought: (text: string) => void = () => {},
 ): Promise<void> {
   const talk = [...messages];
   for (let round = 0; round < rounds; round++) {
-    const { blocks, calls } = await ask(config, talk, tools, signal);
+    const { blocks, calls } = await ask(config, talk, tools, signal, onThought);
     signal.throwIfAborted();
     talk.push({
       role: "assistant",

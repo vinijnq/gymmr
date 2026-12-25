@@ -21,7 +21,10 @@ export type Facts = {
   today: string;
 };
 
-export type Progress = (step: { step: "thinking" | "month" | "week"; text?: string; week?: number }) => void;
+/** `considering` is an exercise the AI has on its mind right now, by its id. A week comes with the ones in it. */
+export type Progress = (step: { step: "thinking" | "considering" | "month" | "week"; text?: string; week?: number; exercises?: string[] }) => void;
+/** Slow enough to read. */
+const CONSIDERING_MS = 1_500;
 
 /** What somebody may do at their gym right now. */
 class Room {
@@ -42,13 +45,24 @@ class Room {
 
   refusal = (one: Exercise) => refusal(one, this.equipment, this.limits);
 
+  /** Whether somebody has trained for long enough, and lately, to take a full workout. */
+  private get trained() {
+    const months = fact(this.facts.athlete, "trainingMonths");
+    const paused = fact(this.facts.athlete, "pausedMonths");
+    return typeof months === "number" && months >= 6 && !(typeof paused === "number" && paused >= 2);
+  }
+
   /** The days of a week that can still be trained on. */
   daysFrom(monday: string): number[] {
     return this.week.days.filter((day) => addDays(monday, day) >= this.facts.today);
   }
 
-  /** Reads a week the AI put together, or says everything that is wrong with it. */
-  read(input: unknown, number: number, monday: string): Week | string[] {
+  /**
+   * Reads a week the AI put together, or says everything that is wrong with it.
+   *
+   * @param full whether it should make use of the time there is, unlike a week that takes it easy.
+   */
+  read(input: unknown, number: number, monday: string, full = false): Week | string[] {
     const parsed = WeekInput.safeParse(input);
     if (!parsed.success) return parsed.error.issues.slice(0, 8).map((issue) => `${issue.path.join(".")}: ${issue.message}`);
     const wrong: string[] = [];
@@ -89,6 +103,9 @@ class Room {
       if (!items.some((item) => item.essential)) wrong.push(`${one.titulo}: marca os essenciais`);
       const minutes = minutesOf(items);
       if (minutes > this.week.minutes * 1.15) wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa tem ${this.week.minutes}`);
+      if (full && this.trained && minutes < this.week.minutes * 0.7) {
+        wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa reservou ${this.week.minutes}. Soma séries nos principais ou mais um exercício`);
+      }
       return { id: randomUUID(), day: DAYS.indexOf(one.dia), title: one.titulo, why: one.porque, minutes, items };
     });
     if (wrong.length) return [...new Set(wrong)].slice(0, 20);
@@ -205,7 +222,8 @@ const RULES = `Tu é o treinador do gymmr, um app de academia brasileiro. Tu mon
 
 COMO DECIDIR A CARGA
 - Não existe fórmula no app. Olha as últimas séries, a tendência e o que a pessoa achou fácil ou pesado, e escolhe. Quando subir, manter ou baixar, diz por quê em "porque", com o número: "Fechou 3x10 com 20kg achando fácil, então 22kg".
-- Sem histórico num exercício, parte das cargas que a pessoa disse, do peso, do sexo e do tempo de treino, e começa leve: é melhor sobrar na primeira semana.
+- Sem histórico num exercício, parte das cargas que a pessoa disse, do peso, do sexo e do tempo de treino, e começa com umas 2 ou 3 repetições de sobra. Sobrar não é fazer com metade: carga de iniciante pra quem já treina há anos é erro.
+- As cargas têm que combinar entre si. Quem agacha 80kg faz bem mais que isso no leg press e na elevação pélvica, e não puxa 20kg na puxada nem faz rosca com 5kg. Antes de escrever, compara cada carga com a força que a pessoa mostrou nos outros exercícios. Num lugar que dói, aí sim vai bem leve.
 - Carga que existe na academia: barra sobe de 2 em 2kg ou mais (contando os dois lados), halter de 1 em 1 ou 2 em 2kg, máquina de 5 em 5kg.
 - "carga_leve_kg" é o plano B daquele dia, uns 10 a 20% abaixo.
 
@@ -215,7 +233,7 @@ COMO MONTAR
 - Exercício composto antes do isolado. O que a pessoa ama entra quando couber, o que ela odeia fica de fora se tiver outro que sirva.
 - As 4 semanas progridem, com quase os mesmos exercícios pra dar pra comparar: a carga ou as repetições sobem até a terceira, e a quarta alivia se a pessoa vem cansada, ou aperta se ela está sobrando.
 - Mês novo continua do anterior: sobe o que respondeu, muda o que travou, e troca parte dos exercícios quando fizer sentido.
-- O treino tem que caber no tempo da pessoa, contando o descanso.
+- O treino tem que caber no tempo da pessoa, contando o descanso. Quem já treina há mais de seis meses usa o tempo que tem, uns 80 a 100% dele. O app conta 1 minuto por exercício pra se ajeitar, mais 4 segundos por repetição, mais o descanso de cada série.
 - "trocas" são um ou dois exercícios pro mesmo músculo, de preferência com outro aparelho, pra quando ele estiver ocupado. Com a carga certa pra eles, não a mesma.
 - Dor e lesão: o catálogo já vem sem o que o app sabe que machuca. O que sobrou e ainda pega perto do lugar, usa leve. Tu não é médico: não dá diagnóstico nem promete curar nada.
 
@@ -229,6 +247,33 @@ const abort = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.time
 export function firstMonday(athlete: Athlete, today: string): string {
   const monday = mondayOf(today);
   return trainingDays(athlete).days.some((day) => addDays(monday, day) >= today) ? monday : addDays(monday, 7);
+}
+
+const spoken = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/-/g, " ");
+
+/**
+ * Finds the exercises that come up while the AI thinks, which is most of the wait. Nothing else of what it
+ * thinks goes anywhere.
+ */
+export function considering(allowed: Exercise[], onStep: Progress, now = Date.now): (thought: string) => void {
+  // It writes "lat-pulldown", "lat pulldown" and "Puxada na frente", all about the same one.
+  const ways = new Map(allowed.flatMap((one) => [[one.id.replaceAll("-", " "), one.id], [spoken(one.name), one.id]] as const));
+  const any = new RegExp(`(?<!\\w)(${[...ways.keys()].sort((a, b) => b.length - a.length).join("|")})(?!\\w)`, "g");
+  const recent: string[] = [];
+  let tail = "";
+  let last = 0;
+  return (thought) => {
+    // A name may be split between two pieces, so the end of the last one stays.
+    tail = (tail + spoken(thought)).slice(-300);
+    if (now() - last < CONSIDERING_MS) return;
+    // The very last word may still be growing into another name.
+    const id = [...tail.slice(0, tail.search(/\w*$/)).matchAll(any)].map((found) => ways.get(found[1]!)!).findLast((one) => !recent.includes(one));
+    if (!id) return;
+    recent.push(id);
+    if (recent.length > 12) recent.shift();
+    last = now();
+    onStep({ step: "considering", text: id });
+  };
 }
 
 /** Has the AI put a whole month together, one week at a time. */
@@ -274,15 +319,18 @@ export async function makeMonth(config: Config, facts: Facts, start: string, onS
       const number = Number((input as { semana?: number } | null)?.semana);
       const monday = mondays[number - 1];
       if (name !== "salvar_semana" || !monday) return "ERRO: semana vai de 1 a 4.";
-      const week = room.read(input, number, monday);
+      // The last one may be a week to recover in.
+      const week = room.read(input, number, monday, number < WEEKS);
       if (Array.isArray(week)) return `ERRO:\n- ${week.join("\n- ")}`;
       weeks[number - 1] = week;
-      onStep({ step: "week", week: number, text: week.focus });
+      onStep({ step: "week", week: number, text: week.focus, exercises: [...new Set(week.workouts.flatMap((one) => one.items.map((item) => item.id)))] });
       return "OK";
     },
     () => head !== undefined && mondays.every((_, index) => weeks[index]),
     () => `Falta ${head ? "" : "definir_mes e "}${mondays.flatMap((_, index) => (weeks[index] ? [] : [`a semana ${index + 1}`])).join(", ")}.`,
     abort(signal),
+    undefined,
+    considering(room.allowed, onStep),
   );
   return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: head!.titulo, why: head!.porque, weeks };
 }

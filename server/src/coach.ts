@@ -18,6 +18,11 @@ class Job {
     for (const listener of this.listeners) listener(step);
   }
 
+  /** Whether somebody is looking at it being made. */
+  get watched() {
+    return this.listeners.size > 0;
+  }
+
   /** Gets everything so far and whatever comes next, until the returned function is called. */
   follow(listener: (step: Step) => void): () => void {
     this.steps.forEach(listener);
@@ -95,7 +100,10 @@ export class Coach {
   startMonth(person: string): Job {
     const athlete = this.store.athlete(person)!;
     const { day } = localTime(this.now(), athlete.zone);
-    return this.run(person, (job) => this.month(person, firstMonday(athlete, day), day, job));
+    return this.run(person, async (job) => {
+      await this.month(person, firstMonday(athlete, day), day, job);
+      if (!job.watched) await this.notify(person, "Teu mês tá pronto", "Terminei de montar teu treino. Vem ver.").catch(() => {});
+    });
   }
 
   private async month(person: string, start: string, today: string, job: Job) {

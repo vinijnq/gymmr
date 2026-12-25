@@ -25,8 +25,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
-/** What the month being made looks like so far. */
-class Making(val month: String? = null, val weeks: List<String> = emptyList())
+/** A week that is ready, in a month that is still being made. */
+class MadeWeek(val focus: String, val exercises: List<String>)
+
+/**
+ * What the month being made looks like so far.
+ *
+ * @param considering the exercise the AI has on its mind, by its id.
+ * @param since when it started, in milliseconds.
+ */
+data class Making(val month: String? = null, val weeks: List<MadeWeek> = emptyList(), val considering: String? = null, val since: Long = System.currentTimeMillis())
 
 /** Why there is no plan, in words for the person. */
 enum class Trouble(val text: String) {
@@ -161,12 +169,15 @@ class Trainer(
         var tries = 0
         while (true) {
             try {
-                making = Making()
+                // The server tells everything from the start again, so what was here goes.
+                making = Making(since = making?.since ?: System.currentTimeMillis())
                 server.makeMonth { step ->
                     val now = making ?: Making()
-                    when (step.step) {
-                        "month" -> making = Making(step.text, now.weeks)
-                        "week" -> making = Making(now.month, now.weeks + step.text)
+                    making = when (step.step) {
+                        "considering" -> now.copy(considering = step.text)
+                        "month" -> now.copy(month = step.text)
+                        "week" -> now.copy(weeks = now.weeks + MadeWeek(step.text, step.exercises))
+                        else -> now
                     }
                     tries = 0
                 }

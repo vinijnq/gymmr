@@ -9,6 +9,7 @@ import { CATALOG, exercise, limitsOf, MUSCLES, refusal } from "../src/catalog";
 import { readConfig } from "../src/config";
 import { addDays, type Log, type Month } from "../src/data";
 import { muscleWeek, oneRep } from "../src/numbers";
+import { considering } from "../src/planner";
 import { Sessions } from "../src/session";
 import { Store } from "../src/store";
 
@@ -396,4 +397,26 @@ test("what hurts rules out the same exercises here and in the app", async () => 
     const limits = limitsOf(injuries, avoids, surgeries);
     expect(CATALOG.filter((one) => refusal(one, everything, limits)).map((one) => one.id)).toEqual(refused);
   }
+});
+
+test("the phone hears which exercises the AI is thinking about, and nothing else it thinks", () => {
+  let time = 10_000;
+  const told: unknown[] = [];
+  const think = considering(CATALOG, (step) => told.push(step), () => time);
+  const say = (text: string, later = 2_000) => {
+    time += later;
+    think(text);
+  };
+  say("O ombro direito dói, então nada de press. Penso em goblet-sq");
+  expect(told).toEqual([]);
+  say("uat ou leg-press, ");
+  expect(told).toEqual([{ step: "considering", text: "leg-press" }]);
+  say("lat-pulldown também ", 100);
+  expect(told).toHaveLength(1);
+  say("e leg-press ");
+  expect(told[1]).toEqual({ step: "considering", text: "lat-pulldown" });
+  say("Agora a Mesa flexora. ");
+  expect(told[2]).toEqual({ step: "considering", text: "leg-curl" });
+  say("Then a barbell row ");
+  expect(told[3]).toEqual({ step: "considering", text: "barbell-row" });
 });
