@@ -1,5 +1,5 @@
 import app from "../../bank/app.json";
-import { EXERCISES } from "./exercises";
+import { CATALOG } from "../catalog";
 import { capital, feminine, kilos, range, time, words } from "./words";
 
 /** Puts the same direction in front of each, in the brackets that S3 Pro reads as how to say it. */
@@ -19,6 +19,10 @@ const CARE = "calm, caring, slow";
 export const GROUPS: Record<string, string[]> = {
   // What is written inside the app itself: samples, the questions of the onboarding, fixed advice.
   app,
+
+  // While the AI thinks of an answer. It may be about a pain, so none of them sounds glad.
+  thinking: said("thoughtful, casual",
+    "Deixa eu ver.", "Peraí, deixa eu pensar.", "Hum, um segundo.", "Tá, já te digo.", "Certo, deixa eu olhar aqui.", "Só um instante.", "Entendi. Já te respondo.", "Hum, vamos ver."),
 
   // Starting and ending
   "start.hard": said(HARD,
@@ -89,12 +93,11 @@ export const GROUPS: Record<string, string[]> = {
   ...Object.fromEntries(range(1, 30).map((n) => [`reps:${n}`, said(CLEAR, `${capital(feminine(n))} ${n === 1 ? "repetição" : "repetições"}.`)])),
   "count.down": said("steady, counting down", "Dez, nove, oito, sete, seis, cinco, quatro, três, dois, um.", "Cinco, quatro, três, dois, um."),
 
-  // Exercises by name, for all of them before the reminders
-  ...Object.fromEntries(Object.keys(EXERCISES).map((name) => [
-    `exercise:${name.toLowerCase()}`, said(CLEAR, `${name}.`),
-  ])),
-  ...Object.fromEntries(Object.keys(EXERCISES).map((name) => [
-    `next:${name.toLowerCase()}`, said("upbeat, friendly", `Próximo exercício: ${name.toLowerCase()}.`),
+  // Exercises, by their id in the catalog
+  ...Object.fromEntries(CATALOG.flatMap(({ id, name, cue }) => [
+    [`exercise:${id}`, said(CLEAR, `${name}.`)],
+    [`next:${id}`, said("upbeat, friendly", `Próximo exercício: ${name[0]!.toLowerCase()}${name.slice(1)}.`)],
+    [`tip:${id}`, said(TEACH, cue)],
   ])),
 
   // Weights: every step of a plate, and the dumbbells in between
@@ -163,9 +166,6 @@ export const GROUPS: Record<string, string[]> = {
   food: said("friendly, casual",
     "Não esquece da proteína hoje.", "Come bem depois do treino.", "Já almoçou direito?", "Fruta antes do treino dá um gás.", "Comida de verdade, na maior parte do tempo."),
   sleep: said(CALM, "Dorme bem hoje. É aí que o músculo cresce.", "Tenta dormir uma hora mais cedo.", "Sono também é treino."),
-
-  // How to do each exercise
-  ...Object.fromEntries(Object.entries(EXERCISES).map(([name, tips]) => [`tip:${name.toLowerCase()}`, said(TEACH, ...tips)])),
 };
 
 /** Every line once. */

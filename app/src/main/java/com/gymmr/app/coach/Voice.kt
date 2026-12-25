@@ -35,8 +35,15 @@ interface Voice {
     /** Returns once everything was said. Cancelling it cuts the sentence short. */
     suspend fun say(text: String, voice: CoachVoice)
 
-    /** Says one of the lines the server has for [moment], or nothing if it has none. */
-    suspend fun cue(moment: String, voice: CoachVoice)
+    /**
+     * Says one of the lines the server has for [moment], or nothing if it has none.
+     *
+     * @param ready only one that is on the phone already, and so starts at once.
+     */
+    suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean = false)
+
+    /** Gets every line for [moment] onto the phone, without a sound. */
+    suspend fun prepare(moment: String, voice: CoachVoice)
 
     /**
      * Writes down what the person says until [stop] is called, giving [onText] the words so far.
@@ -63,8 +70,12 @@ class CoachSenses(private val mistral: Mistral, private val speech: Speech?) : V
         speech?.say(text, voice)
     }
 
-    override suspend fun cue(moment: String, voice: CoachVoice) {
-        speech?.pick(moment)?.let { speech.say(it, voice) }
+    override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) {
+        speech?.pick(moment, voice.takeIf { ready })?.let { speech.say(it, voice) }
+    }
+
+    override suspend fun prepare(moment: String, voice: CoachVoice) {
+        speech?.prepare(moment, voice)
     }
 
     override fun forget() {

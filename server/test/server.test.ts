@@ -40,6 +40,7 @@ const env = {
   MISTRAL_URL: mistral.url.origin,
   OPENROUTER_API_KEY: "voice-key",
   BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")),
+  DATA_FILE: ":memory:",
 };
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {

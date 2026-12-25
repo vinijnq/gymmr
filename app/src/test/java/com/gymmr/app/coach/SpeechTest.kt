@@ -159,6 +159,21 @@ class SpeechTest {
     }
 
     @Test
+    fun whatHasToStartAtOnceIsFetchedBeforehandAndOnlyPickedOnceItIsHere() = runBlocking {
+        server.enqueue(MockResponse.Builder().body("""{"thinking":["Deixa eu ver.","Hum."]}""").build())
+        assertNull(speech.pick("thinking", ready = CoachVoice.Female))
+        repeat(2) { server.enqueue(recorded(byteArrayOf(1))) }
+        speech.prepare("thinking", CoachVoice.Female)
+        assertEquals("Without a sound", 0, player.recordings.size)
+        val picks = List(6) { speech.pick("thinking", ready = CoachVoice.Female) }
+        picks.zipWithNext { a, b -> assertTrue(a != null && a != b) }
+        speech.say(picks.last()!!, CoachVoice.Female)
+        speech.prepare("thinking", CoachVoice.Female)
+        assertEquals("The lines, and each of the two once", 3, server.requestCount)
+        assertNull(speech.pick("thinking", ready = CoachVoice.MaleOne))
+    }
+
+    @Test
     fun theShelfMakesRoomAndForgets() {
         val small = Shelf(File(folder.root, "small"), room = 25)
         fun keep(text: String, age: Long) = small.keep(small.draft().apply { writeBytes(ByteArray(10)) }, text, CoachVoice.Female, "mp3")

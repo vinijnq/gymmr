@@ -18,6 +18,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okhttp3.ResponseBody
 
 /** Makes the sound. Both return once it was all heard, and cancelling cuts it short. */
@@ -46,6 +47,31 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
                 kept.delete()
             }
         }
+        generate(text, voice) { response, draft ->
+            val type = response.body.contentType()
+            val rate = type?.parameter("rate")?.toIntOrNull()
+            when {
+                type?.subtype == "mpeg" -> play(recording(response, draft, text, voice))
+                type?.subtype == "pcm" && rate != null -> {
+                    stream(response.body, rate, draft)
+                    shelf.keep(draft, text, voice, "$rate.$SAMPLES")
+                }
+                else -> throw IOException("Speech came as $type")
+            }
+        }
+        Unit
+    }
+
+    /** Fetches the lines of a moment that are not on the shelf yet, to be said later without any wait. */
+    suspend fun prepare(moment: String, voice: CoachVoice) = withContext(Dispatchers.IO) {
+        lines()[moment].orEmpty().filter { shelf.find(it, voice) == null }.forEach { text ->
+            generate(text, voice) { response, draft ->
+                if (response.body.contentType()?.subtype == "mpeg") recording(response, draft, text, voice)
+            }
+        }
+    }
+
+    private suspend fun generate(text: String, voice: CoachVoice, use: suspend (Response, File) -> Unit) {
         val request = request("/v1/audio/speech").post(
             buildJsonObject {
                 put("input", text)
@@ -54,31 +80,27 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
         ).build()
         http.newCall(request).await().use { response ->
             if (!response.isSuccessful) throw IOException("Speech answered ${response.code}")
-            val type = response.body.contentType()
-            val rate = type?.parameter("rate")?.toIntOrNull()
             val draft = shelf.draft()
             try {
-                when {
-                    type?.subtype == "mpeg" -> {
-                        draft.outputStream().use { response.body.byteStream().copyTo(it) }
-                        play(shelf.keep(draft, text, voice, RECORDING))
-                    }
-                    type?.subtype == "pcm" && rate != null -> {
-                        stream(response.body, rate, draft)
-                        shelf.keep(draft, text, voice, "$rate.$SAMPLES")
-                    }
-                    else -> throw IOException("Speech came as $type")
-                }
+                use(response, draft)
             } finally {
                 draft.delete()
             }
         }
-        Unit
     }
 
-    /** One of the lines the server has for a moment, not the same twice in a row. Null if there are none. */
-    suspend fun pick(moment: String): String? {
-        val options = lines()[moment].orEmpty()
+    private fun recording(response: Response, draft: File, text: String, voice: CoachVoice): File {
+        draft.outputStream().use { response.body.byteStream().copyTo(it) }
+        return shelf.keep(draft, text, voice, RECORDING)
+    }
+
+    /**
+     * One of the lines the server has for a moment, not the same twice in a row. Null if there are none.
+     *
+     * @param ready only those that are on the shelf in this voice.
+     */
+    suspend fun pick(moment: String, ready: CoachVoice? = null): String? {
+        val options = lines()[moment].orEmpty().filter { ready == null || shelf.find(it, ready) != null }
         return (options - setOfNotNull(last[moment])).ifEmpty { options }.randomOrNull()?.also { last[moment] = it }
     }
 

@@ -106,7 +106,8 @@ class OnboardingTest {
             said += text
             voices += voice
         }
-        override suspend fun cue(moment: String, voice: CoachVoice) = Unit
+        override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) = Unit
+        override suspend fun prepare(moment: String, voice: CoachVoice) = Unit
         override fun forget() = Unit
         override suspend fun listen(onText: (String) -> Unit): String {
             words = onText
@@ -542,7 +543,7 @@ class OnboardingTest {
         open()
         tapLabel("Conta de Rafa Lima")
         tap("Apagar meus dados")
-        tap("Apagar perfil, conversa e academia?")
+        tap("Apagar tudo, aqui e no servidor?")
         compose.onNodeWithText("Rafa, o que tu quer da academia?").assertIsDisplayed()
         assertFalse(saved.profile.has(Fields.Age))
         assertFalse(saved.gym.saved)

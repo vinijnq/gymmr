@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../src/app";
 import { Bank } from "../src/bank";
+import { CATALOG } from "../src/catalog";
 import { readConfig } from "../src/config";
 import { GROUPS, LINES, PICKS } from "../src/lines";
-import { EXERCISES } from "../src/lines/exercises";
 import { kilos, time, words } from "../src/lines/words";
 import { Sessions } from "../src/session";
 import { VOICES } from "../src/voices";
@@ -37,14 +37,14 @@ beforeEach(() => {
 
 function setUp(lines: string[], changes: Record<string, string> = {}) {
   const config = readConfig({
-    MISTRAL_API_KEY: "m", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
+    DATA_FILE: ":memory:", MISTRAL_API_KEY: "m", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
     OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), ...changes,
   });
   return { config, bank: new Bank(config, lines) };
 }
 
 async function open(setup: ReturnType<typeof setUp>) {
-  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), setup.bank).fetch });
+  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), undefined, undefined, setup.bank).fetch });
   servers.push(server);
   const post = (path: string, body: unknown, token = "") =>
     fetch(server.url.origin + path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
@@ -168,5 +168,9 @@ test("numbers are said like at the gym", () => {
 test("every line can be read", () => {
   for (const line of LINES) expect(line).toMatch(/^(\[[a-z ,]+\] ?)?[^[\]<>{}—]*(\[[a-z ,]+\][^[\]<>{}—]*)*$/);
   expect(Object.values(GROUPS).every((group) => group.length > 0)).toBe(true);
-  for (const name of Object.keys(EXERCISES)) expect(PICKS).toHaveProperty([`tip:${name.toLowerCase()}`]);
+  for (const { id } of CATALOG) for (const what of ["exercise", "next", "tip"]) expect(PICKS).toHaveProperty([`${what}:${id}`]);
+  // The names the app asks for by itself, in `Announcer.kt` and `SessionCoach.kt`.
+  for (const tone of ["hard", "calm"]) for (const what of ["start", "done", "rest.over", "end"]) expect(PICKS).toHaveProperty([`${what}.${tone}`]);
+  for (const name of ["rest.ten", "set.last", "set:2", "rest:90", "load:62.5"]) expect(PICKS).toHaveProperty([name]);
+  expect(PICKS.thinking!.length).toBeGreaterThanOrEqual(6);
 });

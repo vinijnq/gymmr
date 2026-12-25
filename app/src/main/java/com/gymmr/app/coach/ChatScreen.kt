@@ -187,7 +187,7 @@ private fun Lines(coach: Coach, modifier: Modifier) {
                 // The place the line will have, so that it goes on being written once it becomes one.
                 key(conversation.lines.size) { Said(saying, latest = true, live = true) }
             } else if (coach.thinking) {
-                Thinking()
+                Thinking(NightScene.accent)
             }
         }
     }
@@ -241,12 +241,12 @@ fun CareCard(text: String) {
 }
 
 @Composable
-private fun Thinking() {
+internal fun Thinking(accent: Color) {
     val transition = rememberInfiniteTransition(label = "thinking")
     Row(Modifier.height(27.dp).semantics { contentDescription = "Pensando" }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         repeat(3) { dot ->
             val glow by transition.animateFloat(0.25f, 1f, infiniteRepeatable(tween(520, delayMillis = dot * 160), RepeatMode.Reverse), label = "dot")
-            Box(Modifier.size(8.dp).graphicsLayer { alpha = glow }.background(NightScene.accent, CircleShape))
+            Box(Modifier.size(8.dp).graphicsLayer { alpha = glow }.background(accent, CircleShape))
         }
     }
 }
@@ -256,7 +256,7 @@ private fun Thinking() {
 private fun Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     val conversation = coach.conversation
     val hearing = coach.hearing
-    if (hearing != null) return Listening(hearing, coach)
+    if (hearing != null) return Listening(hearing, NightScene.accent, coach::cancelListening, coach::finishListening)
 
     if (conversation.offline) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,10 +299,7 @@ private fun quickAnswers(field: Field<*>, coach: Coach): List<Pair<String, () ->
 @Composable
 private fun Writing(coach: Coach) {
     var text by rememberSaveable { mutableStateOf("") }
-    val context = LocalContext.current
-    val askForMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) coach.listen()
-    }
+    val microphone = rememberMicrophone(coach::listen)
     fun send() {
         if (coach.thinking || text.isBlank()) return
         coach.answer(text)
@@ -315,11 +312,7 @@ private fun Writing(coach: Coach) {
         )
         if (text.isBlank() && coach.canListen) {
             IconButton(
-                Icons.Mic, "Falar",
-                {
-                    val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    if (allowed) coach.listen() else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
-                },
+                Icons.Mic, "Falar", microphone,
                 size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !coach.thinking,
             )
         } else {
@@ -328,15 +321,26 @@ private fun Writing(coach: Coach) {
     }
 }
 
+/** Starts listening, asking Android for the microphone first if it has to. */
+@Composable
+internal fun rememberMicrophone(onListen: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onListen() }
+    return {
+        val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (allowed) onListen() else ask.launch(Manifest.permission.RECORD_AUDIO)
+    }
+}
+
 /** What the person says, written down while they say it. */
 @Composable
-private fun Listening(heard: String, coach: Coach) {
+internal fun Listening(heard: String, accent: Color, onCancel: () -> Unit, onSend: () -> Unit) {
     val pulse by rememberInfiniteTransition(label = "listening")
         .animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
-    Column(Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, NightScene.accent, CardShape).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, accent, CardShape).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(NightScene.accent, CircleShape))
-            Text("Te ouvindo", style = Type.Small.copy(color = NightScene.accent))
+            Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(accent, CircleShape))
+            Text("Te ouvindo", style = Type.Small.copy(color = accent))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -346,8 +350,8 @@ private fun Listening(heard: String, coach: Coach) {
         )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Cancelar", { coach.cancelListening() }, Modifier.weight(1f), outlined = true)
-            Button("Enviar", { coach.finishListening() }, Modifier.weight(1f))
+            Button("Cancelar", onCancel, Modifier.weight(1f), outlined = true)
+            Button("Enviar", onSend, Modifier.weight(1f))
         }
     }
 }

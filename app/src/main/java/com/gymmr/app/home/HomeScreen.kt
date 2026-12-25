@@ -29,9 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.gymmr.app.auth.Account
-import com.gymmr.app.session.Announcer
-import com.gymmr.app.session.SessionScreen
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
 import com.gymmr.app.ui.LocalGround
@@ -44,46 +41,24 @@ import com.gymmr.app.ui.pressable
 enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Dieta") }
 
 /**
- * @param announcer what talks during a workout, if anything does.
- * @param waiting what Today and Training show while there is no workout to show, or null once there is.
+ * @param scene what Today and Training are painted with.
+ * @param training what they show, which depends on whether there is a plan yet. It gets what was eaten and
+ * a way to the diet, for Today to show.
  */
 @Composable
-fun HomeScreen(
-    plan: Plan,
-    account: Account,
-    onSignOut: () -> Unit,
-    announcer: Announcer? = null,
-    waiting: (@Composable (Tab) -> Unit)? = null,
-) {
+fun HomeScreen(scene: Scene, training: @Composable (tab: Tab, eaten: Eaten, onFood: () -> Unit) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    var training by rememberSaveable { mutableStateOf(false) }
-    var setsDone by rememberSaveable { mutableIntStateOf(0) }
     // One bit per meal already eaten. The sample day starts after lunch.
-    var eaten by rememberSaveable { mutableIntStateOf(0b11) }
-    val meals = Eaten(plan, eaten)
-
-    if (training) {
-        SessionScreen(plan.workout, setsDone, onSetsDone = { setsDone = it }, onClose = { training = false }, announcer = announcer)
-        return
-    }
+    var flags by rememberSaveable { mutableIntStateOf(0b11) }
+    val eaten = Eaten(SampleMeals, flags)
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
-    val scene = if (tab == Tab.Food) Scene.Valley else if (waiting != null) Scene.Sunset else plan.workout.scene
-    val ground by animateColorAsState(Color(scene.front), tween(400), label = "ground")
+    val ground by animateColorAsState(Color((if (tab == Tab.Food) Scene.Valley else scene).front), tween(400), label = "ground")
     CompositionLocalProvider(LocalGround provides ground) {
         Column(Modifier.fillMaxSize().background(ground)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 rememberSaveableStateHolder().SaveableStateProvider(tab) {
-                    if (waiting != null && tab != Tab.Food) waiting(tab) else when (tab) {
-                        Tab.Today -> TodayTab(
-                            plan, setsDone, meals, account,
-                            onTrain = { training = true },
-                            onFood = { tab = Tab.Food },
-                            onSignOut = onSignOut,
-                        )
-                        Tab.Training -> TrainingTab(plan)
-                        Tab.Food -> FoodTab(meals, onToggle = { eaten = eaten xor (1 shl it) })
-                    }
+                    if (tab == Tab.Food) FoodTab(eaten, onToggle = { flags = flags xor (1 shl it) }) else training(tab, eaten) { tab = Tab.Food }
                 }
             }
             TabBar(tab, onSelect = { tab = it })
@@ -92,19 +67,20 @@ fun HomeScreen(
 }
 
 /** What has been eaten so far, as the bits of [flags]. */
-class Eaten(val plan: Plan, private val flags: Int) {
-    private val done = plan.meals.filterIndexed { index, _ -> has(index) }
+class Eaten(val meals: List<Meal>, private val flags: Int) {
+    val target = meals.sumOf { it.kcal }
+    private val done = meals.filterIndexed { index, _ -> has(index) }
     val kcal = done.sumOf { it.kcal }
-    val left = plan.targetKcal - kcal
-    val fraction = kcal / plan.targetKcal.toFloat()
-    val next = plan.meals.filterIndexed { index, _ -> !has(index) }.firstOrNull()
+    val left = target - kcal
+    val fraction = kcal / target.toFloat()
+    val next = meals.filterIndexed { index, _ -> !has(index) }.firstOrNull()
 
     fun has(index: Int) = flags and (1 shl index) != 0
 
     /** Name, grams eaten and grams planned. */
     val macros = listOf<Pair<String, (Meal) -> Int>>(
         "Proteína" to { it.protein }, "Carbo" to { it.carbs }, "Gordura" to { it.fat },
-    ).map { (name, grams) -> Triple(name, done.sumOf(grams), plan.meals.sumOf(grams)) }
+    ).map { (name, grams) -> Triple(name, done.sumOf(grams), meals.sumOf(grams)) }
 }
 
 @Composable
