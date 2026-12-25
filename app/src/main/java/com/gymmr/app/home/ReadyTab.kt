@@ -25,6 +25,7 @@ import com.gymmr.app.coach.CareCard
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.gym.Picture
+import com.gymmr.app.notify.ReminderCard
 import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
@@ -78,7 +79,11 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
             Button("Registrar academia", actions.onGym, Modifier.fillMaxWidth())
             Spacer(Modifier.height(28.dp))
         }
-        if (tab == Tab.Training) WeekCard(profile) else {
+        if (tab == Tab.Training) {
+            WeekCard(profile)
+            Spacer(Modifier.height(20.dp))
+            ReminderCard(profile)
+        } else {
             if (gym.saved) GymCard(gym, actions)
             ProfileCard(profile, actions)
         }

@@ -50,6 +50,13 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Firebase's settings for push. Without the secret the app is built without push.
+      - name: Add Firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json; fi
+
       # There is no local.properties here, so the APK carries no API key: it runs without the AI.
       - name: Build
         run: ./gradlew assembleDebug -Pabi=arm64-v8a -PversionCode=${{ github.run_number }}

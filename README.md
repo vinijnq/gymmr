@@ -34,6 +34,21 @@ google.webClientId=SEU_ID.apps.googleusercontent.com
 
 O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em base64, com alias `androiddebugkey` e senha `android`). O SHA-1 dela vai no cliente Android e aparece no log do job "Debug APK". Sem o secret o CI assina com uma chave descartável: o login Google não funciona nesse APK e não sai release.
 
+## Notificações
+
+**Lembrete de treino:** fica na aba Treino. É o próprio celular que agenda, sem servidor. Começa com os dias e o horário do cadastro.
+
+**Push:** pelo Firebase Cloud Messaging. Precisa de três coisas:
+
+1. No [console do Firebase](https://console.firebase.google.com), adiciona o Firebase ao projeto `gymmr` e registra um app Android `com.gymmr.app`. O `google-services.json` vai no secret `GOOGLE_SERVICES_JSON` do GitHub (ou em `app/`, que não vai pro git).
+2. Em Configurações do projeto, Contas de serviço, gera uma chave. No servidor, `FCM_SERVICE_ACCOUNT` é o arquivo em base64 e `PUSH_SECRET` é um segredo teu (`openssl rand -hex 32`).
+3. Pra mandar:
+
+```
+curl -X POST https://gymmr.vendua.com.br/push/send -H "Authorization: Bearer $PUSH_SECRET" \
+  -H "Content-Type: application/json" -d '{"title":"gymmr","body":"Bora treinar"}'
+```
+
 ## Releases
 
 Cada push na `main` que mexe no app publica uma release com o APK (`v0.1.N`). Como o repositório é público, a release também é: nada de chave dentro do APK.
