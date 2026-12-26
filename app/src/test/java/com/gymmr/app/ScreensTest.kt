@@ -2,6 +2,9 @@ package com.gymmr.app
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -59,6 +62,7 @@ import com.gymmr.app.training.Going
 import com.gymmr.app.training.GymBrain
 import com.gymmr.app.training.LocalSprites
 import com.gymmr.app.training.MakeScreen
+import com.gymmr.app.training.Memory
 import com.gymmr.app.training.Sample
 import com.gymmr.app.training.Session
 import com.gymmr.app.training.SessionScreen
@@ -70,10 +74,12 @@ import com.gymmr.app.training.Trouble
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Text
+import com.gymmr.app.ui.painting
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -97,6 +103,11 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "pt-rBR-w411dp-h891dp-420dpi")
 class ScreensTest {
+    init {
+        // Painted in turn, so that a picture taken is of what is there by then.
+        painting = EmptyCoroutineContext
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -135,7 +146,7 @@ class ScreensTest {
     }
 
     /** The workout of the day, with everything it takes: storage, the coach and drawings to stand in for the real ones. */
-    private fun openSession(session: Session = Sample.session(workout = 0), scene: Scene = Scene.Sunset, brain: GymBrain? = null, online: Boolean = true) {
+    private fun openSession(session: Session = Sample.session(workout = 0), scene: Scene = Scene.Sunset, brain: GymBrain? = null, online: Boolean = true, open: () -> Boolean = { true }) {
         Sample.drawStandIns(compose.activity)
         store.profile = Sample.Athlete
         store.gym = Sample.Gym
@@ -146,7 +157,7 @@ class ScreensTest {
         val ai = Ai(trainer = brain)
         compose.setContent {
             CompositionLocalProvider(LocalSprites provides sprites) {
-                if (store.going.session != null) SessionScreen(store, trainer, ai, scene, online, onClose = {}) else Text("Fechou")
+                if (store.going.session != null && open()) SessionScreen(store, trainer, ai, scene, online, onClose = {}) else Text("Fechou")
             }
         }
         compose.waitForIdle()
@@ -535,6 +546,28 @@ class ScreensTest {
         assertEquals(72.0, now.current!!.kg, 0.0)
         tap("Desfazer")
         assertEquals("Everything it did at once is undone at once", listOf(80.0, 150.0), now.current!!.let { listOf(it.kg, it.rest.toDouble()) })
+    }
+
+    @Test
+    fun theCoachRemembersAfterTheScreenIsClosed() {
+        val known = mutableListOf<List<Exchange>>()
+        val brain = object : GymBrain {
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit) = "Bora.".also { known += before }
+        }
+        store.memory = Memory("another workout", listOf(Exchange("oi", "oi")))
+        var open by mutableStateOf(true)
+        openSession(brain = brain) { open }
+        fun write(text: String) {
+            compose.onNodeWithContentDescription("Fala com o coach").performTextInput(text)
+            compose.onNodeWithContentDescription("Enviar").performClick()
+            compose.waitForIdle()
+        }
+        write("meu ombro é meio chato")
+        open = false
+        compose.onNodeWithText("Fechou").assertExists()
+        open = true
+        write("e agora?")
+        assertEquals(listOf(emptyList(), listOf(Exchange("meu ombro é meio chato", "Bora."))), known)
     }
 
     @Test

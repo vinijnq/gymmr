@@ -187,6 +187,7 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 - Dizer como foi a série já marca ela como feita. Cada mudança é salva na hora, então fechar o app ou ficar sem internet não perde nada, e o treino vai pro servidor quando a conexão volta.
 - **O coach muda de verdade** (`GymBrain.kt`): a primeira resposta tem que ser uma ferramenta, o `Changer` aplica ou recusa, e só depois a IA fala, a partir do que as ferramentas disseram que aconteceu. A tela mostra o que mudou e um toque desfaz tudo daquela vez, sem perder as séries feitas.
+- **O coach lembra do treino inteiro** (`training/Memory.kt`): o que a pessoa disse é guardado no celular antes da resposta, junto com o que mudou, os botões, o que ela desfez e o que ficou sem resposta. Vai tudo em cada pedido. Sair da tela ou fechar o app não apaga, encerrar o treino e "Apagar meus dados" sim.
 - **Pouco tempo**: a IA diz quantos minutos dá pra cada exercício, e o `Changer` transforma em séries (`fit`). Se sobrar ou faltar tempo, volta pra ela.
 - **Carga de halter é a de um só**: o servidor (`MOST_IN_A_HAND`) e o app recusam o peso da barra em cada mão.
 - **Os botões rápidos funcionam sem internet**, porque usam o que a IA deixou pronto no plano: a carga leve do dia e as trocas pra quando o aparelho estiver ocupado.

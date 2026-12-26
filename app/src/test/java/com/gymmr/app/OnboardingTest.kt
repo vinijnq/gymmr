@@ -50,7 +50,9 @@ import com.gymmr.app.coach.Voice
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Has
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.ui.painting
 import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -73,6 +75,11 @@ private const val SMALL = "pt-rBR-w360dp-h640dp-320dpi"
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "pt-rBR-w411dp-h891dp-420dpi")
 class OnboardingTest {
+    init {
+        // Painted in turn, so that a picture taken is of what is there by then.
+        painting = EmptyCoroutineContext
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 

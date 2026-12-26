@@ -234,6 +234,7 @@ class Trainer(
     fun finish(session: Session, now: Long) {
         if (session.doneSets > 0 || session.stopped) store.book = store.book.with(session.log(now))
         store.going = Going()
+        store.memory = Memory()
         scope.launch { sync() }
     }
 
