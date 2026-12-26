@@ -207,6 +207,8 @@ class KitchenTest {
         wait { !store.erasing }
         assertEquals(Pantry(), store.pantry)
         assertEquals("DELETE /v1/training", paths().first())
+        // With that done it looks for an account to pick up from, which would otherwise count as something going up.
+        wait { "GET /v1/training" in paths() }
         asked.clear()
         kitchen.sync()
         assertEquals("Nothing goes back up", emptyList<String>(), paths())
