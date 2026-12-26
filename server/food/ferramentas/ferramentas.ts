@@ -204,7 +204,7 @@ const stopped = (state: State) => state.stopped && `ERRO: os números tão desli
 
 export function buscar_alimento(_: State, input: { termos: string[] }): string {
   if (!Array.isArray(input?.termos) || !input.termos.length) return "ERRO: manda os nomes em termos.";
-  return (input.termos.length > 40 ? "ATENÇÃO: só li os 40 primeiros nomes.\n\n" : "") + input.termos.slice(0, 40).map((term) => {
+  return (input.termos.length > 400 ? "ATENÇÃO: só li os 400 primeiros nomes.\n\n" : "") + input.termos.slice(0, 400).map((term) => {
     const { foods, note } = search(String(term));
     return `"${term}"${note ? ` (${note})` : ""}\n${foods.map(line).join("\n") || "nada parecido na tabela. Usa o rótulo, ou estima os valores por 100 g e marca como chute"}`;
   }).join("\n\n") + "\n\nValores por 100 g. Arroz, feijão, carne e legume da tabela são SEM óleo, menos quando o nome diz frito ou refogado.";
@@ -370,7 +370,7 @@ export function salvar_cardapio(state: State, menu: Menu): string {
     if (state.person.mealsPerDay && day.refeicoes.length !== state.person.mealsPerDay) wrong.push(`${day.nome}: a pessoa come ${state.person.mealsPerDay} vezes por dia, e vieram ${day.refeicoes.length}`);
     return report;
   });
-  if (wrong.length) return `ERRO:\n- ${[...new Set(wrong)].slice(0, 20).join("\n- ")}\nComo ficou: ${reports.filter(Boolean).join("\n") || "não deu pra somar"}`;
+  if (wrong.length) return `ERRO:\n- ${[...new Set(wrong)].slice(0, 200).join("\n- ")}\nComo ficou: ${reports.filter(Boolean).join("\n") || "não deu pra somar"}`;
   state.menu = menu;
   return `OK\n${reports.join("\n")}\nMeta: ${goals.kcal} kcal, P ${goals.proteina_g} g, C ${goals.carbo_g} g, G ${goals.gordura_g} g, fibra ${goals.fibra_g} g.${unclear.length ? `\nO app não sabe conferir isto, confere tu: ${unclear.join("; ")}` : ""}`;
 }
@@ -412,7 +412,7 @@ export function anotar_saude(state: State, input: { gravidez: boolean; amamentac
   state.person.health = {
     pregnant: old.pregnant || input.gravidez, breastfeeding: old.breastfeeding || input.amamentacao, eatingDisorder: old.eatingDisorder || input.transtorno_alimentar,
     kidneyDisease: old.kidneyDisease || input.doenca_nos_rins, glucoseMedicine: old.glucoseMedicine || input.remedio_pra_glicose,
-    other: [...new Set([old.other, input.outro_cuidado?.slice(0, 80)])].filter(Boolean).join("; ") || undefined, clearedByProfessional: old.clearedByProfessional || input.profissional_liberou,
+    other: [...new Set([old.other, input.outro_cuidado?.slice(0, 2_000)])].filter(Boolean).join("; ") || undefined, clearedByProfessional: old.clearedByProfessional || input.profissional_liberou,
   };
   return `OK, guardado. Diz pra ela, em poucas palavras, que tu vai levar isso em conta.${input.gravidez || input.amamentacao || input.transtorno_alimentar ? " Neste caso falta desligar_numeros." : ""}`;
 }

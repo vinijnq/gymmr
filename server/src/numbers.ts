@@ -35,7 +35,7 @@ export function muscleWeek(logs: Log[], body: Body): MuscleWeek[] {
   const all = new Map<Muscle, MuscleWeek>();
   for (const { entry, kilos } of logs.flatMap((log) => log.entries.map((entry) => ({ entry, kilos: body(log.day) })))) {
     const one = exercise(entry.id);
-    if (!one || !entry.sets.length) continue;
+    if (!one || one.cardio || !entry.sets.length) continue;
     const done = entry.sets.filter((set) => set.reps > 0);
     for (const [muscles, share] of [[one.main, 1], [one.helps, 0.5]] as const) {
       for (const muscle of muscles) {
@@ -73,7 +73,7 @@ export function exerciseNumbers(logs: Log[], body: Body): string[] {
   return [...history(logs, body)].map(([id, times]) => {
     const one = exercise(id)!;
     const last = times.slice(-4);
-    const unit = one.timed ? "s" : "";
+    const unit = one.cardio ? " min" : one.timed ? "s" : "";
     const said = last.map(({ day, sets, planned }) => {
       const done = sets.map((set) => `${one.load === "body" ? "" : `${set.kg}kg x `}${set.reps}${unit}${FEELS[set.feel]}`).join(", ");
       return `${day.slice(5)}: ${done}${sets.length < planned.sets ? ` (faltaram ${planned.sets - sets.length} séries)` : ""}`;
@@ -123,12 +123,15 @@ export function evolution(logs: Log[], weeks: (MuscleWeek & { week: string })[],
     if (!sets && !past) return [];
     // Only against itself: more kilos on another exercise is not more strength.
     const gains = [...inside].flatMap(([id, times]) =>
-      exercise(id)!.main.includes(muscle) && times.length > 1 && times[0]!.best > 0 ? [times.at(-1)!.best / times[0]!.best - 1] : []);
+      !exercise(id)!.cardio && exercise(id)!.main.includes(muscle) && times.length > 1 && times[0]!.best > 0 ? [times.at(-1)!.best / times[0]!.best - 1] : []);
     const strength = gains.length ? round((gains.reduce((a, b) => a + b) / gains.length) * 100) : null;
     return [{ muscle, sets: round(sets), before: round(past), volume: round(mine.reduce((total, week) => total + week.volume, 0), 0), strength }];
   });
 }
 
-/** Roughly how long a workout takes: about 4 seconds a repetition, the rest, and a minute to set each exercise up. */
+/** How many seconds one of what an exercise counts takes: a second, a minute of cardio, or a repetition, which is about 4. */
+const pace = (id: string) => (exercise(id)?.cardio ? 60 : exercise(id)?.timed ? 1 : 4);
+
+/** Roughly how long a workout takes: what is done, the rest, and a minute to set each exercise up. */
 export const minutesOf = (items: Workout["items"]) =>
-  Math.round(items.reduce((total, item) => total + 60 + item.sets * ((exercise(item.id)?.timed ? item.reps : item.reps * 4) + item.rest), 0) / 60);
+  Math.round(items.reduce((total, item) => total + 60 + item.sets * (item.reps * pace(item.id) + item.rest), 0) / 60);

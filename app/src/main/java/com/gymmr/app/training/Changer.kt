@@ -5,6 +5,7 @@ import com.gymmr.app.athlete.Profile
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.home.kilos
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * What came of asking for a change.
@@ -49,7 +50,9 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         val limits = limits(session)
         val taken = session.blocks.map { it.id }.toSet()
         val main = block?.let { catalog[it.id] }?.main.orEmpty().toSet()
-        return catalog.exercises.filter { it.id !in taken && catalog.refusal(it, gym, limits) == null }.sortedByDescending { one -> one.main.count { it in main } }
+        val cardio = block?.let { catalog[it.id] }?.cardio == true
+        return catalog.exercises.filter { it.id !in taken && catalog.refusal(it, gym, limits) == null }
+            .sortedWith(compareByDescending<Exercise> { it.cardio == cardio }.thenByDescending { one -> one.main.count { it in main } })
     }
 
     /** How many exercises this gym has, and how many of those are left once what hurts is taken out. */
@@ -82,11 +85,13 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
 
     fun reps(session: Session, id: String, reps: Int) = session.on(id) { block, exercise ->
         when (reps) {
-            !in 1..(if (exercise.timed) 300 else 50) -> session.no("$reps não faz sentido aqui.")
+            !in 1..most(exercise) -> session.no("$reps não faz sentido aqui.")
             block.reps -> session.no("${exercise.name} já está com $reps.")
-            else -> did(session.reps(block, reps, "${exercise.name}: ${exercise.count(block.reps)} → ${exercise.count(reps)}${if (exercise.timed) "" else " repetições"}"))
+            else -> did(session.reps(block, reps, "${exercise.name}: ${exercise.count(block.reps)} → ${exercise.spelled(reps)}"))
         }
     }
+
+    private fun most(exercise: Exercise) = if (exercise.cardio) 60 else if (exercise.timed) 300 else 50
 
     fun sets(session: Session, id: String, sets: Int) = session.on(id) { block, exercise ->
         when {
@@ -104,7 +109,11 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
             new == null -> session.no("$to não existe no catálogo.")
             session.blocks.any { it.id == to } -> session.no("${new.name} já está no treino.")
             refusal != null -> session.no("${new.name} não pode: $refusal.")
-            sets !in 1..8 || reps !in 1..300 || kg !in 0.0..500.0 -> session.no("$sets séries de $reps com ${kilos(kg)} não faz sentido.")
+            sets !in 1..8 || reps !in 1..most(new) || kg !in 0.0..500.0 -> session.no("$sets séries de $reps com ${kilos(kg)} não faz sentido.")
+            // The weight of a bar does not go to each hand, unless this person has already lifted that much.
+            new.load == Load.Each && old.load in listOf(Load.Total, Load.Stack) && kg * 2 > maxOf(block.kg, block.planned.kg) * 1.25 &&
+                logs.none { log -> log.entries.any { it.id == to && it.sets.any { set -> set.kg >= kg } } } ->
+                session.no("${kilos(kg)} em cada mão é demais pra quem estava com ${kilos(block.kg)} no total. A carga é a de UM halter.")
             else -> {
                 val load = if (new.load == Load.Body) 0.0 else kg
                 did(session.swap(block, to, sets, reps, load, "${old.name} → ${new.name}, ${new.say(sets, reps, load)}"))
@@ -125,16 +134,79 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         return if (seconds == now) session.no("O descanso já é esse.") else did(session.rest(seconds, "Descanso: ${clock(now)} → ${clock(seconds)}"))
     }
 
+    /**
+     * Several cuts at once, for whoever has to leave early. It only ever makes the workout shorter.
+     *
+     * @param keep how many sets to end up with, by exercise, or minutes of cardio. None takes it out.
+     */
+    fun shorten(session: Session, keep: Map<String, Int>, rest: Int): Outcome {
+        var now = session
+        fun take(outcome: Outcome) {
+            if (outcome.changed) now = outcome.session
+        }
+        keep.forEach { (id, most) ->
+            val block = now.find(id) ?: return@forEach
+            if (most > 0 && catalog[id]?.cardio == true) {
+                // One is the set it has, and not a minute that is worth getting on for.
+                if (most in 2..<block.reps) take(reps(now, id, most))
+            } else if (most <= block.done.size) take(drop(now, id)) else if (most < block.sets) take(sets(now, id, most))
+        }
+        val current = now.current ?: return session.no("Assim não sobra treino nenhum.")
+        if (rest < current.rest) take(rest(now, rest))
+        val said = now.changes.drop(session.changes.size)
+        return if (said.isEmpty()) session.no("Assim o treino fica do mesmo tamanho.") else Outcome(now, true, said.joinToString(". "))
+    }
+
+    /**
+     * [shorten], for whoever thinks in minutes: turns them into the sets that fit. What one exercise has left over goes
+     * to the next, and in the end to the first that can still use it.
+     *
+     * @param minutes how long each exercise gets, the most important first. None takes it out.
+     */
+    fun fit(session: Session, minutes: Map<String, Int>, rest: Int): Outcome {
+        fun Block.ofSet() = secondsOfSet(if (rest in 15..<this.rest) copy(rest = rest) else this)
+        var spare = 0
+        val keep = minutes.mapValues { (id, given) ->
+            val block = session.find(id)
+            if (block == null || given <= 0) return@mapValues 0
+            val time = given * 60 + spare - 60
+            if (catalog[id]?.cardio == true) {
+                val most = (time / 60).coerceIn(minOf(3, block.reps), block.reps)
+                spare = time - most * 60
+                most
+            } else {
+                val sets = (time.toDouble() / block.ofSet()).roundToInt().coerceIn(1, block.sets - block.done.size)
+                spare = time - sets * block.ofSet()
+                block.done.size + sets
+            }
+        }.toMutableMap()
+        while (true) {
+            val more = keep.keys.mapNotNull(session::find).firstOrNull { block ->
+                catalog[block.id]?.cardio != true && keep.getValue(block.id) in 1..<block.sets && block.ofSet() <= spare
+            } ?: break
+            keep[more.id] = keep.getValue(more.id) + 1
+            spare -= more.ofSet()
+        }
+        return shorten(session, keep, rest)
+    }
+
+    /** How long one set of it takes, and the rest after it. The same sum as `minutesOf` in `server/src/numbers.ts`. */
+    fun secondsOfSet(block: Block) = (catalog[block.id]?.seconds(block.reps) ?: 0) + block.rest
+    fun secondsLeft(block: Block) = if (block.finished) 0 else 60 + (block.sets - block.done.size) * secondsOfSet(block)
+    fun minutesLeft(session: Session) = (session.blocks.sumOf(::secondsLeft) / 60.0).roundToInt()
+
     // --- The quick buttons ---
 
     fun easier(session: Session): Outcome {
         val block = session.current ?: return session.no("O treino já acabou.")
+        if (catalog[block.id]?.cardio == true) return session.no("Baixa o ritmo ou a inclinação até dar pra conversar. Se não der, tira uns minutos.")
         return if (block.lightKg < block.kg) load(session, block.id, block.lightKg) else session.no("Essa já é a carga leve que eu separei. Me diz quanto dá que eu ajusto.")
     }
 
     fun fewer(session: Session): Outcome {
         val block = session.current ?: return session.no("O treino já acabou.")
         val timed = catalog[block.id]?.timed == true
+        if (catalog[block.id]?.cardio == true && block.reps > 6) return reps(session, block.id, block.reps - 5)
         val reps = if (timed) block.reps - 10 else block.reps - 2
         return if (reps < (if (timed) 10 else 4)) session.no("Menos que isso já não vale a série. Me conta o que tá pegando.") else reps(session, block.id, reps)
     }
@@ -191,9 +263,9 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
 
     private fun replace(session: Session, block: Block, other: Pair<Exercise, Double>): Outcome {
         val (exercise, kg) = other
-        val timed = catalog[block.id]?.timed == true
-        val reps = if (timed == exercise.timed) block.reps else if (exercise.timed) 30 else 10
-        val sets = (block.sets - block.done.size).coerceAtLeast(1)
+        val old = catalog[block.id]
+        val reps = if (old?.timed == exercise.timed && old.cardio == exercise.cardio) block.reps else if (exercise.cardio) 10 else if (exercise.timed) 30 else 10
+        val sets = if (exercise.cardio) 1 else (block.sets - block.done.size).coerceAtLeast(1)
         return did(session.swap(block, exercise.id, sets, reps, kg, "${name(block)} → ${exercise.name}, ${exercise.say(sets, reps, kg)}"))
     }
 

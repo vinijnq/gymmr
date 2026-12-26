@@ -317,7 +317,7 @@ private val TileShape = RoundedCornerShape(10.dp)
 
 @Composable
 private fun ExerciseRow(exercise: Exercise, sets: Int, reps: Int, kg: Double, done: Int, accent: Color) {
-    val spoken = "${exercise.name}, $sets séries de ${exercise.count(reps)}, ${exercise.say(kg)}, $done feitas"
+    val spoken = if (exercise.cardio) "${exercise.name}, ${exercise.say(sets, reps, kg)}" else "${exercise.name}, $sets séries de ${exercise.count(reps)}, ${exercise.say(kg)}, $done feitas"
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -331,8 +331,8 @@ private fun ExerciseRow(exercise: Exercise, sets: Int, reps: Int, kg: Double, do
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("$sets × ${exercise.count(reps)}", style = Type.Strong)
-            Text(if (exercise.load == Load.Body) "Corpo" else kilos(kg), style = Type.Small)
+            Text(exercise.say(sets, reps, 0.0), style = Type.Strong)
+            Text(if (exercise.cardio) "Cardio" else if (exercise.load == Load.Body) "Corpo" else kilos(kg), style = Type.Small)
         }
     }
 }

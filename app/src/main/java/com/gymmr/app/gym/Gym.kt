@@ -27,6 +27,10 @@ enum class Equipment(val label: String, val use: String, val model: String, @Dra
     LegPress("Leg press", "Empurra a plataforma com os pés. Coxa e glúteo.", "leg_press", R.drawable.gym_leg_press, 45f),
     LegExtension("Cadeira extensora", "Senta e estica os joelhos. Frente da coxa.", "leg_extension", R.drawable.gym_leg_extension, 40f),
     LegCurl("Mesa flexora", "Deita de bruços e dobra os joelhos. Atrás da coxa.", "leg_curl", R.drawable.gym_leg_curl, 56f),
+    Treadmill("Esteira", "Caminhada, com ou sem inclinação, e corrida.", "treadmill", R.drawable.gym_treadmill, 48f),
+    ExerciseBike("Bicicleta ergométrica", "Pedala sentado, sem impacto.", "exercise_bike", R.drawable.gym_exercise_bike, 58f),
+    Elliptical("Elíptico", "Perna e braço juntos, sem impacto.", "elliptical", R.drawable.gym_elliptical, 55f),
+    Rower("Remo ergométrico", "Empurra com a perna e puxa o cabo. Corpo todo.", "rower", R.drawable.gym_rower, 58f),
 }
 
 /**

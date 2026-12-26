@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.os.Build
 import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
@@ -20,8 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.google.android.filament.Engine
@@ -103,6 +107,10 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
     var studio by remember { mutableStateOf<Studio?>(null) }
     val warp = remember { Matrix() }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val pixels = remember(size) {
+        if (Build.VERSION.SDK_INT >= 33 && size.width > 0 && size.height > 0) modelEffect(size) else null
+    }
 
     AndroidView(
         factory = { context ->
@@ -112,7 +120,7 @@ fun ModelView(item: Equipment, nudge: () -> Float, onShown: (Boolean) -> Unit, m
                 studio = Studio(it, nudge)
             }
         },
-        modifier = modifier.drawBehind {
+        modifier = modifier.onSizeChanged { size = it }.graphicsLayer { renderEffect = pixels }.drawBehind {
             // The shadow lies on the floor under the model, so it is laid there in perspective and turns with it.
             val here = studio ?: return@drawBehind
             // Read first: it is what changes every frame, and what asks for this to be drawn again.
@@ -181,7 +189,8 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
         .orbitHomePosition(0f, DISTANCE * sin(TILT), DISTANCE * cos(TILT))
         .viewport(1, 1)
         .build(Manipulator.Mode.ORBIT)
-    private val viewer = ModelViewer(view, engine, UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply { isOpaque = false }, camera)
+    private val surface = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply { isOpaque = false }
+    private val viewer = ModelViewer(view, engine, surface, camera)
     private val choreographer = Choreographer.getInstance()
     private val reflections: Texture
     private val sky: IndirectLight
@@ -205,7 +214,7 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
             clear = true
             clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         }
-        // Multisampling below already smooths the edges.
+        // Multisample within each square so thin cables survive, without smoothing across squares.
         viewer.view.antiAliasing = View.AntiAliasing.NONE
         viewer.view.multiSampleAntiAliasingOptions = viewer.view.multiSampleAntiAliasingOptions.apply { enabled = true }
         viewer.view.ambientOcclusionOptions = viewer.view.ambientOcclusionOptions.apply { enabled = true }
@@ -292,6 +301,12 @@ private class Studio(private val view: TextureView, private val nudge: () -> Flo
     override fun doFrame(frameTimeNanos: Long) {
         if (!playing) return
         choreographer.postFrameCallback(this)
+        if (!surface.isReadyToRender || view.width == 0 || view.height == 0) return
+        // Render at sprite resolution even on Android versions without runtime shaders.
+        val grid = modelGrid(view.width, view.height)
+        if (surface.desiredWidth != grid.width || surface.desiredHeight != grid.height) {
+            surface.setDesiredSize(grid.width, grid.height)
+        }
         place()
         viewer.render(frameTimeNanos)
         rendered++

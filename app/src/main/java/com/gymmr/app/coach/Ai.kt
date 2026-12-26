@@ -3,10 +3,23 @@ package com.gymmr.app.coach
 import android.content.Context
 import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.food.FoodServer
+import com.gymmr.app.training.ChatGymBrain
 import com.gymmr.app.training.GymBrain
-import com.gymmr.app.training.MistralGymBrain
 import com.gymmr.app.training.TrainingServer
 import java.io.File
+
+/**
+ * What happens to whatever goes to the AI, for the person to know before saying yes. The free models are the
+ * ones the server uses unless told otherwise, and this is what comes with not paying for them.
+ */
+const val AI_NOTICE = "A IA é grátis: responde a Agnes, ou a Particle se ela falhar. As duas podem guardar tudo e treinar com isso. " +
+    "A voz passa pela Fish Audio. Teu nome e teu e-mail não vão. O que já foi pra elas não dá pra apagar."
+
+/**
+ * Which [AI_NOTICE] this is. Goes up whenever the data starts going somewhere else, and then whoever said yes
+ * to the one before is asked again. The server keeps count too, in `server/src/data.ts`.
+ */
+const val NOTICE = 2
 
 /**
  * What this build can reach. Without a brain the app asks its own questions.
@@ -20,10 +33,10 @@ class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBra
 
     companion object {
         fun connect(context: Context, session: SessionStore): Ai {
-            val mistral = Mistral.connect(session) ?: return Ai()
-            // Only our server has the key to the voice, so a build that goes straight to Mistral listens and does not speak.
-            val speech = Mistral.server(session)?.let { Speech(it, Shelf(File(context.cacheDir, "voice")), Loudspeaker) }
-            return Ai(MistralBrain(mistral), CoachSenses(mistral, speech), MistralGymBrain(mistral), TrainingServer.connect(session))
+            val server = AiApi.server(session) ?: return Ai()
+            val ai = AiApi(server)
+            val speech = Speech(server, Shelf(File(context.cacheDir, "voice")), Loudspeaker)
+            return Ai(ChatBrain(ai), CoachSenses(ai, speech), ChatGymBrain(ai), TrainingServer.connect(session))
         }
     }
 }

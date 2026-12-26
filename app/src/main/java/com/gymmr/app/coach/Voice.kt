@@ -4,28 +4,15 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.util.Base64
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.CompletableDeferred
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** Says things out loud and writes down what it hears. */
 interface Voice {
@@ -46,12 +33,13 @@ interface Voice {
     suspend fun prepare(moment: String, voice: CoachVoice)
 
     /**
-     * Writes down what the person says until [stop] is called, giving [onText] the words so far.
+     * Records what the person says until [stop] is called, and only then has it written down.
      * The microphone permission has to be there already.
      *
-     * @return everything that was said.
+     * @param onOver the recording is over and the words are on their way.
+     * @return everything that was said, or nothing if there was nothing to hear.
      */
-    suspend fun listen(onText: (String) -> Unit): String
+    suspend fun listen(onOver: () -> Unit): String
 
     fun stop()
 
@@ -59,8 +47,8 @@ interface Voice {
     fun forget()
 }
 
-/** Voxtral listens and Fish Audio speaks. */
-class CoachSenses(private val mistral: Mistral, private val speech: Speech?) : Voice {
+/** Fish Audio, both ways. */
+class CoachSenses(private val ai: AiApi, private val speech: Speech?) : Voice {
     @Volatile
     private var recording: AtomicBoolean? = null
 
@@ -86,107 +74,60 @@ class CoachSenses(private val mistral: Mistral, private val speech: Speech?) : V
         recording?.set(false)
     }
 
-    // The screen only offers the microphone once it has the permission.
-    @SuppressLint("MissingPermission")
-    override suspend fun listen(onText: (String) -> Unit): String = coroutineScope {
+    override suspend fun listen(onOver: () -> Unit): String {
         val on = AtomicBoolean(true).also { recording = it }
-        val ready = CompletableDeferred<Unit>()
-        val all = CompletableDeferred<String>()
-        val heard = StringBuilder()
-        val socket = mistral.listen(object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                val event = Json.parseToJsonElement(text).jsonObject
-                when (event["type"]?.jsonPrimitive?.contentOrNull) {
-                    "session.created" -> webSocket.send(Setup.toString())
-                    "session.updated" -> ready.complete(Unit)
-                    "transcription.text.delta" -> onText(heard.append(event["text"]?.jsonPrimitive?.contentOrNull.orEmpty()).toString().trim())
-                    "transcription.done" -> all.complete(event["text"]?.jsonPrimitive?.contentOrNull.orEmpty().trim())
-                    "error" -> fail(IOException("Listening failed"))
-                }
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = fail(IOException("Listening failed", t))
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = fail(IOException("Listening ended early: $code"))
-
-            private fun fail(error: IOException) {
-                ready.completeExceptionally(error)
-                all.completeExceptionally(error)
-                on.set(false)
-            }
-        })
-        try {
-            // Recording starts right away, and what is said before the connection is up goes as soon as it is.
-            val audio = Channel<ByteArray>(Channel.UNLIMITED)
-            launch(Dispatchers.IO) { record(on, audio) }
-            withTimeout(CONNECT_MILLIS) { ready.await() }
-            for (chunk in audio) {
-                socket.send(
-                    buildJsonObject {
-                        put("type", "input_audio.append")
-                        put("audio", Base64.encodeToString(chunk, Base64.NO_WRAP))
-                    }.toString(),
-                )
-            }
-            socket.send("""{"type":"input_audio.end"}""")
-            withTimeout(FINISH_MILLIS) { all.await() }
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            throw IOException("Listening took too long", e)
+        val sound = try {
+            withContext(Dispatchers.IO) { record(on) }
         } finally {
             on.set(false)
-            socket.close(1000, null)
         }
+        // A slip of the finger is not worth a request.
+        if (sound.size < SHORTEST) return ""
+        onOver()
+        return ai.transcribe(wav(sound))
     }
 
+    // The screen only offers the microphone once it has the permission.
     @SuppressLint("MissingPermission")
-    private suspend fun record(on: AtomicBoolean, audio: Channel<ByteArray>) {
+    private suspend fun record(on: AtomicBoolean): ByteArray {
         val smallest = AudioRecord.getMinBufferSize(LISTEN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val microphone = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION, LISTEN_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             maxOf(smallest, CHUNK * 4),
         )
+        val sound = ByteArrayOutputStream()
         try {
             if (microphone.state != AudioRecord.STATE_INITIALIZED) throw IOException("No microphone")
             microphone.startRecording()
             val end = System.nanoTime() + LONGEST_NANOS
             val chunk = ByteArray(CHUNK)
             while (on.get() && System.nanoTime() < end) {
+                coroutineContext.ensureActive()
                 val size = microphone.read(chunk, 0, CHUNK)
                 if (size < 0) throw IOException("The microphone stopped: $size")
-                audio.send(chunk.copyOf(size))
+                sound.write(chunk, 0, size)
             }
         } finally {
             microphone.release()
-            audio.close()
         }
+        return sound.toByteArray()
     }
 
-    private companion object {
+    internal companion object {
         const val LISTEN_RATE = 16_000
 
         /** A tenth of a second. */
         const val CHUNK = LISTEN_RATE / 10 * 2
-        const val CONNECT_MILLIS = 8_000L
-        const val FINISH_MILLIS = 8_000L
-        const val LONGEST_NANOS = 120_000_000_000
+        const val SHORTEST = CHUNK * 4
 
-        /** Words the model may otherwise mishear. */
-        val Jargon = listOf(
-            "supino", "agachamento", "levantamento terra", "leg press", "puxada", "remada", "desenvolvimento", "crossover",
-            "bíceps", "tríceps", "panturrilha", "glúteo", "ABC", "ABCDE", "full body", "whey", "creatina", "manguito", "hérnia",
-            "tapioca", "cuscuz", "requeijão", "farofa", "gramas",
-        )
+        /** A little under what the server takes. */
+        const val LONGEST_NANOS = 540_000_000_000
 
-        val Setup: JsonObject = buildJsonObject {
-            put("type", "session.update")
-            putJsonObject("session") {
-                putJsonObject("audio_format") {
-                    put("encoding", "pcm_s16le")
-                    put("sample_rate", LISTEN_RATE)
-                }
-                put("target_streaming_delay_ms", 480)
-                put("language", "pt")
-                putJsonArray("context_bias") { Jargon.forEach { add(it) } }
-            }
-        }
+        /** Puts a header on [sound], or nobody would know how to play it. */
+        fun wav(sound: ByteArray): ByteArray = ByteBuffer.allocate(44 + sound.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()).putInt(36 + sound.size).put("WAVE".toByteArray())
+            put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(LISTEN_RATE).putInt(LISTEN_RATE * 2).putShort(2).putShort(16)
+            put("data".toByteArray()).putInt(sound.size).put(sound)
+        }.array()
     }
 }

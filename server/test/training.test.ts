@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import rigs from "../art/rigs.json";
 import { CATALOG, exercise, limitsOf, MUSCLES, refusal } from "../src/catalog";
-import { addDays, type Log, type Month } from "../src/data";
-import { muscleWeek, oneRep } from "../src/numbers";
+import { addDays, type Log, type Month, NOTICE } from "../src/data";
+import { exerciseNumbers, muscleWeek, oneRep } from "../src/numbers";
 import { considering } from "../src/planner";
 import { Store } from "../src/store";
 import { fresh, MONDAY, start, steps, type Turn, world } from "./world";
@@ -18,17 +18,20 @@ const facts = (changes: Record<string, unknown> = {}) =>
     lifts: [{ exercise: "BenchPress", kg: 60, reps: 8 }], allergies: ["amendoim"], ...changes,
   }).map(([id, value]) => [id, { value }]));
 const athlete = (changes: Record<string, unknown> = {}, gym: Record<string, string> = { Dumbbells: "Yes", Bench: "Yes", CableCrossover: "Unsure" }) => ({
-  profile: { id: "p1", facts: facts(changes) }, gym: { id: "g1", equipment: gym, saved: true }, zone: "America/Sao_Paulo",
+  profile: { id: "p1", facts: facts(changes) }, gym: { id: "g1", equipment: gym, saved: true }, zone: "America/Sao_Paulo", notice: NOTICE,
 });
 
 const item = (id: string, changes = {}) => ({
   id, series: 3, repeticoes: 10, carga_kg: 14, carga_leve_kg: 12, descanso_s: 90, essencial: true, porque: "Começo leve",
   trocas: [{ id: "knee-push-ups", carga_kg: 0 }], ...changes,
 });
-const week = (semana: number, items = [item("db-bench-press"), item("single-arm-db-row", { trocas: [] })]) => ({
+const cardio = (minutes: number, id = "walking") => item(id, { series: 1, repeticoes: minutes, carga_kg: 0, carga_leve_kg: 0, descanso_s: 0, essencial: false, trocas: [] });
+/** Four times 7.5 minutes, and 27 of walking: 58 of the 60 there are. */
+const full = () => [item("db-bench-press"), ...["single-arm-db-row", "bicep-curl", "hammer-curl"].map((id) => item(id, { trocas: [] })), cardio(27)];
+const week = (semana: number, items = full()) => ({
   semana, foco: "Aprender", treinos: ["seg", "qua", "sex"].map((dia) => ({ dia, titulo: "Corpo todo", porque: "Pega tudo", exercicios: items })),
 });
-const goodMonth = (): Exclude<Turn, string | number>[] => [
+const goodMonth = (): [string, unknown][][] => [
   [["definir_mes", { titulo: "Base", porque: "Corpo todo três vezes" }]],
   [1, 2, 3, 4].map((number) => ["salvar_semana", week(number)]),
 ];
@@ -73,11 +76,24 @@ test("pain and avoided movements take exercises out, by how much it hurts", () =
   expect(out([], [], ["LCA do joelho em 2019"]).has("squat")).toBe(true);
   // "peso" is not "pé".
   expect(out(["Peso na consciência"]).limits.joints).toEqual({});
-  expect(out([], ["Correr na chuva"]).limits.unclear).toEqual(["Correr na chuva"]);
+  expect(out([], ["Nadar na chuva"]).limits.unclear).toEqual(["Nadar na chuva"]);
   expect(out([]).has("squat")).toBe(false);
 });
 
-test("every muscle counts its sets, half when it only helps", () => {
+test("running is what a sore knee cannot take, and walking or pedalling it can", () => {
+  const all = new Set(CATALOG.flatMap((one) => one.needs));
+  const left = (injuries: string[], avoids: string[] = []) => CATALOG.filter((one) => one.cardio && !refusal(one, all, limitsOf(injuries, avoids))).map((one) => one.id);
+  expect(left(["Joelho, dói no treino"])).toEqual(["walking", "incline-treadmill-walk", "stationary-bike", "elliptical-trainer"]);
+  expect(left(["Joelho, incomoda de leve"])).not.toContain("treadmill-running");
+  expect(left([], ["correr"])).toEqual(CATALOG.filter((one) => one.cardio && one.id !== "treadmill-running").map((one) => one.id));
+  expect(left([], ["cardio"])).toEqual([]);
+});
+
+test("every muscle counts its sets, half when it only helps, and cardio is no set of any", () => {
+  const ride = log("b", MONDAY, MONDAY, 0, { entries: [{ id: "stationary-bike", planned: { sets: 1, reps: 10, kg: 0 }, sets: [{ kg: 0, reps: 10, feel: "Good" }] }] });
+  expect(muscleWeek([ride], () => 80)).toEqual([]);
+  expect(exerciseNumbers([ride], () => 80)[0]).toStartWith("stationary-bike: 01-04: 10 min. melhor: 10 min");
+
   const muscles = Object.fromEntries(muscleWeek([log("a", MONDAY, MONDAY, 20)], () => 80).map((one) => [one.muscle, one]));
   expect(muscles.Chest).toMatchObject({ sets: 3, volume: 3 * 10 * 40, exercise: "db-bench-press", best: Number(oneRep(20, 10).toFixed(1)) });
   expect(muscles.Triceps).toMatchObject({ sets: 1.5, best: null });
@@ -112,16 +128,17 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   expect(told.slice(2, 6).map((step) => step.week)).toEqual([1, 2, 3, 4]);
   expect(told.at(-1)).toEqual({ step: "done" });
 
-  const errors = world.asked[2].messages.at(-1).content as string;
+  const errors = world.asked[2].messages.at(-2).content as string;
   for (const wrong of ["made-up: não existe", "lat-pulldown: a academia não tem", "db-goblet-squat: força o lugar que dói", "db-bench-press: falta a carga", "dom não dá pra treinar"]) {
     expect(errors).toContain(wrong);
   }
-  expect(world.asked[3].messages.at(-1).content).toContain("a pessoa tem 60");
+  expect(world.asked[3].messages.at(-2).content).toContain("a pessoa tem 60");
 
-  // It thinks hard, keeps its train of thought, and can only name what is allowed.
+  // It thinks, keeps its train of thought, and can only name what is allowed.
   const first = world.asked[0];
-  expect(first).toMatchObject({ model: "mistral-5-flash", reasoning_effort: "high", stream: true, tool_choice: "any" });
-  expect(world.asked[1].messages.at(-2).content[0]).toEqual({ type: "thinking", thinking: [{ type: "text", text: "pensando" }] });
+  expect(first).toMatchObject({ models: ["particle-ai/particle-1:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
+  expect(world.asked[1].messages.at(-1).content).toStartWith("Falta a semana 1, a semana 2, a semana 3, a semana 4.");
+  expect(world.asked[1].messages.at(-3).reasoning).toBe("pensando");
   const ids = JSON.stringify(first.tools[1]);
   expect(ids).toContain('"db-bench-press"');
   for (const id of ["lat-pulldown", "db-goblet-squat", "cable-fly"]) expect(ids).not.toContain(`"${id}"`);
@@ -137,12 +154,48 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   expect(months[0]!.weeks[0]!.workouts[0]!.items[0]).toMatchObject({ id: "db-bench-press", sets: 3, reps: 10, kg: 14, lightKg: 12, rest: 90, swaps: [{ id: "knee-push-ups", kg: 0 }] });
 });
 
+test("a workout takes the time there is, and cardio only what lifting leaves of it", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const answers = async (items: ReturnType<typeof item>[], changes = {}, number = 1) => {
+    world.asked = [];
+    const ana = await start().as("ana");
+    await ana("PUT", "/athlete", athlete(changes));
+    const [head, weeks] = goodMonth();
+    world.turns = [[...head!, ["salvar_semana", week(number, items)]], 429];
+    await steps(await ana("POST", "/month"));
+    return world.asked[1].messages.findLast((one: any) => one.role === "tool").content as string;
+  };
+  const lifts = full().slice(0, 4);
+  expect(await answers(full())).toBe("OK");
+  // 30 minutes is not what somebody with an hour came for, unless it is the week to recover in and even then.
+  expect(await answers(lifts)).toContain("dá uns 30 minutos, e a pessoa tem 60. Faltam uns 30: soma série ou exercício pros músculos do dia, e o que sobrar vira cardio no fim");
+  expect(await answers([...lifts, cardio(12)])).toContain("Faltam uns 17");
+  expect(await answers([...lifts, cardio(12)], {}, 4)).toBe("OK");
+  expect(await answers(lifts, { minutes: 30 })).toBe("OK");
+  expect(await answers([...lifts, cardio(12)], { minutes: 35 })).toContain("Tira uns 8");
+  // Somebody new who cannot stand cardio is not made to do more sets instead.
+  expect(await answers(lifts, { hates: ["Cardio"] })).toBe("OK");
+  expect(await answers(lifts, { hates: ["Cardio"], trainingMonths: 24 })).toContain("Faltam uns 30: soma série ou exercício pros músculos do dia");
+
+  expect(await answers([...lifts.slice(0, 2), cardio(43)])).toContain("é mais cardio que musculação");
+  expect(await answers([cardio(27), ...lifts])).toContain("cardio vai no fim");
+  expect(await answers([cardio(5), ...lifts, cardio(20, "walking")])).toContain("exercício repetido");
+  expect(await answers([...lifts, cardio(600)])).toContain("cardio é em minutos, até 60, e veio 600");
+  expect(await answers([...lifts, { ...cardio(27), trocas: [{ id: "push-up", carga_kg: 0 }] }])).toContain("cardio só troca com cardio");
+  expect(await answers([...lifts, cardio(27, "stationary-bike")])).toContain("a academia não tem o aparelho (ExerciseBike)");
+  // The weight of a bar does not go to each hand of somebody of 80 kg.
+  expect(await answers([item("db-bench-press", { carga_kg: 76 }), ...full().slice(1)])).toContain("76kg num halter só é demais");
+  expect(await answers([item("db-bench-press", { trocas: [{ id: "dumbbell-floor-press", carga_kg: 60 }] }), ...full().slice(1)])).toContain("troca dumbbell-floor-press: 60kg num halter só é demais");
+  expect(await answers([item("db-bench-press", { carga_kg: 30 }), ...full().slice(1)])).toBe("OK");
+  expect(await answers([item("db-bench-press", { descanso_s: 0 }), ...full().slice(1)])).toContain("descanso_s vai de 20 a 300");
+});
+
 test("a month asked for halfway through the week only uses the days that are left", async () => {
   world.clock = new Date("2027-01-07T12:00:00Z"); // Thursday
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
   const [head, weeks] = goodMonth();
-  (weeks![0]![1] as ReturnType<typeof week>).treinos.splice(0, 2);
+  ((weeks as [string, unknown][])[0]![1] as ReturnType<typeof week>).treinos.splice(0, 2);
   world.turns = [head!, weeks!];
   await steps(await ana("POST", "/month"));
   const { months } = await state(ana);
@@ -159,8 +212,34 @@ test("a plan that fails says so, and nothing of the person is logged", async () 
   await ana("PUT", "/athlete", { profile: "Hérnia" });
   spies.forEach((spy) => spy.mockRestore());
   expect((await state(ana)).months).toEqual([]);
-  expect(said.join("\n")).toContain("plan failed: mistral 500");
+  expect(said.join("\n")).toContain("plan failed: ai 500");
   expect(said.join("\n")).not.toMatch(/Hérnia|ana@|google:ana/);
+});
+
+test("a month that stopped halfway goes on from there, unless the person changed", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  const [head, weeks] = goodMonth();
+  const half = [...head!, ...weeks!.slice(0, 2)];
+  world.turns = [half, 429, weeks!.slice(2)];
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "error", error: "ai_busy" });
+  // It is not asked again by itself.
+  expect(world.asked).toHaveLength(2);
+
+  const told = await steps(await ana("POST", "/month"));
+  expect(told.map((step) => step.week ?? step.step)).toEqual(["thinking", "month", 1, 2, 3, 4, "done"]);
+  expect(world.asked).toHaveLength(3);
+  const again = world.asked[2].messages.at(-1).content as string;
+  expect(again).toContain("JÁ DEU OK\ndefinir_mes:");
+  expect(again).toContain("Falta a semana 3, a semana 4.");
+  expect((await state(ana)).months[0]!.weeks.map((one) => one.number)).toEqual([1, 2, 3, 4]);
+
+  world.turns = [half, 429, [...head!, ...weeks!]];
+  await steps(await ana("POST", "/month"));
+  await ana("PUT", "/athlete", athlete({ injuries: ["Joelho direito, dói no treino"] }));
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked.at(-1).messages.at(-1).content).not.toContain("JÁ DEU OK");
 });
 
 test("asking again while a plan is on its way joins it, and plans run out", async () => {
@@ -239,7 +318,7 @@ async function withMonth() {
   world.asked = [];
   return { ...server, ana };
 }
-const { semana: _, ...adjusted } = week(2, [item("db-bench-press", { carga_kg: 16, porque: "Sobrou com 14kg" }), item("single-arm-db-row", { trocas: [] })]);
+const { semana: _, ...adjusted } = week(2, [item("db-bench-press", { carga_kg: 16, porque: "Sobrou com 14kg" }), ...full().slice(1)]);
 
 test("on Sunday night the coach reads the week and changes the next one, once", async () => {
   const { ana, coach } = await withMonth();
@@ -265,11 +344,53 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   expect(after.weeks[2]!.workouts[0]!.items[0]!.kg).toBe(14);
 });
 
+test("on Sundays nothing goes to the AI of somebody who has not said yes to where the data goes now", async () => {
+  const { ana, coach } = await withMonth();
+  await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
+  const { notice: _, ...before } = athlete();
+  await ana("PUT", "/athlete", before);
+  world.clock = new Date("2027-01-10T23:30:00Z");
+  await coach.tick();
+  expect(world.asked).toHaveLength(0);
+  await ana("PUT", "/athlete", athlete());
+  world.turns = [[["salvar_semana", { recado: "Oi", ...adjusted }]]];
+  await coach.tick();
+  expect((await state(ana)).months[0]!.weeks[1]!.note).toBe("Oi");
+});
+
+test("a list written as text, and closed once too often, is still a list", async () => {
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  const [head, weeks] = goodMonth();
+  world.turns = [[...head!, ...weeks!.map(([name, input]: any): [string, unknown] => [name, { ...input, treinos: `${JSON.stringify(input.treinos)}}` }])] as any];
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked).toHaveLength(1);
+});
+
+test("with the requests of the day gone, Sunday waits for them to be back", async () => {
+  const { ana, coach } = await withMonth();
+  await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
+  const back = new Date("2027-01-11T00:00:00Z").getTime();
+  world.clock = new Date("2027-01-10T23:05:00Z");
+  world.turns = [{ status: 429, headers: { "x-ratelimit-reset": String(back + 3_600_000) } }];
+  await coach.tick();
+  // An hour later, which is when it would try again if it knew nothing.
+  world.clock = new Date("2027-01-11T00:30:00Z");
+  await coach.tick();
+  // Somebody asking for a month is told why, without another request.
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "error", error: "ai_quota" });
+  expect(world.asked).toHaveLength(1);
+  world.clock = new Date("2027-01-11T01:10:00Z");
+  world.turns = [[["salvar_semana", { recado: "Oi", ...adjusted }]]];
+  await coach.tick();
+  expect(world.asked).toHaveLength(2);
+});
+
 test("a server that was down on Sunday catches up, but not over a week that already started", async () => {
   const { ana, coach } = await withMonth();
   await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
   world.clock = new Date("2027-01-12T12:00:00Z");
-  await coach.tick(); // Mistral is down too, and it waits before asking again.
+  await coach.tick(); // The AI is down too, and it waits before asking again.
   await coach.tick();
   expect(world.asked).toHaveLength(1);
   world.clock = new Date("2027-01-12T13:30:00Z");

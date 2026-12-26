@@ -13,12 +13,13 @@ import com.gymmr.app.athlete.Eating
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Pregnancy
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.Silence
 import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.OldServer
 import com.gymmr.app.training.Refused
 import java.io.IOException
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -43,7 +44,8 @@ enum class Hitch(val text: String) {
     OldServer("O servidor ainda não sabe de comida. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra cuidar da dieta."),
     Quota("Por hoje já deu de IA. Amanhã tem mais. Procurar na tabela continua funcionando."),
-    AiQuota("A IA tá sem cota agora. Dá pra anotar procurando na tabela."),
+    AiQuota("${Silence.Day.text} Dá pra anotar procurando na tabela."),
+    AiBusy("${Silence.Busy.text} Dá pra anotar procurando na tabela."),
     Busy("Ainda tô terminando a resposta de antes. Tenta daqui a pouco."),
     Changed("Essa refeição mudou nesse meio tempo. Confere e tenta de novo."),
     NoMenu("Esse cardápio já mudou. Confere o novo."),
@@ -132,7 +134,7 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
         val server = server ?: return
         line.withLock {
             if (store.erasing || !store.pantry.agreed) return
-            val athlete = Athlete(store.profile, store.gym, ZoneId.systemDefault().id)
+            val athlete = store.athlete()
             val text = Json.encodeToString(Athlete.serializer(), athlete)
             if (text != store.book.told) {
                 server.tell(athlete)
@@ -169,6 +171,7 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
 
     /** The person said yes to [Pantry.agreed]. */
     fun agree() {
+        store.noticed = NOTICE
         store.pantry = store.pantry.copy(agreed = true)
         refresh()
     }
@@ -327,7 +330,11 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
     private fun IOException.hitch() = when (this) {
         is NoServer -> Hitch.NoServer
         is OldServer -> Hitch.OldServer
-        is Answered -> if (why == "ai_quota") Hitch.AiQuota else Hitch.Failed
+        is Answered -> when (why) {
+            "ai_quota" -> Hitch.AiQuota
+            "ai_busy" -> Hitch.AiBusy
+            else -> Hitch.Failed
+        }
         is Refused -> when (why) {
             "quota" -> Hitch.Quota
             "busy" -> Hitch.Busy
@@ -345,8 +352,8 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
         const val RETRY_MILLIS = 3_000L
         const val TRIES = 4
         const val MOST_WEIGHTS = 1_000
-        const val MOST_LETTERS = 3_000
-        const val MEMORY = 14
+        const val MOST_LETTERS = 200_000
+        const val MEMORY = 300
     }
 }
 

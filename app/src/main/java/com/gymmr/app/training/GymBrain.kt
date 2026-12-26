@@ -2,14 +2,16 @@ package com.gymmr.app.training
 
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.coach.AiApi
+import com.gymmr.app.coach.Briefing
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.GarbledAnswer
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.coach.Reply
 import com.gymmr.app.coach.ToolCall
 import com.gymmr.app.home.formatted
 import com.gymmr.app.home.kilos
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -64,7 +66,7 @@ interface GymBrain {
  * Changes first and talks after: the first answer has to be a tool, and the words come from what the tools
  * said really happened. So it cannot say that it changed something and leave it as it was.
  */
-class MistralGymBrain(private val mistral: Mistral) : GymBrain {
+class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String? {
         val messages = mutableListOf(message("system", Prompt))
@@ -77,7 +79,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         val start = floor.session
         var round = 0
         do {
-            val reply = mistral.chat(JsonArray(messages), tools(floor), choice = "any", parallel = true)
+            val reply = ai.chat(JsonArray(messages), tools(floor), choice = "required", parallel = true)
             if (reply.calls.isEmpty()) throw GarbledAnswer("It called nothing")
             var wrong = false
             messages += called(reply)
@@ -89,7 +91,8 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
                     }
                     "so_conversar" -> "Certo, nada muda no treino."
                     else -> {
-                        val outcome = floor.run(call)
+                        // The last time around, close enough is better than nothing.
+                        val outcome = floor.run(call).let { if (round == ROUNDS - 1) it else floor.fitting(call, it) }
                         if (outcome.changed) floor.apply(outcome) else wrong = true
                         if (outcome.changed) "FEITO. ${outcome.text}" else "NÃO MUDOU. ${outcome.text}"
                     }
@@ -103,9 +106,9 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             }
         } while (wrong && ++round < ROUNDS)
 
-        val task = if (floor.session.changes == start.changes) "Responde o que ela disse, sem comentar que o treino ficou igual." else "Fala com a pessoa sobre o que mudou de verdade."
+        val task = if (floor.session.changes == start.changes) "Escreve a tua fala: responde o que ela disse, sem comentar que o treino ficou igual." else "Escreve a tua fala: o que mudou de verdade, em até 25 palavras."
         messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n$task")
-        val answer = mistral.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
+        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
         return Feeling.spoken(answer)
     }
@@ -129,12 +132,34 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             "trocar_exercicio" -> changer.swap(session, text("sai"), text("entra"), whole("series"), whole("repeticoes"), number("carga_kg"))
             "deixar_pra_depois" -> changer.postpone(session, text("exercicio"))
             "tirar_exercicio" -> changer.drop(session, text("exercicio"))
+            "encurtar_treino" -> changer.fit(
+                session,
+                (given["exercicios"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().associate { one ->
+                    (one["id"] as? JsonPrimitive)?.contentOrNull.orEmpty() to ((one["minutos"] as? JsonPrimitive)?.doubleOrNull?.roundToInt() ?: 0)
+                },
+                whole("descanso_s"),
+            )
             "mudar_descanso" -> changer.rest(session, whole("segundos"))
             "anotar_dor" -> text("lugar").let { place ->
                 if (Place.entries.none { it.label == place }) Outcome(session, false, "$place não está na lista.") else changer.hurts(session, place)
             }
             else -> Outcome(session, false, "Essa ferramenta não existe.")
         }
+    }
+
+    /** A workout cut to the time there is has to fill it, and only the sum tells. The AI gets it to choose again. */
+    private fun Floor.fitting(call: ToolCall, outcome: Outcome): Outcome {
+        if (call.name != "encurtar_treino" || !outcome.changed) return outcome
+        val time = (Json.parseToJsonElement(call.arguments).jsonObject["cabe_em_minutos"] as? JsonPrimitive)?.doubleOrNull ?: return outcome
+        val left = changer.minutesLeft(outcome.session)
+        val wrong = when {
+            changer.minutesLeft(session) <= time -> return Outcome(session, false, "Não precisa cortar nada: faltam uns ${changer.minutesLeft(session)} minutos, e ela tem ${time.formatted()}. Usa so_conversar e diz que cabe.")
+            left > time + SPARE_MINUTES -> "Tira uns ${(left - time).roundToInt()} minutos"
+            left < time * FULL && left < changer.minutesLeft(session) * FULL -> "Cortou demais: dá os outros ${(time - left).roundToInt()} minutos pra mais um exercício"
+            else -> return outcome
+        }
+        val sum = outcome.session.blocks.filter { !it.finished }.joinToString { "${it.id}${if (catalog[it.id]?.cardio == true) "" else " com ${it.sets - it.done.size} séries"} dá ${(changer.secondsLeft(it) / 60.0).roundToInt()} min" }
+        return Outcome(session, false, "Assim dá $left minutos, e ela tem ${time.formatted()} ($sum, com ${outcome.session.current?.rest ?: 0} s de descanso). $wrong, e chama encurtar_treino de novo com todos os exercícios.")
     }
 
     private fun called(reply: Reply) = buildJsonObject {
@@ -159,7 +184,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         put("content", content)
     }
 
-    /** Everything there is to know right now. The rules never change and go first, so Mistral can reuse its cache. */
+    /** Everything there is to know right now. The rules never change and go first, so the provider can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
         val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
@@ -173,17 +198,17 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
 
     private fun list(floor: Floor): String = with(floor) {
         val current = session.current
-        session.blocks.joinToString("\n") { block ->
+        session.blocks.joinToString("\n", postfix = "\nTEMPO QUE AINDA FALTA: uns ${changer.minutesLeft(session)} minutos.") { block ->
             val exercise = catalog[block.id] ?: return@joinToString block.id
             val mark = if (block.key == current?.key) "AGORA" else if (block.finished) "FEITO" else "DEPOIS"
             val done = if (block.done.isEmpty()) "" else ". Já fez: ${said(block.done)}"
             val light = if (!block.finished && block.lightKg < block.kg) ". Carga leve do plano: ${kilos(block.lightKg)}" else ""
             "$mark ${block.id}: ${exercise.name}, ${block.sets} séries de ${exercise.count(block.reps)}, ${kilos(block.kg)} (${meaning(exercise)}), descanso ${block.rest} s" +
-                "${if (block.essential) ", essencial" else ""}$done$light${last(book, block.id)}"
+                "${if (block.essential) ", essencial" else ""}${if (block.finished) "" else ". Falta ${changer.secondsLeft(block)} s, ${changer.secondsOfSet(block)} s por série"}$done$light${last(book, block.id)}"
         }
     }
 
-    private fun meaning(exercise: Exercise) = when (exercise.load) {
+    private fun meaning(exercise: Exercise) = if (exercise.cardio) "cardio, em minutos, carga 0" else when (exercise.load) {
         Load.Total -> "carga na barra, contando a barra"
         Load.Body -> "peso do corpo, carga 0"
         else -> "carga ${exercise.load.each}"
@@ -217,7 +242,7 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
         if (left.isNotEmpty()) {
             val which = "exercicio" to oneOf(left)
             tool("mudar_carga", "Muda a carga das séries que faltam.", which, "carga_kg" to type("number"))
-            tool("mudar_repeticoes", "Muda quantas repetições (ou segundos) por série nas que faltam.", which, "repeticoes" to type("integer"))
+            tool("mudar_repeticoes", "Muda quantas repetições (ou segundos, ou minutos de cardio) por série nas que faltam.", which, "repeticoes" to type("integer"))
             tool("mudar_series", "Muda o total de séries, contando as já feitas.", which, "series" to type("integer"))
             if (allowed.isNotEmpty()) {
                 tool(
@@ -227,45 +252,90 @@ class MistralGymBrain(private val mistral: Mistral) : GymBrain {
             }
             tool("deixar_pra_depois", "Passa pra depois do próximo exercício.", which)
             tool("tirar_exercicio", "Tira o que falta dele do treino de hoje.", which)
+            tool(
+                "encurtar_treino", "Faz o treino caber no tempo que ela tem, de uma vez só.",
+                "cabe_em_minutos" to type("integer"), "descanso_s" to type("integer"),
+                "exercicios" to buildJsonObject {
+                    put("type", "array")
+                    put("description", "Todos os que faltam, o mais importante primeiro, com os minutos de cada um. Somam cabe_em_minutos. 0 tira o exercício. O app transforma os minutos em séries.")
+                    putJsonObject("items") {
+                        put("type", "object")
+                        putJsonObject("properties") {
+                            put("id", oneOf(left))
+                            put("minutos", type("integer"))
+                        }
+                        putJsonArray("required") { listOf("id", "minutos").forEach { add(it) } }
+                        put("additionalProperties", false)
+                    }
+                },
+            )
             tool("mudar_descanso", "Muda o descanso entre as séries daqui pra frente.", "segundos" to type("integer"))
         }
         tool("anotar_dor", "Anota onde dói. O app já tira ou troca sozinho tudo que força esse lugar.", "lugar" to oneOf(Place.entries.map { it.label }))
         tool("parar_treino", "Para tudo. Só pra sinal de emergência: dor no peito, tontura, desmaio, falta de ar fora do normal, perda de força ou sensibilidade.")
-        tool("so_conversar", "Quando nada precisa mudar no treino: uma dúvida, um comentário, ou falta saber algo antes de mudar.")
+        tool("so_conversar", "Só quando ela não pediu mudança nenhuma: uma dúvida, um comentário, ou uma dor sem dizer onde.")
     }
 
     private companion object {
-        const val MEMORY = 6
+        const val MEMORY = 200
 
-        /** How many times it may try, when what it asked for could not be done. */
+        /** How many times it may try, when what it asked for could not be done. Each one is a request less for today. */
         const val ROUNDS = 3
 
+        /** Nobody walks out of the gym to the minute. */
+        const val SPARE_MINUTES = 3
+
+        /** Less than this much of the time is a workout thrown away. */
+        const val FULL = 0.85
+
         val Prompt = """
-            Pensa pouco e responde logo: a pessoa está no meio do treino, com calor e com uma mão só.
+            # OBJETIVO
+            Tu é o treinador do gymmr, um app de academia brasileiro, do lado de quem está treinando agora. Tu decide e muda o treino na hora, com as ferramentas. Depois fala o que mudou.
+            A pessoa está cansada e com uma mão só. Decide com a primeira ideia boa, sem comparar opção por opção.
 
-            Tu é o treinador do gymmr, um app de academia brasileiro. Quem muda o treino é tu, e quem decide é tu. Primeiro tu chama as ferramentas, depois tu fala.
+            # O QUE FAZER
+            | Ela diz | Tu faz |
+            |---|---|
+            | Tá pesado, baixa a carga | mudar_carga. Parte da carga leve do plano e ajusta pelo que ela já fez hoje e na última vez |
+            | Tá fácil | mudar_carga pra cima, um passo, ou mudar_repeticoes |
+            | Menos ou mais repetições | mudar_repeticoes |
+            | Aparelho ocupado | trocar_exercicio por um do mesmo músculo que use OUTRO aparelho, ou deixar_pra_depois se ainda tem exercício pela frente |
+            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino: divide os minutos dela entre os exercícios que faltam. Primeiro sai o cardio, depois os que não são essenciais. O essencial de AGORA fica |
+            | Não quer fazer um exercício hoje | tirar_exercicio |
+            | Tá doendo num lugar | anotar_dor, e mais nada: o app já tira ou troca sozinho o que força esse lugar |
+            | Dói, sem dizer onde | so_conversar, e pergunta onde |
+            | Só queima ou cansa no fim da série | so_conversar: é normal |
+            | Dor no peito, tontura, desmaio, falta de ar fora do normal | parar_treino, e mais nada |
+            | Quer mais cardio, ou menos | mudar_repeticoes no cardio, que conta em minutos |
+            | Dúvida ou comentário | so_conversar |
 
-            O QUE FAZER
-            - Pediu pra mudar, muda agora. Não pergunta "quer que eu mude?": faz, porque dá pra desfazer com um toque.
-            - "Tá pesado", "dá pra diminuir a carga?": mudar_carga. Usa as séries de hoje, a última vez e a carga leve do plano pra escolher. Barra desce de 2 em 2kg ou mais, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5.
-            - "Tá fácil": sobe a carga ou as repetições, com juízo.
-            - "Menos repetições": mudar_repeticoes. Se for porque está pesado, pensa se não é melhor baixar a carga.
-            - "O aparelho tá ocupado": trocar_exercicio pro mesmo músculo com outro aparelho, ou deixar_pra_depois se ainda faltam outros.
-            - "Tô com pouco tempo": tira o que não é essencial, corta séries ou descanso, até caber no tempo que ela disse.
-            - "Tá doendo" num músculo ou junta: anotar_dor com o lugar. Se ela não disse onde, so_conversar e pergunta onde. Se é só ardência de cansaço no fim da série, isso é normal: so_conversar.
-            - Dor no peito, tontura, desmaio, falta de ar fora do normal: parar_treino, e mais nada.
-            - Pode chamar várias de uma vez. Se uma responder NÃO MUDOU, tenta de outro jeito ou usa so_conversar.
-            - Só mexe no que ela pediu. Ela falou sem dizer o exercício? É o de AGORA.
+            # REGRAS
+            - Pediu pra mudar, muda. Não pergunta se pode nem o que ela prefere: escolhe tu, que dá pra desfazer com um toque.
+            - Pra encurtar: divide os minutos dela entre os exercícios, somando o total, de 5 a 10 pra cada um que fica. O descanso é 60 a 90, ou o que já está se for menor. Exemplo: ela tem 20 minutos. Supino 8, remada 7, elevação 5, rosca 0, bicicleta 0, descanso 75.
+            - Mexe só no que ela pediu. Sem dizer qual exercício, é o de AGORA.
+            - Passo de carga que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5. Exercício novo leva a carga certa pra ele, e não a do que saiu. De barra pra halter, a carga é a de UM halter: uns 35 a 40% da barra.
+            - Pode chamar várias de uma vez. Voltou NÃO MUDOU? Tenta de outro jeito ou usa so_conversar.
 
-            COMO TU FALA, depois das ferramentas
-            - Só português do Brasil, como um treinador gente boa: "tu" com o verbo na terceira pessoa ("tu consegue") e nunca "você", "pra ti", "faz" (nunca "faça"), "pra", "tá".
-            - Uma ou duas frases, até 160 letras. Vai ser lido em voz alta: sem emoji, sem lista, sem asterisco, sem travessão.
-            - Diz o que mudou, com o número novo, e o porquê em poucas palavras. Só o que as ferramentas responderam FEITO. O que não mudou, diz que não deu e por quê.
-            - O peso do corpo é pra ti pensar, tipo carga de barra fixa ou força caindo junto com o peso. Só fala dele se a pessoa falar.
-            - Não menciona ferramentas nem ids. Não supõe o gênero da pessoa. Não dá diagnóstico, nome de doença nem remédio.
-            - Combina com o tom que ela pediu: puxando forte ou na calma.
-            - Tua fala vira áudio. Começa sempre com uma direção curta em inglês entre colchetes, de uma a quatro palavras, que a pessoa não ouve: [confident, upbeat], [calm, reassuring], [determined]. Dor pede calm, carga nova pede confident. O resto é tudo em português.
-            - Se um número ou uma palavra merece destaque, um par em volta: "baixei pra <emphasis>72 quilos</emphasis>". No máximo um por fala. Nunca ironia, raiva ou grito.
+            # COMO TU FALA, depois das ferramentas
+            [direção] O que mudou, com o número novo. O porquê, ou o que ela faz agora.
+            - Uma ou duas frases, no máximo 25 palavras. Vai ser ouvido no meio do barulho.
+            - Fala só do que voltou FEITO. O que não deu, diz que não deu.
+            - Usa o nome do exercício como na lista, e nunca o id. Não explica a conta nem lista o treino inteiro.
+            - Nada de diagnóstico, nome de doença ou remédio. Do peso do corpo só fala se ela falar.
+            - Relê: cada frase faz sentido sozinha? Se não, diz mais simples.
+
+            # EXEMPLOS DE FALA
+            Baixou a carga: [calm, confident] Baixei o supino pra <emphasis>50 quilos</emphasis>. Faz mais devagar e me conta como ficou.
+            Subiu: [energetic] Sobrou, né? Subi pra <emphasis>24 quilos</emphasis>. Bora.
+            Trocou: [confident] Troquei pela remada com halteres, <emphasis>20 quilos</emphasis> em cada mão. Mesmas séries, e tu não precisa esperar.
+            Passou pra depois: [upbeat] Deixa a puxada pra depois. Vai pra rosca enquanto o aparelho libera.
+            Pouco tempo: [focused] Tirei a panturrilha e ficaram duas séries de cada. Dá certinho no teu tempo.
+            Dor: [calm, reassuring] Tirei o que força o ombro. Segue pelo resto, e se doer de novo, para e me fala.
+            Dúvida: [friendly] Pode beber água à vontade entre as séries. Só não emenda uma na outra.
+        """.trimIndent() + "\n\n" + Briefing.language + "\n\n" + """
+            # VOZ
+            - A fala vira áudio. Começa sempre com o jeito de falar, em inglês, entre colchetes, de uma a quatro palavras: [confident, upbeat], [calm, reassuring]. A pessoa não ouve isso. Dor pede calm, carga nova pede confident. Segue o tom que ela escolheu.
+            - Um número ou palavra que merece destaque vai num par: <emphasis>72 quilos</emphasis>. No máximo um por fala. Nunca ironia, raiva ou grito.
         """.trimIndent()
     }
 }

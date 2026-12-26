@@ -1,7 +1,7 @@
 package com.gymmr.app.gym
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,9 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -54,11 +53,6 @@ enum class GymMode { Pick, Swipe, List }
 
 internal val GymScene = Scene.Sunset
 
-/** Light behind a piece of equipment, borrowed from the sky of the scene. */
-internal val Backdrop = Brush.verticalGradient(
-    0f to Color(GymScene.sky[1]), 0.55f to Color(0xFF7A3440), 1f to Color(GymScene.front),
-)
-
 @Composable
 fun GymInvite(onBack: (() -> Unit)?, onNow: () -> Unit, onLater: () -> Unit) {
     SceneScreen(
@@ -76,16 +70,16 @@ fun GymInvite(onBack: (() -> Unit)?, onNow: () -> Unit, onLater: () -> Unit) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Equipment.LegPress, Equipment.Dumbbells, Equipment.LatPulldown).forEach {
-                Picture(it, Modifier.weight(1f).aspectRatio(0.72f))
+                Picture(it.picture, Modifier.weight(1f).aspectRatio(0.72f))
             }
         }
     }
 }
 
 @Composable
-internal fun Picture(item: Equipment, modifier: Modifier) {
-    Box(modifier.clip(PictureShape).background(Backdrop).border(1.dp, Colors.Border, PictureShape), Alignment.Center) {
-        Image(painterResource(item.picture), null, Modifier.padding(6.dp))
+internal fun Picture(@DrawableRes picture: Int, modifier: Modifier) {
+    Box(modifier.clip(PictureShape).gymBackdrop(picture).border(1.dp, Colors.Border, PictureShape), Alignment.Center) {
+        EquipmentArt(picture, Modifier.fillMaxSize().padding(6.dp))
     }
 }
 
@@ -133,7 +127,7 @@ private fun Way(title: String, text: String, item: Equipment, onClick: () -> Uni
         Modifier.fillMaxWidth().pressable(shape = CardShape, onClick = onClick).card().padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Picture(item, Modifier.size(84.dp))
+        Picture(item.picture, Modifier.size(84.dp))
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(title, style = Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.12f))
             Text(text, style = Type.Small)
@@ -175,7 +169,7 @@ private fun EquipmentList(store: AthleteStore, onBack: () -> Unit, onSwipe: () -
 @Composable
 private fun EquipmentRow(item: Equipment, has: Has?, onChange: (Has) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Picture(item, Modifier.size(56.dp))
+        Picture(item.picture, Modifier.size(56.dp))
         Text(item.label, Modifier.weight(1f).padding(horizontal = 12.dp), Type.Strong)
         listOf(Has.No, Has.Unsure, Has.Yes).forEach { option ->
             val on = option == (has ?: Has.Unsure)

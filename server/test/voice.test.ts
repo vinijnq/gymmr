@@ -37,7 +37,7 @@ beforeEach(() => {
 
 function setUp(lines: string[], changes: Record<string, string> = {}) {
   const config = readConfig({
-    DATA_FILE: ":memory:", MISTRAL_API_KEY: "m", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
+    DATA_FILE: ":memory:", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
     OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), ...changes,
   });
   return { config, bank: new Bank(config, lines) };
@@ -57,7 +57,7 @@ async function open(setup: ReturnType<typeof setUp>) {
 
 test("what is made up goes to the free model as it comes, in one of our voices", async () => {
   const { say } = await open(setUp([]));
-  expect((await say({ input: "a".repeat(4_001), voice: "feminina" })).status).toBe(400);
+  expect((await say({ input: "a".repeat(40_001), voice: "feminina" })).status).toBe(400);
   expect((await say({ input: "oi", voice: VOICES.feminina })).status).toBe(400);
   const answer = await say({ input: "[warm] Bora", voice: "masculina1", model: "something-dear" });
   expect(answer.headers.get("content-type")).toBe("audio/pcm;rate=44100;channels=1");
@@ -89,14 +89,12 @@ test("another model is a matter of configuration", async () => {
   expect(asked.map(({ body }) => body.model)).toEqual(["fish-audio/s3-pro", "fish-audio/s3-pro"]);
 });
 
-test("errors do not leak, and without a key there is no voice", async () => {
+test("errors do not leak", async () => {
   const { say } = await open(setUp([]));
   answers.push(() => Response.json({ error: { message: "secret" } }, { status: 401 }), () => new Response(null, { status: 429 }));
   const wrong = await say({ input: "Bora", voice: "feminina" });
   expect([wrong.status, await wrong.json()]).toEqual([502, { error: "upstream" }]);
   expect((await say({ input: "Bora", voice: "feminina" })).status).toBe(429);
-  const silent = await open(setUp([], { OPENROUTER_API_KEY: "" }));
-  expect((await silent.say({ input: "Bora", voice: "feminina" })).status).toBe(503);
 });
 
 test("a line of ours is generated the first time it is heard, and then plays for everybody", async () => {

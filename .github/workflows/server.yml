@@ -41,7 +41,7 @@ jobs:
       - run: docker build -t gymmr-api server
       - name: Start it and ask for a drawing
         run: |
-          docker run -d --name api -p 8787:8787 -e MISTRAL_API_KEY=none -e DEV_LOGIN=true \
+          docker run -d --name api -p 8787:8787 -e OPENROUTER_API_KEY=none -e DEV_LOGIN=true \
             -e SESSION_SECRET="$(openssl rand -hex 32)" -v data:/app/data gymmr-api
           curl --retry 10 --retry-delay 1 --retry-all-errors -fsS localhost:8787/health
           token=$(curl -fsS -X POST localhost:8787/v1/session -d '{"dev":true}' | jq -r .token)

@@ -42,7 +42,7 @@ class SessionVoiceTest {
         override suspend fun say(text: String, voice: CoachVoice) = play(text)
         override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) = play(if (ready) "$moment, at once" else moment)
         override suspend fun prepare(moment: String, voice: CoachVoice) { prepared += "$moment ${voice.id}" }
-        override suspend fun listen(onText: (String) -> Unit): String = awaitCancellation()
+        override suspend fun listen(onOver: () -> Unit): String = awaitCancellation()
         override fun stop() = Unit
         override fun forget() = Unit
     }

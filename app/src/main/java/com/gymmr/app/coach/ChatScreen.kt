@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -267,8 +266,7 @@ internal fun Thinking(accent: Color) {
 @Composable
 private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
     val conversation = coach.conversation
-    val hearing = coach.hearing
-    if (hearing != null) return Listening(hearing, NightScene.accent, coach::cancelListening, coach::finishListening)
+    coach.ear?.let { return Listening(it, NightScene.accent, coach::cancelListening, coach::finishListening) }
 
     if (conversation.offline) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,9 +282,7 @@ private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit
         }
         Spacer(Modifier.height(10.dp))
     }
-    if (coach.deaf) {
-        Text("Não consegui te ouvir. Tenta de novo ou escreve.", Modifier.padding(bottom = 10.dp), Type.Small)
-    }
+    coach.deaf?.let { Text(it, Modifier.padding(bottom = 10.dp), Type.Small) }
     if (!coach.thinking && !conversation.finished) {
         val field = conversation.question
         val values = field?.let { quickAnswers(it, coach) }.orEmpty()
@@ -347,26 +343,22 @@ internal fun rememberMicrophone(onListen: () -> Unit): () -> Unit {
     }
 }
 
-/** What the person says, written down while they say it. */
+/** While the person talks, and then while what they said is being written down. */
 @Composable
-internal fun Listening(heard: String, accent: Color, onCancel: () -> Unit, onSend: () -> Unit) {
+internal fun Listening(ear: Ear, accent: Color, onCancel: () -> Unit, onSend: () -> Unit) {
     val pulse by rememberInfiniteTransition(label = "listening")
         .animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
     Column(Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, accent, CardShape).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(accent, CircleShape))
-            Text("Te ouvindo", style = Type.Small.copy(color = accent))
+            Text(if (ear == Ear.Open) "Te ouvindo" else "Escrevendo o que tu falou", style = Type.Small.copy(color = accent))
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            heard.ifEmpty { "Pode falar." },
-            Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState(), reverseScrolling = true),
-            CoachStyle.copy(color = if (heard.isEmpty()) Colors.Gray else Colors.White),
-        )
+        if (ear == Ear.Open) Text("Pode falar. Quando acabar, toca em Enviar.", style = CoachStyle.copy(color = Colors.Gray)) else Thinking(accent)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button("Cancelar", onCancel, Modifier.weight(1f), outlined = true)
-            Button("Enviar", onSend, Modifier.weight(1f))
+            if (ear == Ear.Open) Button("Enviar", onSend, Modifier.weight(1f))
         }
     }
 }

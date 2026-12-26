@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Clearance
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.AI_NOTICE
 import com.gymmr.app.coach.Alarm
 import com.gymmr.app.coach.CareCard
 import com.gymmr.app.coach.Thinking
@@ -104,7 +105,7 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
         ) {}
 
         making != null -> SceneScreen(
-            scene, Actor.Athlete, sun, "Montando teu mês", "Leva de 3 a 5 minutos. Pode sair do app que eu continuo daqui.", id = "making", bar = bar,
+            scene, Actor.Athlete, sun, "Montando teu mês", "Costuma levar uns 3 minutos. Pode sair do app que eu continuo daqui.", id = "making", bar = bar,
         ) { Progress(store, making) }
 
         else -> SceneScreen(
@@ -127,7 +128,7 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
                 ).forEach { Promise(it) }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Pra isso rodar sozinho, teu perfil, tua academia e teus treinos ficam guardados no servidor do gymmr, só na tua conta, e vão pra IA da Mistral, inclusive dores e lesões. O que o coach fala vira voz na Fish Audio, pelo OpenRouter. Teu nome e teu e-mail não vão pra eles. Em \"Apagar meus dados\" some tudo, aqui e lá.",
+                    "Pra isso rodar sozinho, teu perfil, tua academia e teus treinos ficam guardados no servidor do gymmr, só na tua conta, e vão pra uma IA, inclusive dores e lesões. $AI_NOTICE",
                     style = Type.Small,
                 )
             }

@@ -1,7 +1,6 @@
 package com.gymmr.app.onboarding
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,16 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.R
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
-import com.gymmr.app.gym.Backdrop
+import com.gymmr.app.gym.EquipmentArt
 import com.gymmr.app.gym.GymScene
+import com.gymmr.app.gym.gymBackdrop
 import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Deck
@@ -50,7 +48,7 @@ import com.gymmr.app.ui.column
 internal class Exercise(val name: String, val works: String, @DrawableRes val picture: Int)
 
 internal val Exercises = listOf(
-    Exercise("Supino reto", "Peito. Deitado, empurrando a barra.", R.drawable.gym_bench),
+    Exercise("Supino reto", "Peito. Deitado, empurrando a barra.", R.drawable.gym_bench_press),
     Exercise("Agachamento livre", "Perna e glúteo, com a barra nas costas.", R.drawable.gym_rack),
     Exercise("Levantamento terra", "Tira a barra do chão. Costas e perna.", R.drawable.gym_barbell),
     Exercise("Leg press", "Empurra a plataforma com os pés.", R.drawable.gym_leg_press),
@@ -109,9 +107,9 @@ internal fun ExercisesStep(store: AthleteStore, onBack: () -> Unit, onDone: () -
             },
             modifier = Modifier.weight(1f),
         ) { exercise, _, modifier, _, stamps ->
-            Column(modifier.fillMaxSize().clip(CardCorners).background(Backdrop).border(1.dp, Colors.Border, CardCorners)) {
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    Image(painterResource(exercise.picture), null, Modifier.fillMaxSize().padding(18.dp), contentScale = ContentScale.Fit)
+            Column(modifier.fillMaxSize().clip(CardCorners).background(Color(GymScene.front)).border(1.dp, Colors.Border, CardCorners)) {
+                Box(Modifier.weight(1f).fillMaxWidth().gymBackdrop(exercise.picture), Alignment.Center) {
+                    EquipmentArt(exercise.picture, Modifier.fillMaxSize().padding(18.dp))
                     stamps()
                 }
                 Column(Modifier.padding(22.dp, 0.dp, 22.dp, 20.dp)) {

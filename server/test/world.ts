@@ -8,36 +8,37 @@ import { readConfig } from "../src/config";
 import { Sessions } from "../src/session";
 import type { Store } from "../src/store";
 
-// --- Somebody to play Mistral: each answer is a list of tool calls, or what it says ---
+// --- Somebody to play OpenRouter: each answer is a list of tool calls, or what it says ---
 
-export type Turn = [name: string, input: unknown][] | string | number;
+export type Turn = [name: string, input: unknown][] | string | number | { status: number; headers: Record<string, string> };
 /** 2027-01-04 is a Monday. */
 export const MONDAY = "2027-01-04";
-/** What the pretend Mistral will answer, what it was asked, and what time it is. */
+/** What the pretend model will answer, what it was asked, and what time it is. */
 export const world = { turns: [] as Turn[], asked: [] as any[], hold: undefined as Promise<void> | undefined, clock: new Date(`${MONDAY}T12:00:00Z`) };
 
-const mistral = Bun.serve({
+const openrouter = Bun.serve({
   port: 0,
   async fetch(request) {
     world.asked.push(await request.json());
     await world.hold;
     const turn = world.turns.shift();
     if (turn === undefined || typeof turn === "number") return new Response(null, { status: turn ?? 500 });
+    if (typeof turn === "object" && "status" in turn) return new Response(null, turn);
     const events = [
-      { choices: [{ delta: { content: [{ type: "thinking", thinking: [{ type: "text", text: "pensando" }] }] } }] },
+      { choices: [{ delta: { content: "", reasoning: "pensando", reasoning_details: [{ type: "reasoning.text", text: "pensando", index: 0 }] } }] },
       // Arguments may come in pieces, and so does what it says.
       ...(typeof turn === "string" ? [turn.slice(0, 5), turn.slice(5)].map((content) => ({ choices: [{ delta: { content } }] })) : turn.flatMap(([name, input], index) => {
         const text = JSON.stringify(input);
         return [text.slice(0, 20), text.slice(20)].map((part, at) => ({
-          choices: [{ delta: { tool_calls: [{ index, id: at ? "null" : `call${index}`, function: { name: at ? "" : name, arguments: part } }] } }],
+          choices: [{ delta: { tool_calls: [{ index, ...(!at && { id: `call${index}` }), function: { ...(!at && { name }), arguments: part } }] } }],
         }));
       })),
     ];
-    return new Response([...events.map((event) => `data: ${JSON.stringify(event)}\n\n`), "data: [DONE]\n\n"].join(""));
+    return new Response([": OPENROUTER PROCESSING\n\n", ...events.map((event) => `data: ${JSON.stringify(event)}\n\n`), "data: [DONE]\n\n"].join(""));
   },
 });
 // It is shared by every file, so it stays up until the tests are over.
-mistral.unref();
+openrouter.unref();
 const servers: ReturnType<typeof Bun.serve>[] = [];
 
 /** Each file of tests calls this once: every test starts with nothing answered and nothing asked. */
@@ -55,8 +56,8 @@ const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 
 
 export function start(changes: Record<string, string> = {}, store?: Store) {
   const config = readConfig({
-    MISTRAL_API_KEY: "key", SESSION_SECRET: "x".repeat(32), GOOGLE_WEB_CLIENT_ID: "gymmr", ALLOWED_EMAILS: "ana@example.com,bia@example.com",
-    MISTRAL_URL: mistral.url.origin, DATA_FILE: ":memory:", PUSH_FILE: join(mkdtempSync(join(tmpdir(), "push-")), "phones.json"), ...changes,
+    OPENROUTER_API_KEY: "key", SESSION_SECRET: "x".repeat(32), GOOGLE_WEB_CLIENT_ID: "gymmr", ALLOWED_EMAILS: "ana@example.com,bia@example.com",
+    OPENROUTER_URL: openrouter.url.origin, DATA_FILE: ":memory:", PUSH_FILE: join(mkdtempSync(join(tmpdir(), "push-")), "phones.json"), ...changes,
   });
   const app = createApp(config, new Sessions(config, keys), store, () => world.clock);
   const server = Bun.serve({ port: 0, idleTimeout: 60, fetch: app.fetch });

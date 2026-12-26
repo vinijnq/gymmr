@@ -98,7 +98,7 @@ class OnboardingTest {
         val heard = mutableListOf<String?>()
         val checked = mutableListOf<Checked>()
         override suspend fun turn(
-            profile: Profile, conversation: Conversation, checked: Checked?, guess: Checked?, keep: (Notes) -> Checked,
+            profile: Profile, conversation: Conversation, checked: Checked?, keep: (Notes) -> Checked,
             onSay: (String) -> Unit, onSaid: (String) -> Unit,
         ): String {
             heard += conversation.lines.lastOrNull()?.text
@@ -111,7 +111,7 @@ class OnboardingTest {
 
     private class FakeVoice : Voice {
         val said = mutableListOf<String>()
-        var words: ((String) -> Unit)? = null
+        var over: (() -> Unit)? = null
         var ending = CompletableDeferred<String>()
         val voices = mutableListOf<CoachVoice>()
         override suspend fun say(text: String, voice: CoachVoice) {
@@ -121,8 +121,8 @@ class OnboardingTest {
         override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) = Unit
         override suspend fun prepare(moment: String, voice: CoachVoice) = Unit
         override fun forget() = Unit
-        override suspend fun listen(onText: (String) -> Unit): String {
-            words = onText
+        override suspend fun listen(onOver: () -> Unit): String {
+            over = onOver
             return ending.await()
         }
         override fun stop() {
@@ -194,7 +194,9 @@ class OnboardingTest {
         tap("Continuar")
         snap("$prefix-exercises")
         tapLabel("Amo")
+        if (prefix == "onboarding") snap("onboarding-squat")
         tapLabel("Odeio")
+        if (prefix == "onboarding") snap("onboarding-deadlift")
         tap("Pular")
         compose.onNodeWithText("Nada dói").assertIsDisplayed()
         tapBody("Joelho direito")
@@ -333,11 +335,14 @@ class OnboardingTest {
         compose.mainClock.autoAdvance = false
         tapLabel("Falar")
         compose.mainClock.advanceTimeBy(500)
-        voice.words?.invoke("Durmo umas")
-        compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("Durmo umas").assertIsDisplayed()
+        compose.onNodeWithText("Pode falar", substring = true).assertIsDisplayed()
         snap("chat-listening")
-        compose.onNodeWithText("Enviar").performClick()
+        voice.over?.invoke()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Escrevendo o que tu falou").assertIsDisplayed()
+        compose.onNodeWithText("Enviar").assertDoesNotExist()
+        snap("chat-writing")
+        voice.stop()
         compose.mainClock.advanceTimeBy(1500)
         assertEquals("Durmo umas 6 horas", brain.heard.last())
         assertEquals(6.0, saved.profile[Fields.Sleep])
@@ -482,15 +487,15 @@ class OnboardingTest {
         compose.onNodeWithText("Halteres").performTouchInput { down(center); moveBy(Offset(width * 0.3f, 20f)) }
         snap("$prefix-swiping")
         compose.onNodeWithText("Halteres").performTouchInput { moveBy(Offset(width * 0.4f, 0f)); up() }
-        compose.onNodeWithText("2 de 10").assertIsDisplayed()
+        compose.onNodeWithText("2 de 14").assertIsDisplayed()
         compose.onNodeWithText("Barra com anilhas").performTouchInput { swipeLeft() }
-        compose.onNodeWithText("3 de 10").assertIsDisplayed()
+        compose.onNodeWithText("3 de 14").assertIsDisplayed()
         tapLabel("Não sei")
         assertEquals(listOf(Has.Yes, Has.No, Has.Unsure), listOf(Equipment.Dumbbells, Equipment.Barbell, Equipment.Bench).map { saved.gym[it] })
         tapLabel("Desfazer")
         assertNull(saved.gym[Equipment.Bench])
         tapLabel("Não sei")
-        repeat(7) { tapLabel("Tem") }
+        repeat(11) { tapLabel("Tem") }
         compose.onNodeWithText("O que tem na tua academia").assertIsDisplayed()
         snap("$prefix-list")
         tap("Salvar academia")
@@ -501,7 +506,7 @@ class OnboardingTest {
     @Test
     fun swipingRegistersTheGym() {
         gym("gym")
-        assertEquals(8, saved.gym.available.size)
+        assertEquals(12, saved.gym.available.size)
         compose.onNodeWithText("Começar treino").assertDoesNotExist()
         compose.onNodeWithText("Tô na academia, bora conferir").performScrollTo().performClick()
         compose.onNodeWithText("Banco regulável").assertIsDisplayed()

@@ -3,16 +3,21 @@ package com.gymmr.app.training
 import com.gymmr.app.BuildConfig
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
-import com.gymmr.app.coach.Mistral
 import com.gymmr.app.coach.ServerDoor
 import com.gymmr.app.gym.Gym
 import kotlinx.serialization.Serializable
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Everything the server needs to know to make a plan by itself. Names and e-mails are not part of it. */
+/**
+ * Everything the server needs to know to make a plan by itself. Names and e-mails are not part of it.
+ *
+ * @param notice the last notice about the AI they said yes to. On Sundays the server only goes on by itself for
+ * whoever knows where their data is going now.
+ */
 @Serializable
-data class Athlete(val profile: Profile, val gym: Gym, val zone: String)
+data class Athlete(val profile: Profile, val gym: Gym, val zone: String, val notice: Int = 0)
 
 /** What the server keeps about one account. */
 @Serializable
@@ -58,6 +63,6 @@ class TrainingServer(internal val backend: Backend) {
     companion object {
         /** Null in a build that has no server. */
         fun connect(session: SessionStore): TrainingServer? =
-            BuildConfig.SERVER_URL.takeIf(String::isNotBlank)?.let { TrainingServer(ServerDoor(it.trimEnd('/'), session, Mistral.Http)) }
+            BuildConfig.SERVER_URL.takeIf(String::isNotBlank)?.let { TrainingServer(ServerDoor(it.trimEnd('/'), session, AiApi.Http)) }
     }
 }

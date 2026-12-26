@@ -116,7 +116,7 @@ internal fun GymCard(gym: Gym, actions: ReadyActions, space: Dp = 20.dp) {
             Spacer(Modifier.height(14.dp))
             gym.available.chunked(5).forEach { row ->
                 Row(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
-                    row.forEach { Picture(it, Modifier.weight(1f).height(56.dp)) }
+                    row.forEach { Picture(it.picture, Modifier.weight(1f).height(56.dp)) }
                     repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }

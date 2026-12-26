@@ -28,6 +28,7 @@ import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Door
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
 import com.gymmr.app.food.FoodCard
@@ -70,6 +71,7 @@ import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Text
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -293,7 +295,7 @@ class ScreensTest {
         openHome()
         store.pantry = Pantry()
         tap("Dieta")
-        compose.onNodeWithText("vão pra IA da Mistral", substring = true).assertExists()
+        compose.onNodeWithText("podem guardar tudo e treinar com isso", substring = true).assertExists()
         snap("food-start")
     }
 
@@ -546,6 +548,19 @@ class ScreensTest {
     }
 
     @Test
+    fun cardioHasAClockOfItsOwn() {
+        openSession(Sample.session(workout = 1).let { it.first(it.find("stationary-bike")!!) }, Scene.Night)
+        compose.onNodeWithText("Bicicleta ergométrica").assertIsDisplayed()
+        snap("session-cardio")
+        compose.onNodeWithContentDescription("Mais minutos").performClick()
+        tap("Começar")
+        compose.onNodeWithText("Faltam").assertIsDisplayed()
+        // Off the bike right away: what counts is the time on it, and not the ten minutes there were.
+        tap(Feel.Good.label)
+        assertEquals(listOf(1), now.blocks.first { it.id == "stationary-bike" }.done.map { it.reps })
+    }
+
+    @Test
     fun withoutADrawingThereIsThePictureOfTheEquipment() {
         openSession()
         File(compose.activity.noBackupFilesDir, "exercises").deleteRecursively()
@@ -620,12 +635,14 @@ class ScreensTest {
     @Test
     fun theAppOpensOnTheWorkoutOfToday() {
         val today = LocalDate.now()
-        val book = Sample.book(today)
+        // The plan ends on Friday, so on a weekend that one is left to do.
+        val book = Sample.book(minOf(today, today.with(DayOfWeek.FRIDAY)))
         AthleteStore(compose.activity, "teste@gymmr.app").let {
             it.stage = Stage.Done
             it.profile = Sample.Athlete
             it.gym = Sample.Gym
             it.book = book
+            it.noticed = NOTICE
         }
         openApp()
         tap("Começar")
@@ -637,6 +654,55 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Voltar pro início, o treino fica salvo").performClick()
         compose.onNodeWithText("Continuar treino").assertExists()
         assertEquals(1, AthleteStore(compose.activity, "teste@gymmr.app").going.session!!.doneSets)
+    }
+
+    /** Whoever said yes when the data went somewhere else is told before anything else, and loses nothing by saying no. */
+    @Test
+    @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
+    fun whoSaidYesToTheOldNoticeSeesTheNewOne() {
+        fun kept() = AthleteStore(compose.activity, "teste@gymmr.app")
+        val book = Sample.book(LocalDate.now().with(DayOfWeek.MONDAY)).copy(told = "{}")
+        kept().let {
+            it.stage = Stage.Done
+            it.profile = Sample.Athlete
+            it.gym = Sample.Gym
+            it.book = book
+            it.conversation = it.conversation.copy(accepted = true)
+        }
+        openApp()
+        tap("Começar")
+        tap("Pular login (só no debug)")
+        compose.onNodeWithText("Agnes", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Aceito, pode seguir").assertIsDisplayed()
+        snap("small-changed-notice")
+        tap("Agora não")
+        compose.onNodeWithText("Troquei de IA").assertDoesNotExist()
+        kept().let {
+            assertEquals(book.copy(agreed = false), it.book)
+            assertEquals(false, it.conversation.accepted)
+            assertEquals(0, it.noticed)
+            it.eraseEverything()
+            assertTrue("The server still has it", it.erasing)
+        }
+    }
+
+    @Test
+    fun aYesToTheNewNoticeIsAskedOnlyOnce() {
+        AthleteStore(compose.activity, "teste@gymmr.app").let {
+            it.stage = Stage.Done
+            it.profile = Sample.Athlete
+            it.book = Sample.book()
+        }
+        openApp()
+        tap("Começar")
+        tap("Pular login (só no debug)")
+        tap("Aceito, pode seguir")
+        compose.onNodeWithText("Troquei de IA").assertDoesNotExist()
+        AthleteStore(compose.activity, "teste@gymmr.app").let {
+            assertTrue(it.book.agreed)
+            assertEquals(false, it.outdated)
+            assertEquals(NOTICE, it.athlete().notice)
+        }
     }
 
     @Test

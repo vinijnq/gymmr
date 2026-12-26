@@ -38,7 +38,6 @@ android {
             localProperties.getProperty(name) ?: providers.gradleProperty(name).getOrElse("")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${setting("google.webClientId")}\"")
         buildConfigField("String", "SERVER_URL", "\"${setting("server.url")}\"")
-        buildConfigField("String", "MISTRAL_TEST_KEY", "\"\"")
 
         // The same strings Google's Gradle plugin would make, from which Firebase starts by itself.
         if (googleServices != null) {
@@ -52,14 +51,6 @@ android {
             resValue("string", "google_api_key", ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String)
             resValue("string", "gcm_defaultSenderId", project["project_number"] as String)
             resValue("string", "project_id", project["project_id"] as String)
-        }
-    }
-
-    buildTypes {
-        debug {
-            // Goes straight to Mistral while there is no server. Anybody can read it out of the APK, so it
-            // only ever exists in debug builds.
-            buildConfigField("String", "MISTRAL_TEST_KEY", "\"${localProperties.getProperty("mistral.testKey", "")}\"")
         }
     }
 

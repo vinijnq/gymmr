@@ -142,7 +142,7 @@ private fun Asking(store: AthleteStore, kitchen: Kitchen, table: Table, building
                 }
             }
             TextInput(
-                note, { note = it.take(500) }, if (building) "O que tu come num dia comum? (opcional)" else "Algo mais? Viagem, doença, humor (opcional)",
+                note, { note = it.take(50_000) }, if (building) "O que tu come num dia comum? (opcional)" else "Algo mais? Viagem, doença, humor (opcional)",
                 Modifier.fillMaxWidth(), singleLine = false,
             )
             if (!building) Basis(store, today)

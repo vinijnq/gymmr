@@ -56,10 +56,21 @@ Nesta ordem, em gramas. Detalhes em `references/macros.md`.
 
 Se ela pediu só as calorias, para aqui.
 
-1. Pensa nas refeições que ela já faz e mexe o mínimo. Arroz, feijão, ovo e frango resolvem quase tudo.
-2. `buscar_alimento` com tudo que tu vai usar, numa chamada.
-3. Monta um dia, ou dois ou três diferentes. A maioria repete comida. Semana inteira só se ela pedir.
-4. `salvar_cardapio` soma. Voltou "faltam 180 kcal e 12 g de proteína"? Ajusta a quantidade do que já tem antes de botar comida nova.
+1. Reparte a meta pelas refeições antes de escolher comida. Pra 1.830 kcal e 150 g de proteína em 4 refeições: café 400 e 30, almoço 600 e 45, lanche 250 e 25, jantar 580 e 50.
+2. Pensa nas refeições que ela já faz e mexe o mínimo. Arroz, feijão, ovo e frango resolvem quase tudo.
+3. `buscar_alimento` com tudo que tu vai usar, trocas também, numa chamada só.
+4. Monta um dia, ou dois ou três diferentes. A maioria repete comida. Semana inteira só se ela pedir.
+5. Soma cada refeição com os valores da busca e compara com a parte dela. Ficou longe? Mexe no arroz, na carne ou no óleo antes de mandar.
+6. `salvar_cardapio` confere. Voltou "faltam 180 kcal e 12 g de proteína"? Ajusta a quantidade do que já tem antes de botar comida nova.
+
+Tem que ser comida que alguém faria em casa no Brasil, e não número disfarçado de prato:
+
+- Café: pão francês com ovo, cuscuz com ovo, tapioca, aveia com banana, fruta. Frango grelhado e carne no café, não.
+- Almoço e jantar: um arroz ou uma raiz, feijão ou lentilha, UMA carne ou ovo, um legume ou salada, e o óleo do preparo. Duas carnes no mesmo prato, não: aumenta a que tá lá.
+- Lanche: sanduíche, fruta com amendoim, ovo cozido, iogurte se ela toma leite. Frango só dentro do pão ou da tapioca.
+- A troca é do mesmo tipo: ovo por queijo ou atum, carne por carne, arroz por batata.
+- Óleo e azeite: de 1 a 2 colheres de chá por prato (4 a 8 g). Faltou gordura, usa ovo, amendoim ou uma carne mais gorda.
+- A `medida` combina com a comida: carne moída em colheres, legume em colheres ou xícara, bife e filé em unidade. E combina com os gramas: uma concha de feijão tem 140 g, então 100 g não são 2 conchas.
 
 O que faz um cardápio bom:
 

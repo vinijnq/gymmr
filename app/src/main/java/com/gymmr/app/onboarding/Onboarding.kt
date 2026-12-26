@@ -38,6 +38,8 @@ import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Number
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.Sex
+import com.gymmr.app.coach.AI_NOTICE
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
 import com.gymmr.app.coach.plan
@@ -95,6 +97,7 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
         Stage.Notice -> NoticeStep(
             store.profile, back,
             onAccept = {
+                store.noticed = NOTICE
                 store.conversation = store.conversation.copy(accepted = true, offline = false)
                 go(Stage.Chat)
             },
@@ -292,6 +295,28 @@ private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> U
 @Composable
 internal fun Label(text: String) = Text(text, Modifier.semantics { heading() }, Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.12f))
 
+/** For whoever said yes to the AI before the data started going somewhere else. Nothing goes until they answer. */
+@Composable
+internal fun ChangedNotice(onAccept: () -> Unit, onDecline: () -> Unit) = SceneScreen(
+    scene = Stage.Notice.scene,
+    actor = Actor.Dog,
+    sun = 0.15f,
+    title = "Troquei de IA",
+    subtitle = "Antes de seguir, vê pra onde vão teus dados agora.",
+    id = "changed-notice",
+    bar = {},
+    footer = {
+        Button("Aceito, pode seguir", onAccept, Modifier.fillMaxWidth())
+        TextButton("Agora não", onDecline, Modifier.align(Alignment.CenterHorizontally))
+    },
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Teu perfil, dores, treinos, refeições, fotos de comida e conversas vão pra ela.")
+        Text(AI_NOTICE, style = Type.Small)
+        Text("Se tu não aceitar, nada se perde. A IA fica desligada, e eu pergunto de novo quando tu for usar.", style = Type.Small)
+    }
+}
+
 /** What the coach is curious about, and where the answers go. Health is the sensitive part, so it is named. */
 @Composable
 internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit) {
@@ -321,7 +346,7 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "O perfil e a conversa vão pra IA da Mistral, inclusive dor e alergia. O que o treinador fala vira voz na Fish Audio, pelo OpenRouter. Eles podem guardar um tempo. Teu nome e teu e-mail não vão. Dá pra apagar tudo quando quiser.",
+                "Vai o perfil e a conversa, inclusive dor e alergia. $AI_NOTICE",
                 style = Type.Small,
             )
         }

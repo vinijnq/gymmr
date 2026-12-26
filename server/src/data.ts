@@ -23,7 +23,13 @@ export type Review = { text: string; done: number; planned: number; muscles: Evo
 export type Month = { id: string; number: number; start: string; title: string; why: string; weeks: Week[]; review?: Review };
 
 const Fact = z.object({ value: z.json(), sure: z.boolean().default(true), by: z.string().max(20).default("Athlete") });
+
+/** Which notice about the AI the app shows now, the same as `NOTICE` in the app's `coach/Ai.kt`. */
+export const NOTICE = 2;
+
 export const Athlete = z.object({
+  /** The last one this person said yes to. Phones from before there was a second one do not say. */
+  notice: z.number().int().default(0),
   profile: z.object({ id: Id, facts: z.record(z.string().max(40), Fact).default({}), skipped: z.array(z.string().max(40)).max(100).default([]) }),
   gym: z.object({ id: Id, name: Text(60).default(""), equipment: z.record(z.string().max(40), z.enum(["Yes", "No", "Unsure"])).default({}), saved: z.boolean().default(false) }),
   zone: z.string().max(60).refine((zone) => {
@@ -53,7 +59,7 @@ export const Log = z.object({
     insteadOf: Id.nullish(),
   })).max(40),
   pains: z.array(z.object({ place: Text(60), exercise: Id.nullish() })).max(20).default([]),
-  changes: z.array(Text(200)).max(60).default([]),
+  changes: z.array(Text(2_000)).max(500).default([]),
 });
 export type Log = z.infer<typeof Log>;
 

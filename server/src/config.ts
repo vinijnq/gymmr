@@ -17,7 +17,24 @@ const serviceAccount = z
   .pipe(z.object({ project_id: z.string(), client_email: z.string(), private_key: z.string(), token_uri: z.url() }));
 
 const Env = z.object({
-  MISTRAL_API_KEY: z.string().min(1),
+  // The model that does most of it: https://platform.agnes-ai.com. Without the key the fallback does everything.
+  AGNES_API_KEY: z.string().default(""),
+  AGNES_URL: z.url().default("https://apihub.agnes-ai.com"),
+  // The voice, the ears and the fallback: https://openrouter.ai.
+  OPENROUTER_API_KEY: z.string().min(1),
+  OPENROUTER_URL: z.url().default("https://openrouter.ai"),
+  // One for each thing to do, so that any of them can change without touching the code. A name with a slash is
+  // from OpenRouter, where only the ones that end in ":free" are free. One without is from Agnes.
+  // Talks, makes the plans, reads the week and works on the diet.
+  CHAT_MODEL: z.string().default("agnes-3.0-flash"),
+  // Looks at pictures of food.
+  VISION_MODEL: z.string().default("agnes-3.0-flash"),
+  // Answers whenever one of those two does not.
+  FALLBACK_MODEL: z.string().default("particle-ai/particle-1:free"),
+  // Writes down what people say.
+  LISTEN_MODEL: z.string().default("fish-audio/transcribe-2-pro:free"),
+  // The coach's voice.
+  SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
   GOOGLE_WEB_CLIENT_ID: z.string().default(""),
   DEV_LOGIN: flag,
@@ -37,28 +54,26 @@ const Env = z.object({
   // Where the image keeps what `art/animate.py` made.
   SPRITES: z.string().default("sprites"),
   PORT: z.coerce.number().default(8787),
-  MISTRAL_URL: z.url().default("https://api.mistral.ai"),
-  // The coach's voice. Without the key it stays silent and everything else works.
-  OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_URL: z.url().default("https://openrouter.ai"),
-  // The paid one is fish-audio/s3-pro.
-  SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   // Where the coach's own lines are kept once somebody heard them.
   BANK_FOLDER: z.string().default("data/voice"),
-  // Per person and per day. An onboarding takes around 15 turns, since each answer is noted,
-  // answered and sometimes answered again, a thousand characters and 2 minutes.
-  DAILY_TURNS: quota(1_000),
-  DAILY_SPEECH_CHARS: quota(30_000),
-  DAILY_LISTEN_SECONDS: quota(1_800),
-  // Months somebody can ask for. Each one is a long answer at the highest effort.
-  DAILY_PLANS: quota(6),
+  // Per person and per day. An onboarding takes around 15 turns, since each answer is noted and then
+  // answered, a thousand characters and 2 minutes.
+  DAILY_TURNS: quota(20_000),
+  DAILY_SPEECH_CHARS: quota(1_000_000),
+  DAILY_LISTEN_SECONDS: quota(36_000),
+  // Months somebody can ask for. Each one is a long answer that takes minutes.
+  DAILY_PLANS: quota(50),
   // Times somebody can tell the AI what they ate, corrections included. Each is a few short answers at the lowest effort.
-  DAILY_MEALS: quota(60),
-  // Diets made, talked over and reviewed. Making one is a long answer at the highest effort.
-  DAILY_DIETS: quota(10),
+  DAILY_MEALS: quota(1_000),
+  // Diets made, talked over and reviewed. Making one is a long answer that takes minutes.
+  DAILY_DIETS: quota(100),
 });
 
 export type Config = z.infer<typeof Env>;
+
+/** The models from OpenRouter set up here that cost money each time they are used. */
+export const paid = (config: Config) =>
+  [...new Set([config.CHAT_MODEL, config.VISION_MODEL, config.FALLBACK_MODEL, config.LISTEN_MODEL, config.SPEECH_MODEL])].filter((model) => model.includes("/") && !model.endsWith(":free"));
 
 export function readConfig(env: Record<string, string | undefined>): Config {
   // Compose passes variables left blank in .env as empty strings.

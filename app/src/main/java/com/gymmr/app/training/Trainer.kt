@@ -7,12 +7,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.Silence
 import com.gymmr.app.food.FoodServer
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.onboarding.Stage
 import java.io.IOException
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -44,6 +45,8 @@ enum class Trouble(val text: String) {
     OldServer("O servidor ainda não sabe montar treino. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra montar o treino."),
     Quota("Por hoje já montei planos demais. Amanhã a gente faz outro."),
+    AiQuota("${Silence.Day.text} Teu treino de agora continua igual."),
+    Busy("${Silence.Busy.text} Depois toca em tentar de novo, que eu sigo de onde parei."),
     Gym("Falta registrar a academia, com pelo menos um aparelho."),
     Doctor("Antes de montar, um médico precisa te liberar."),
     Failed("A IA se enrolou montando o plano. Tenta de novo."),
@@ -109,7 +112,7 @@ class Trainer(
     }
 
     private suspend fun tell(server: TrainingServer) {
-        val athlete = Athlete(store.profile, store.gym, ZoneId.systemDefault().id)
+        val athlete = store.athlete()
         val text = Json.encodeToString(Athlete.serializer(), athlete)
         if (text == store.book.told) return
         server.tell(athlete)
@@ -131,6 +134,7 @@ class Trainer(
         if (!untouched()) return
         store.profile = athlete.profile
         store.gym = athlete.gym
+        store.noticed = athlete.notice
         // Each was agreed to on its own, and somebody may only have wanted the diet.
         store.book = Book(agreed = kept.months.isNotEmpty() || kept.logs.isNotEmpty()).with(kept)
         if (eaten != null) store.pantry = Pantry(agreed = true).with(eaten)
@@ -139,6 +143,7 @@ class Trainer(
 
     /** The person said yes to [Book.agreed], so from here on the server keeps their plan. */
     fun agreeAndMake() {
+        store.noticed = NOTICE
         store.book = store.book.copy(agreed = true)
         make()
     }
@@ -162,6 +167,8 @@ class Trainer(
                     "no_gym", "no_profile" -> Trouble.Gym
                     "needs_doctor" -> Trouble.Doctor
                     "quota" -> Trouble.Quota
+                    "ai_quota" -> Trouble.AiQuota
+                    "ai_busy" -> Trouble.Busy
                     else -> Trouble.Failed
                 }
             } catch (e: IOException) {

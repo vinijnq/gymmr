@@ -26,12 +26,12 @@ class PhotoTest {
     /** The server only takes what starts like a JPEG, and not too much of it. */
     @Test
     fun aPhotoIsMadeSmall() {
-        file.outputStream().use { Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        file.outputStream().use { Bitmap.createBitmap(6000, 4000, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
         val sent = shrink(context, Uri.fromFile(file))
         assertTrue(sent.startsWith("/9j/"))
         val bytes = Base64.decode(sent, Base64.NO_WRAP)
         val small = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        assertTrue("${small.width}x${small.height}", small.width in 700..1600)
+        assertTrue("${small.width}x${small.height}", small.width in 1500..3000)
         assertEquals(1.5, small.width / small.height.toDouble(), 0.01)
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.gymmr.app.R
 import com.gymmr.app.gym.Picture
 import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Colors
@@ -77,11 +78,14 @@ fun ExerciseScene(scene: Scene, exercise: Exercise?, modifier: Modifier, sun: ()
         }
         PixelScene(scene, Modifier.fillMaxSize(), sun, ceiling = ceiling, pixel = pixel, guest = guest)
         // Until the drawing gets here, at least what it is done on.
-        if (strip == null) exercise?.needs?.firstOrNull()?.let { Picture(it, Modifier.align(Alignment.BottomCenter).padding(bottom = below + 28.dp).size(132.dp)) }
+        if (strip == null) exercise?.picture?.let { Picture(it, Modifier.align(Alignment.BottomCenter).padding(bottom = below + 28.dp).size(132.dp)) }
     }
 }
 
 private const val SUNK = 4
+
+private val Exercise.picture: Int?
+    get() = if (id == "bench-press") R.drawable.gym_bench_press else needs.firstOrNull()?.picture
 
 /**
  * A small drawing of an exercise. As big as fits in whole pixels, because half a pixel would blur it.
@@ -94,7 +98,7 @@ fun Thumb(exercise: Exercise, size: Dp, modifier: Modifier = Modifier, moving: B
     val clock = if (moving) rememberClock(Strip.STEP) else null
     Box(modifier.size(size).clip(ThumbShape).background(Colors.Card).border(1.dp, Colors.Border, ThumbShape), Alignment.Center) {
         if (strip == null) {
-            exercise.needs.firstOrNull()?.let { Picture(it, Modifier.fillMaxSize()) }
+            exercise.picture?.let { Picture(it, Modifier.fillMaxSize()) }
         } else {
             val image = remember(strip) { strip.bitmap.asImageBitmap() }
             Canvas(Modifier.fillMaxSize()) {

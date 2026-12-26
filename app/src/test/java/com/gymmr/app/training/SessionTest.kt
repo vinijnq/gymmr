@@ -110,6 +110,53 @@ class SessionTest {
     }
 
     @Test
+    fun cardioCountsMinutesFromStartToEnd() {
+        val pull = Sample.session(workout = 1)
+        val ride = pull.first(pull.find("stationary-bike")!!)
+        val bike = catalog["stationary-bike"]!!
+        assertEquals(listOf("9\u00A0min", "9\u00A0min", "Cardio"), listOf(bike.count(9), bike.say(1, 9, 0.0), bike.say(0.0)))
+        assertEquals(60 + 9 * 60, changer.secondsLeft(ride.current!!))
+        assertNull(ride.since)
+        assertEquals(5_000L, ride.start(5_000).since)
+        assertNull("Another exercise has not started", ride.start(5_000).first(ride.find("barbell-row")!!).since)
+        assertNull(ride.start(5_000).cancel().since)
+        val done = ride.start(5_000).complete(0.0, 9, Feel.Good, 600_000)
+        assertNull(done.since)
+        assertEquals(listOf(9), done.blocks.first { it.id == "stationary-bike" }.done.map { it.reps })
+
+        assertEquals("elliptical-trainer", changer.busy(ride).session.current!!.id)
+        assertEquals(9, changer.busy(ride).session.current!!.reps)
+        assertTrue("What could take its place is other cardio first", changer.allowed(ride).take(3).all { it.cardio })
+        assertEquals(4, changer.fewer(ride).session.current!!.reps)
+        assertFalse(changer.easier(ride).changed)
+        assertFalse(changer.reps(ride, "stationary-bike", 90).changed)
+        assertEquals(5, changer.shorten(ride, mapOf("stationary-bike" to 5), 90).session.current!!.reps)
+        assertEquals("One is the set it has", 9, changer.shorten(ride, mapOf("stationary-bike" to 1, "barbell-curl" to 0), 90).session.current!!.reps)
+        assertNull(changer.shorten(ride, mapOf("stationary-bike" to 0), 90).session.find("stationary-bike"))
+        val cut = changer.fit(pull, mapOf("lat-pulldown" to 10, "barbell-row" to 6, "stationary-bike" to 4, "barbell-curl" to 0), 60).session
+        assertEquals(listOf(4, 4, 1), cut.blocks.map { it.sets })
+        assertEquals("Minutes of cardio come with the one it takes to get on", 3, cut.blocks.last().reps)
+        assertTrue(changer.minutesLeft(cut) in 18..21)
+        assertEquals("What one cannot use goes to the others", listOf(4, 4), changer.fit(pull, mapOf("barbell-row" to 2, "lat-pulldown" to 18, "barbell-curl" to 0, "stationary-bike" to 0), 90).session.blocks.map { it.sets })
+        assertEquals("It is the first thing to go", listOf("lat-pulldown", "barbell-row"), changer.hurry(pull).session.blocks.map { it.id })
+    }
+
+    @Test
+    fun whoHasToLeaveEarlyGetsAShorterWorkoutAndNeverALongerOne() {
+        assertEquals(4 * (8 * 4 + 150) + 60, changer.secondsLeft(legs.current!!))
+        val started = legs.did()
+        val cut = changer.shorten(started, mapOf("squat" to 2, "leg-press" to 8, "leg-curl" to 0), 75).session
+        assertEquals(2, cut.find("squat")!!.sets)
+        assertEquals("More was not what was asked for", legs.find("leg-press")!!.sets, cut.find("leg-press")!!.sets)
+        assertNull(cut.find("leg-curl"))
+        assertTrue(cut.blocks.filterNot { it.finished }.all { it.rest == 75 })
+        assertTrue(changer.minutesLeft(cut) < changer.minutesLeft(started))
+        assertEquals("What is done stays", 1, changer.shorten(started, mapOf("squat" to 0), 150).session.blocks.first { it.id == "squat" }.done.size)
+        assertFalse(changer.shorten(legs, mapOf("squat" to 6, "nope" to 1), 300).changed)
+        assertFalse(changer.shorten(legs, legs.blocks.associate { it.id to 0 }, 60).changed)
+    }
+
+    @Test
     fun painTakesOutEverythingThatForcesThePlace() {
         val after = changer.hurts(legs, "Joelho")
         assertTrue(after.session.pains.single().place == "Joelho")
@@ -132,6 +179,8 @@ class SessionTest {
         no(changer.sets(legs, "squat", 40))
         no(changer.rest(legs, 5))
         val poor = Changer(catalog, Sample.Gym.with(Equipment.LegExtension, Has.No), Sample.Athlete, emptyList())
+        assertFalse("The weight of a bar does not go to each hand", changer.swap(push, "bench-press", "db-bench-press", 3, 10, 62.0).changed)
+        assertTrue(changer.swap(push, "bench-press", "db-bench-press", 3, 10, 24.0).changed)
         no(poor.swap(legs, "squat", "leg-extension", 3, 10, 20.0))
         assertTrue(changer.swap(legs, "squat", "leg-extension", 3, 10, 20.0).changed)
     }
