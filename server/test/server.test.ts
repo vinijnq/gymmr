@@ -46,7 +46,12 @@ const env = {
   OPENROUTER_URL: openrouter.url.origin,
   BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")),
   DATA_FILE: ":memory:",
+  // Only one model, so that whatever fails is not asked again somewhere else.
+  CHAT_MODEL: "particle-ai/particle-1:free",
+  VISION_MODEL: "particle-ai/particle-1:free",
 };
+/** What a server starts with when nobody picks the models. */
+const { CHAT_MODEL: _, VISION_MODEL: __, ...unset } = env;
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
   const config = readConfig({ ...env, ...changes });
@@ -140,6 +145,7 @@ test("dev login does not get past the list", async () => {
   expect((await post(`${url}/v1/chat/completions`, chat, token)).status).toBe(401);
 });
 
+const MUSE = "meta/muse-ember-1.1";
 const AGNES = "agnes-3.0-flash";
 const PARTICLE = "particle-ai/particle-1:free";
 /** Everything the phone gets, line by line. */
@@ -153,17 +159,20 @@ const notes = {
   } } }],
 };
 
-test("the server picks the models, not the phone, and none of them is paid for", async () => {
+test("the server picks the models, not the phone, and only Muse is paid for", async () => {
   const answer = await ask({ ...chat, model: "openai/gpt-7", models: ["openai/gpt-7"], max_tokens: 1e6, reasoning: { effort: "max" }, provider: {} });
   expect(await lines(answer)).toEqual(['{"choices":[{"delta":{"content":"o"}}]}', '{"choices":[{"delta":{"content":"i"}}]}', "[DONE]"]);
   expect(seen).toEqual([{ path: "/api/v1/chat/completions", key: "Bearer secret-key", body: {
     models: [PARTICLE], reasoning: { effort: "low" }, max_tokens: 256_000, stream: true, messages: chat.messages,
     tools: [{ type: "function", function: { ...chat.tools[0]!.function, strict: true } }], tool_choice: "auto", parallel_tool_calls: false,
   } }]);
-  const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL } = readConfig(env);
-  expect([CHAT_MODEL, VISION_MODEL]).toEqual([AGNES, AGNES]);
+  const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL } = readConfig(unset);
+  expect([CHAT_MODEL, VISION_MODEL]).toEqual([MUSE, MUSE]);
   for (const model of [FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL]) expect(model).toEndWith(":free");
-  expect(paid(readConfig(env))).toEqual([]);
+  expect(paid(readConfig(unset))).toEqual([MUSE]);
+  // Agnes steps in with its key, unless it is the one that did not answer.
+  expect(readConfig({ ...unset, AGNES_API_KEY: "k" }).FALLBACK_MODEL).toBe(AGNES);
+  expect(readConfig({ ...unset, AGNES_API_KEY: "k", CHAT_MODEL: AGNES }).FALLBACK_MODEL).toBe(PARTICLE);
   expect(paid(readConfig({ ...env, CHAT_MODEL: "particle-ai/particle-1" }))).toEqual(["particle-ai/particle-1"]);
 });
 
@@ -173,8 +182,44 @@ test("another model is a matter of configuration", async () => {
   expect(seen[0]!.body.models).toEqual(["a/b"]);
 });
 
+test("Muse always thinks and is told in words when to use a tool, and never goes to who keeps what it gets", async () => {
+  const ai = new Ai(readConfig(unset));
+  const [signal, messages] = [AbortSignal.timeout(5_000), [{ role: "user", content: "oi" }]];
+  const tools = [{ name: "anotar", parameters: { type: "object" } }];
+  for (const choice of ["required", "auto", "none"] as const) {
+    answers.push(says("oi"));
+    await ai.ask(messages, tools, { effort: choice === "none" ? "none" : "medium", choice, signal });
+  }
+  answers.push(says("oi"));
+  await ai.ask(messages, [], { effort: "none", choice: "none", signal });
+  const [must, may, mute, words] = seen.map((one) => one.body);
+  for (const body of [must, may, mute]) expect(body).toMatchObject({ models: [MUSE], tool_choice: "auto", provider: { data_collection: "deny" }, max_tokens: 65_536 });
+  expect([must, may, mute, words].map((body) => body.reasoning.effort)).toEqual(["medium", "medium", "minimal", "minimal"]);
+  expect(must.messages.at(-1).content).toStartWith("Responde só chamando uma ferramenta");
+  expect(mute.messages.at(-1).content).toStartWith("Agora só fala");
+  expect([may.messages, words.messages]).toEqual([messages, messages]);
+});
+
+test("Muse speaks when it is time to speak, even if it calls something first", async () => {
+  const url = start({ CHAT_MODEL: MUSE });
+  answers = [calls(["anotar", '{"idade":30,"dores":[]}']), says("Bora")];
+  const got = await lines(await ask({ ...notes, tool_choice: "none" }, await devToken(url), url));
+  expect(got.join("")).toContain("Bor");
+  expect(got.join("")).not.toContain("tool_calls");
+  expect(seen).toHaveLength(2);
+});
+
+test("with the credits gone Agnes takes over, asked in its own way", async () => {
+  const url = start({ CHAT_MODEL: MUSE, AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
+  answers = [{ status: 402 }, calls(["anotar", '{"idade":30,"dores":[]}'])];
+  expect((await lines(await ask(notes, await devToken(url), url)))[0]).toContain("anotar");
+  expect(seen.map((one) => one.body.model ?? one.body.models[0])).toEqual([MUSE, AGNES]);
+  expect(seen[1]!.body).toMatchObject({ tool_choice: "required", messages: notes.messages });
+  expect(seen[1]!.body).not.toHaveProperty("provider");
+});
+
 test("with its key Agnes answers, and only thinks at length when it is told to", async () => {
-  const url = start({ AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
+  const url = start({ CHAT_MODEL: AGNES, AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
   await ask(chat, await devToken(url), url);
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatchObject({ path: "/v1/chat/completions", key: "Bearer agnes-key", body: { model: AGNES, max_tokens: 65_536, chat_template_kwargs: { enable_thinking: false }, stream: true, tool_choice: "auto" } });
@@ -183,7 +228,7 @@ test("with its key Agnes answers, and only thinks at length when it is told to",
   // What it thought goes back under the name it knows, and the empty lines before what it says stay behind.
   seen = [];
   answers = [[{ choices: [{ delta: { reasoning_content: "hm" } }] }, ...says("\n\n", "Boa")]];
-  const ai = new Ai(readConfig({ ...env, AGNES_API_KEY: "k", AGNES_URL: env.OPENROUTER_URL }));
+  const ai = new Ai(readConfig({ ...env, CHAT_MODEL: AGNES, AGNES_API_KEY: "k", AGNES_URL: env.OPENROUTER_URL }));
   const signal = AbortSignal.timeout(5_000);
   const said = await ai.ask([{ role: "assistant", content: "a", reasoning: "antes" }], [], { effort: "medium", choice: "none", signal });
   expect(said).toMatchObject({ text: "Boa", thought: "hm" });
@@ -191,7 +236,7 @@ test("with its key Agnes answers, and only thinks at length when it is told to",
 });
 
 test("the free Particle answers when Agnes does not, once each", async () => {
-  const url = start({ AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
+  const url = start({ CHAT_MODEL: AGNES, AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
   const session = await devToken(url);
   answers = [{ status: 429 }, says("oi")];
   expect(await lines(await ask(chat, session, url))).toContain("[DONE]");
