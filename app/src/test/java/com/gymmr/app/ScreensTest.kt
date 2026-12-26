@@ -70,6 +70,7 @@ import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Text
 import java.io.File
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -620,7 +621,8 @@ class ScreensTest {
     @Test
     fun theAppOpensOnTheWorkoutOfToday() {
         val today = LocalDate.now()
-        val book = Sample.book(today)
+        // The plan ends on Friday, so on a weekend that one is left to do.
+        val book = Sample.book(minOf(today, today.with(DayOfWeek.FRIDAY)))
         AthleteStore(compose.activity, "teste@gymmr.app").let {
             it.stage = Stage.Done
             it.profile = Sample.Athlete
