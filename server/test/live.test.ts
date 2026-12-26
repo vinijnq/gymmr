@@ -5,7 +5,7 @@ import { Athlete, limitsFor, equipmentOf } from "../src/data";
 import { exercise, refusal } from "../src/catalog";
 import { adjustWeek, makeMonth } from "../src/planner";
 
-/** Against the AI itself. Only runs with `AGNES_API_KEY` or `OPENROUTER_API_KEY` set. */
+/** Against the AI itself. Only runs with `AGNES_API_KEY` or `OPENROUTER_API_KEY` set, and the second one spends credits. */
 const { AGNES_API_KEY, OPENROUTER_API_KEY } = process.env;
 const live = test.skipIf(!AGNES_API_KEY && !OPENROUTER_API_KEY);
 

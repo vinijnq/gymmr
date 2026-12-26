@@ -395,6 +395,14 @@ test("a list written as text, and closed once too often, is still a list", async
   expect(world.asked).toHaveLength(4);
 });
 
+test("a month comes out of Muse too, which nobody can make use a tool", async () => {
+  const ana = await start({ CHAT_MODEL: "meta/muse-ember-1.1" }).as("ana");
+  await ana("PUT", "/athlete", athlete());
+  world.turns = goodMonth();
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked.map((one) => [one.models[0], one.tool_choice, one.reasoning.effort])).toEqual(Array(4).fill(["meta/muse-ember-1.1", "auto", "medium"]));
+});
+
 test("one that thought and wrote nothing writes it next, without thinking it all over again", async () => {
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());

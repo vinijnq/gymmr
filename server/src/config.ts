@@ -17,20 +17,20 @@ const serviceAccount = z
   .pipe(z.object({ project_id: z.string(), client_email: z.string(), private_key: z.string(), token_uri: z.url() }));
 
 const Env = z.object({
-  // The model that does most of it: https://platform.agnes-ai.com. Without the key the fallback does everything.
+  // Free, and answers when the main model does not: https://platform.agnes-ai.com. Without the key Particle does that.
   AGNES_API_KEY: z.string().default(""),
   AGNES_URL: z.url().default("https://apihub.agnes-ai.com"),
-  // The voice, the ears and the fallback: https://openrouter.ai.
+  // The main model, the voice and the ears: https://openrouter.ai.
   OPENROUTER_API_KEY: z.string().min(1),
   OPENROUTER_URL: z.url().default("https://openrouter.ai"),
   // One for each thing to do, so that any of them can change without touching the code. A name with a slash is
   // from OpenRouter, where only the ones that end in ":free" are free. One without is from Agnes.
   // Talks, makes the plans, reads the week and works on the diet.
-  CHAT_MODEL: z.string().default("agnes-3.0-flash"),
+  CHAT_MODEL: z.string().default("meta/muse-ember-1.1"),
   // Looks at pictures of food.
-  VISION_MODEL: z.string().default("agnes-3.0-flash"),
-  // Answers whenever one of those two does not.
-  FALLBACK_MODEL: z.string().default("particle-ai/particle-1:free"),
+  VISION_MODEL: z.string().default("meta/muse-ember-1.1"),
+  // Answers whenever one of those two does not, like when the credits are gone. Left out, it is Agnes when there is a key for it and it is not the main one, and Particle otherwise.
+  FALLBACK_MODEL: z.string().optional(),
   // Writes down what people say.
   LISTEN_MODEL: z.string().default("fish-audio/transcribe-2-pro:free"),
   // The coach's voice.
@@ -67,7 +67,7 @@ const Env = z.object({
   DAILY_MEALS: quota(1_000),
   // Diets made, talked over and reviewed. Making one is a long answer that takes minutes.
   DAILY_DIETS: quota(100),
-});
+}).transform((env) => ({ ...env, FALLBACK_MODEL: env.FALLBACK_MODEL ?? (env.AGNES_API_KEY && env.CHAT_MODEL.includes("/") ? "agnes-3.0-flash" : "particle-ai/particle-1:free") }));
 
 export type Config = z.infer<typeof Env>;
 

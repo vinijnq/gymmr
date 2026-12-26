@@ -24,5 +24,5 @@ setInterval(async () => {
 }, 5 * 60_000);
 console.log(`gymmr server on ${server.url}`);
 
-if (!config.AGNES_API_KEY) console.warn(`AGNES_API_KEY is empty: ${config.FALLBACK_MODEL} does everything.`);
+console.log(`${config.CHAT_MODEL} answers, and ${config.FALLBACK_MODEL} when it does not.`);
 if (paid(config).length) console.warn(`These models cost money: ${paid(config).join(", ")}`);

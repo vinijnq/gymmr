@@ -5,6 +5,8 @@ import { fit } from "./fit";
 export const MAX_REPLY_TOKENS = 256_000;
 /** The most Agnes takes, which counts its thinking too. */
 export const AGNES_REPLY_TOKENS = 65_536;
+/** OpenRouter may refuse a question when the credits do not cover all it could write, so with few of them left less goes further. */
+export const MUSE_REPLY_TOKENS = 65_536;
 /** Nobody waits longer than this for the first sign of an answer when there is somebody else to ask. */
 const FIRST_SIGN_MS = 20_000;
 /** The limit by the minute is back before this. Whatever takes longer is the limit by the day. */
@@ -63,6 +65,9 @@ export type Asking = {
 
 /** OpenRouter names a model by who made it, a slash and the model. Agnes only has its own. */
 export const isAgnes = (model: string) => !model.includes("/");
+/** Muse always thinks, and does not take orders about when to use a tool: those have to be put in words. */
+const isMuse = (model: string) => model.startsWith("meta/");
+const ORDERS = { required: "Responde só chamando uma ferramenta, sem escrever texto.", none: "Agora só fala, sem chamar nenhuma ferramenta.", auto: undefined };
 const isFree = (model: string) => model.endsWith(":free");
 /** What to tell the person when nobody answered: whatever is over the soonest. */
 const SOONEST: Trouble[] = ["ai_busy", "upstream", "ai_quota"];
@@ -74,7 +79,7 @@ export class Ai {
 
   constructor(private readonly config: Config, private readonly now: () => number = Date.now) {}
 
-  /** Who to ask, in order. OpenRouter goes through its own models by itself, inside one request. */
+  /** Who to ask, in order. OpenRouter goes through its own models by itself, inside one request, unless they are not asked the same way. */
   private models(picture: boolean): string[][] {
     const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, AGNES_API_KEY } = this.config;
     const all = [...new Set([picture ? VISION_MODEL : CHAT_MODEL, FALLBACK_MODEL])].filter((model) => AGNES_API_KEY || !isAgnes(model));
@@ -84,7 +89,7 @@ export class Ai {
     if (!open.length) throw this.closed ?? new AiError("upstream", "has no key");
     return open.reduce<string[][]>((groups, model) => {
       const last = groups.at(-1);
-      if (last && !isAgnes(model) && !isAgnes(last[0]!)) last.push(model);
+      if (last && ![model, last[0]!].some((one) => isAgnes(one) || isMuse(one))) last.push(model);
       else groups.push([model]);
       return groups;
     }, []);
@@ -113,6 +118,8 @@ export class Ai {
     const { effort, choice, signal, parallel = true } = asking;
     const start = performance.now();
     const agnes = isAgnes(models[0]!);
+    const muse = isMuse(models[0]!);
+    const order = muse && tools.length ? ORDERS[choice] : undefined;
     const late = new AbortController();
     const timer = hurry ? setTimeout(() => late.abort(new AiError("upstream", "took too long")), FIRST_SIGN_MS) : undefined;
     const { AGNES_URL, AGNES_API_KEY, OPENROUTER_URL, OPENROUTER_API_KEY } = this.config;
@@ -123,12 +130,15 @@ export class Ai {
         ...(agnes
           // It either thinks or it does not. A short thing takes it 5 to 15 seconds of thinking and half a second without.
           ? { model: models[0], max_tokens: AGNES_REPLY_TOKENS, stream_options: { include_usage: true }, chat_template_kwargs: { enable_thinking: effort === "medium" || effort === "high" } }
-          : { models, max_tokens: MAX_REPLY_TOKENS, reasoning: { effort } }),
+          : muse
+            // What goes through is about somebody's health, so only to whoever does not keep it.
+            ? { models, max_tokens: MUSE_REPLY_TOKENS, reasoning: { effort: effort === "none" ? "minimal" : effort }, provider: { data_collection: "deny" } }
+            : { models, max_tokens: MAX_REPLY_TOKENS, reasoning: { effort } }),
         stream: true,
-        messages: agnes ? messages.map(({ reasoning, ...message }) => (reasoning ? { ...message, reasoning_content: reasoning } : message)) : messages,
+        messages: agnes ? messages.map(({ reasoning, ...message }) => (reasoning ? { ...message, reasoning_content: reasoning } : message)) : order ? [...messages, { role: "user", content: order }] : messages,
         ...(tools.length && {
           tools: tools.map((tool) => ({ type: "function", function: { ...tool, strict: true } })),
-          tool_choice: choice,
+          tool_choice: muse ? "auto" : choice,
           parallel_tool_calls: parallel,
         }),
       }),
@@ -136,7 +146,7 @@ export class Ai {
     }).finally(() => clearTimeout(timer));
     if (!answer.ok || !answer.body) {
       const error = refusal(answer.status, answer.headers, this.now());
-      if (error.until && !agnes) this.closed = error;
+      if (error.until && models.some(isFree)) this.closed = error;
       await answer.body?.cancel();
       throw error;
     }
@@ -367,6 +377,8 @@ async function soon(ai: Ai, messages: Message[], tools: Tool[], asking: Asking):
 export async function forPhone(ai: Ai, messages: Message[], tools: Tool[], asking: Asking): Promise<(onText: (text: string) => void) => Promise<Call[]>> {
   // Said before a call, words are only on the way to it.
   const silent = asking.choice === "required";
+  // Told to only speak, Muse may still call something, which nobody is waiting for.
+  const mute = asking.choice === "none";
   let write = (_: string) => {};
   const first = await soon(ai, messages, tools, { ...asking, onText: (text) => write(text) });
   return async (onText) => {
@@ -374,16 +386,16 @@ export async function forPhone(ai: Ai, messages: Message[], tools: Tool[], askin
     const look = (answer: Answer) => {
       const read = answer.calls.map((call) => ({ call, ...given(call, tools) }));
       return {
-        answer, read, wrong: read.some((one) => one.wrong.length) || (silent && !read.length),
+        answer, read, wrong: mute ? !answer.text.trim() : read.some((one) => one.wrong.length) || (silent && !read.length),
         // What cannot be put right goes as it came: the phone checks every value too, and leaves out only the bad ones.
-        calls: read.filter((one) => one.input !== undefined).map(({ call, input }) => ({ ...call, arguments: JSON.stringify(input) })),
+        calls: mute ? [] : read.filter((one) => one.input !== undefined).map(({ call, input }) => ({ ...call, arguments: JSON.stringify(input) })),
       };
     };
     let seen = look(await first());
     if (seen.wrong) {
       const back = seen.read.map(({ call, wrong }) => result(call, wrong.length ? `ERRO: ${wrong.join("; ")}.` : "Certo, mas ainda não valeu."));
-      const again = "Chama a ferramenta de novo, com tudo, do jeito que ela pede.";
-      seen = look(await ai.ask([...messages, said(seen.answer), ...back, { role: "user", content: again }], tools, { ...asking, effort: asking.patience ? "low" : asking.effort, onText: undefined }));
+      const again = mute ? "Só fala, sem chamar ferramenta." : "Chama a ferramenta de novo, com tudo, do jeito que ela pede.";
+      seen = look(await ai.ask([...messages, said(seen.answer), ...back, { role: "user", content: again }], tools, { ...asking, effort: asking.patience ? "low" : asking.effort, onText: mute ? onText : undefined }));
     }
     if (!seen.calls.length && (silent || !seen.answer.text.trim())) throw new AiError("upstream", "said nothing");
     return seen.calls;
