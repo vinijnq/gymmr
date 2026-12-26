@@ -49,8 +49,10 @@ class SessionVoiceTest {
 
     private class SlowBrain : GymBrain {
         var answer = CompletableDeferred<String?>()
+        var before = emptyList<Exchange>()
+        var first: (Floor) -> Unit = {}
         override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit) =
-            answer.await().also { if (it == null) floor.stop() }
+            answer.also { this.before = before; first(floor) }.await().also { if (it == null) floor.stop() }
     }
 
     private val voice = SlowVoice()
@@ -102,6 +104,49 @@ class SessionVoiceTest {
         brain.answer.complete(null)
         assertTrue(voice.heard.last().startsWith("[calm, slow, reassuring] Para tudo"))
         assertEquals(listOf("thinking, at once"), voice.cut)
+    }
+
+    private val kept get() = AthleteStore(RuntimeEnvironment.getApplication(), "rafa@example.com").memory.exchanges
+
+    @Test
+    fun whatWasSaidIsKeptEvenWithoutAnAnswer() {
+        brain.first = { it.apply(it.changer.load(it.session, "squat", 72.0)) }
+        coach.hear("baixa aí")
+        assertEquals("Saved before the answer, with what already changed", listOf("baixa aí" to 1), kept.map { it.said to it.changes.size })
+        assertEquals(null, kept.single().answer)
+        // A button takes over from the answer.
+        coach.quick(Changer::fewer)
+        assertEquals(listOf("baixa aí", null), kept.map { it.said })
+
+        brain.first = { throw java.io.IOException("No signal") }
+        coach.hear("me ouve?")
+        assertEquals(listOf(null, null, null), kept.map { it.answer })
+
+        brain.first = {}
+        brain.answer.complete("Ouvi.")
+        coach.hear("e agora?")
+        assertEquals(3, brain.before.size)
+        assertEquals("Ouvi.", kept.last().answer)
+        coach.undo()
+        assertTrue(kept.last().event!!.startsWith("Ela desfez"))
+    }
+
+    @Test
+    fun theCoachKnowsOfAnEmergencyThatWasNotOne() {
+        coach.hear("tô com tontura")
+        coach.resume()
+        assertEquals("tô com tontura", kept.first().said)
+        assertEquals(3, kept.size)
+    }
+
+    @Test
+    fun anotherWorkoutStartsWithNothing() {
+        brain.answer.complete("Bora.")
+        coach.hear("oi")
+        store.going = Going(Sample.session())
+        coach.hear("oi de novo")
+        assertEquals(emptyList<Exchange>(), brain.before)
+        assertEquals(listOf("oi de novo"), kept.map { it.said })
     }
 
     @Test

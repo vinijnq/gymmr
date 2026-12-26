@@ -16,6 +16,7 @@ import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.Book
 import com.gymmr.app.training.Going
+import com.gymmr.app.training.Memory
 import java.security.MessageDigest
 import java.time.ZoneId
 import kotlin.properties.ReadWriteProperty
@@ -46,6 +47,9 @@ class AthleteStore(context: Context, email: String) {
 
     /** The workout going on, if there is one. */
     var going by Saved("going", Going.serializer()) { Going() }
+
+    /** What was said in it. Apart from the workout, which is written again with every tap. */
+    var memory by Saved("memory", Memory.serializer()) { Memory() }
     var book by Saved("book", Book.serializer(), shelf) { Book() }
 
     /** Weight, meals and diet. */

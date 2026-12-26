@@ -30,13 +30,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -205,7 +209,9 @@ private fun rememberRest(until: Long): Int {
         // The phone is on the floor by now, so a tick would go unnoticed.
         context.getSystemService(Context.VIBRATOR_SERVICE).let { it as? Vibrator }?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 220), -1))
     }
-    return ((until - now + 999) / 1000).coerceAtLeast(0).toInt()
+    // The clock is looked at five times a second, but only a new second is worth drawing the screen again for.
+    val left by remember(until) { derivedStateOf { ((until - now + 999) / 1000).coerceAtLeast(0).toInt() } }
+    return left
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -219,14 +225,16 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
     val sun by animateFloatAsState(session.doneSets / session.totalSets.toFloat(), tween(1200), label = "sun")
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+    // Looked at only while measuring, so that the keyboard sliding in moves things without composing them again.
+    val keyboard = WindowInsets.ime.exclude(WindowInsets.navigationBars)
+    BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
         val spare = maxHeight / LocalDensity.current.fontScale
         val tight = spare < 700.dp
-        val pixel = if (spare < 640.dp) 1.dp else if (spare < 780.dp) 1.5.dp else 2.dp
-        val room = constraints.maxHeight
+        val pixel = if (typing || spare < 640.dp) 1.dp else if (spare < 780.dp) 1.5.dp else 2.dp
+        val whole = constraints.maxHeight
         // Words and buttons are measured first, and the landscape takes what they leave.
         Layout(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
             content = {
                 Box {
                     ExerciseScene(scene, exercise, Modifier.fillMaxSize(), sun = { sun }, ceiling = statusBar + 58.dp, pixel = pixel)
@@ -244,6 +252,7 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
             },
         ) { (art, body), limits ->
             val words = body.measure(limits.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
+            val room = whole - keyboard.getBottom(this)
             val picture = art.measure(Constraints.fixed(limits.maxWidth, (room - words.height).coerceAtLeast((statusBar + if (typing) 60.dp else 150.dp).roundToPx())))
             layout(limits.maxWidth, picture.height + words.height) {
                 picture.place(0, 0)
@@ -507,6 +516,12 @@ private fun Asking(coach: SessionCoach, accent: Color, session: Session, onPain:
     }
     if (!coach.canTalk) return
     Spacer(Modifier.height(10.dp))
+    Writing(coach, accent)
+}
+
+/** Apart from everything else, so that a letter only draws this again. */
+@Composable
+private fun Writing(coach: SessionCoach, accent: Color) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val microphone = rememberMicrophone(coach::listen)
