@@ -194,8 +194,8 @@ class Trainer(
                     val now = making ?: Making()
                     making = when (step.step) {
                         "considering" -> now.copy(considering = step.text)
-                        "month" -> now.copy(month = step.text)
-                        "week" -> now.copy(weeks = now.weeks + MadeWeek(step.text, step.exercises))
+                        "month" -> now.copy(month = step.text, considering = null)
+                        "week" -> now.copy(weeks = now.weeks + MadeWeek(step.text, step.exercises), considering = null)
                         else -> now
                     }
                     tries = 0

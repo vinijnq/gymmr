@@ -182,9 +182,10 @@ class Coach(
         stopping = false
         urgent = Alarm.hears(lastAnswer)
         careful.clear()
+        val aloud = talk.tell()
         turn = scope.launch {
             try {
-                settle(brain.turn(store.profile, conversation, checked(), ::keep, onSay = { saying = it }, onSaid = ::answerAloud))
+                settle(brain.turn(store.profile, conversation, checked(), ::keep, onSay = { saying = it }, onSaid = { aloud.say(inMood(it)) }))
             } catch (e: IOException) {
                 Log.w(TAG, "The AI is out of reach", e)
                 talk.quiet()
@@ -192,6 +193,7 @@ class Coach(
                 store.conversation = conversation.copy(offline = true, replies = emptyList())
                 say(Line(Speaker.Coach, e.silence.toSay))
             } finally {
+                aloud.end()
                 thinking = false
                 saying = null
             }
@@ -282,9 +284,8 @@ class Coach(
         store.conversation = conversation.copy(lines = conversation.lines + line)
     }
 
-    private fun answerAloud(text: String) {
-        talk.say(if (Alarm.hears(lastAnswer)) Feeling.calm(text) else text)
-    }
+    /** Whatever mood the AI was in, news that calls for a doctor is given calmly. */
+    private fun inMood(text: String) = if (Alarm.hears(lastAnswer)) Feeling.calm(text) else text
 
     private companion object {
         const val TAG = "Coach"

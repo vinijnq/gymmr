@@ -94,7 +94,7 @@ class AiApiTest {
         val said = turn(keep = { order += "kept ${it.learned.single().field}"; fine }, onSay = { order += it }, onSaid = { order += it })
 
         assertEquals("[calm, caring] Entendi, o ombro te parou. [curious] Dói <emphasis>quando</emphasis>?", said)
-        assertEquals(listOf("kept trainingMonths", "Entendi, o om", "Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói", "Entendi, o ombro te parou. Dói quando?", said), order)
+        assertEquals(listOf("kept trainingMonths", "Entendi, o om", "Entendi, o ombro te parou.", "[calm, caring] Entendi, o ombro te parou.", "Entendi, o ombro te parou. Dói", "Entendi, o ombro te parou. Dói quando?", "[curious] Dói <emphasis>quando</emphasis>?"), order)
 
         val first = sent()
         // Which model answers is up to the server.
@@ -175,6 +175,16 @@ class AiApiTest {
             assertEquals(listOf(Feeling.curious(ask.opener)), said)
         }
         assertEquals("Nothing is asked twice", gone.size * 2, server.requestCount)
+    }
+
+    /** What was heard cannot be taken back, so it stays, and the app only asks what was left to ask. */
+    @Test
+    fun aSentenceThatWasHeardStaysWhenTheRestIsLost() {
+        server.enqueue(events(call(notes(months)), "[DONE]"))
+        server.enqueue(events(piece("[calm] Entendi. [curious] Dói"), """{"error":"upstream"}"""))
+        val said = mutableListOf<String>()
+        assertEquals("[calm] Entendi. ${Feeling.curious(ask.opener)}", turn(onSaid = { said += it }))
+        assertEquals(listOf("[calm] Entendi.", Feeling.curious(ask.opener)), said)
     }
 
     @Test

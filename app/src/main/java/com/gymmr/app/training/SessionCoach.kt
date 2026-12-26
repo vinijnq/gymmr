@@ -187,17 +187,18 @@ class SessionCoach(
         note = Note(null)
         asked = before.changes.size
         talk.fill(THINKING)
+        val aloud = talk.tell()
         fun changes() = session.changes.drop(before.changes.size)
         turn = scope.launch {
             try {
-                val answer = brain.turn(this@SessionCoach, words, known) { note = Note(it, changes()) } ?: return@launch
+                val answer = brain.turn(this@SessionCoach, words, known, aloud::say) { note = Note(it, changes()) } ?: return@launch
                 note = Note(Feeling.written(answer), changes())
                 amend { copy(answer = answer) }
-                talk.say(answer)
             } catch (e: IOException) {
                 Console.w(TAG, "The AI is out of reach: ${e.message}")
                 note = if (changes().isEmpty()) Note("${e.silence.text} Os botões aqui embaixo funcionam mesmo assim.") else Note(null, changes())
             } finally {
+                aloud.end()
                 thinking = false
                 open = null
                 store.going.session?.let { change(it.asOneSince(before)) }

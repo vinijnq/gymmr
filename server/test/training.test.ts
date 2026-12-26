@@ -8,6 +8,7 @@ import { addDays, type Log, type Month, NOTICE } from "../src/data";
 import { fit } from "../src/fit";
 import { exerciseNumbers, muscleWeek, oneRep } from "../src/numbers";
 import { considering } from "../src/planner";
+import { EXAMPLE_WEEK } from "../src/rules";
 import { Store } from "../src/store";
 import { fresh, MONDAY, start, steps, type Turn, world } from "./world";
 
@@ -102,6 +103,19 @@ test("every muscle counts its sets, half when it only helps, and cardio is no se
 
 // --- Making a month ---
 
+test("the week that the rules show as an example is one that the app takes", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const ana = await start().as("ana");
+  const equipment = Object.fromEntries(CATALOG.flatMap((one) => one.needs).map((one) => [one, "Yes"]));
+  await ana("PUT", "/athlete", athlete({ days: ["Yes", "No", "No", "No", "No", "No", "No"], timesPerWeek: 1, trainingMonths: 24 }, equipment));
+  const example = JSON.parse(EXAMPLE_WEEK);
+  world.turns = [1, 2, 3, 4].map((semana) => [...(semana === 1 ? [HEAD] : []), ["salvar_semana", { ...example, semana }] as [string, unknown]]);
+  await steps(await ana("POST", "/month"));
+  const said = world.asked[1].messages.filter((one: any) => one.role === "tool").map((one: any) => one.content);
+  expect(said.filter((one: string) => one.includes("ERRO") || one.includes("- "))).toEqual([]);
+  expect((await state(ana)).months[0]!.weeks[0]!.workouts[0]!.items.map((one) => one.id)).toEqual(example.treinos[0].exercicios.map((one: any) => one.id));
+});
+
 test("without a gym there is no plan, and neither before seeing a doctor", async () => {
   const ana = await start().as("ana");
   expect(await (await ana("POST", "/month")).json()).toEqual({ error: "no_profile" });
@@ -122,7 +136,10 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   ]);
   bad.treinos[2]!.dia = "dom";
   world.turns = [[HEAD], [["salvar_semana", bad]], [["salvar_semana", week(1, [item("db-bench-press", { series: 8, descanso_s: 300 }), item("hammer-curl", { series: 8, descanso_s: 300 })])]], ...goodMonth()];
-  const told = await steps(await ana("POST", "/month"));
+  const all = await steps(await ana("POST", "/month"));
+  // While it writes, the phone hears which exercise it is at.
+  expect(all.filter((step) => step.step === "considering").map((step) => step.text)).toContain("knee-push-ups");
+  const told = all.filter((step) => step.step !== "considering");
   expect(told[0]).toEqual({ step: "thinking" });
   expect(told[1]).toEqual({ step: "month", text: "Base" });
   expect(told.slice(2, 6).map((step) => step.week)).toEqual([1, 2, 3, 4]);
@@ -255,7 +272,7 @@ test("a month that stopped halfway goes on from there, unless the person changed
   // It is not asked again by itself.
   expect(world.asked).toHaveLength(3);
 
-  const told = await steps(await ana("POST", "/month"));
+  const told = (await steps(await ana("POST", "/month"))).filter((step) => step.step !== "considering");
   expect(told.map((step) => step.week ?? step.step)).toEqual(["thinking", "month", 1, 2, 3, 4, "done"]);
   expect(world.asked).toHaveLength(5);
   const again = world.asked[3].messages.at(-1).content as string;

@@ -81,7 +81,8 @@ Quem conversa, vê foto e monta plano é o Muse Ember 1.1, da Meta, que passa pe
 | `VISION_MODEL` | `meta/muse-ember-1.1` | a mesma coisa, quando vai uma foto |
 | `FALLBACK_MODEL` | `agnes-3.0-flash`, ou `particle-ai/particle-1:free` sem a `AGNES_API_KEY` | responde quando um dos dois de cima não responde |
 | `LISTEN_MODEL` | `fish-audio/transcribe-2-pro:free` | escreve o que a pessoa fala |
-| `SPEECH_MODEL` | `fish-audio/s3-pro:free` | a voz do treinador |
+| `LIVE_SPEECH_MODEL` | `inworld/inworld-tts-2-realtime:free` | a voz do treinador, que fala enquanto a IA escreve. `off` desliga |
+| `SPEECH_MODEL` | `fish-audio/s3-pro:free` | a voz de reserva, quando a de cima não fala |
 
 Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o servidor avisa no log quando sobe com um. Nome sem barra é da Agnes. Pra voltar pro grátis, põe `agnes-3.0-flash` nas duas primeiras.
 
@@ -92,7 +93,7 @@ Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o 
 - O limite de saída é 65.536 tokens, porque o OpenRouter pode recusar um pedido que o crédito não cobre até o limite.
 - Vai com `data_collection: "deny"`, que deixa de fora quem guarda os dados.
 
-**Os prompts** foram escritos e medidos com a Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. O que ela ensinou:
+**Os prompts** nasceram medidos com a Agnes, em português do Brasil. Em 26/12/2026 cresceram bastante, com cada fluxo, cada ferramenta, cada erro que volta e exemplos resolvidos, e **essa versão ainda não rodou com nenhuma IA**. Ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/rules.ts` e `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. Os testes conferem que a semana de `rules.ts` e a dieta de `montar-dieta` dadas como exemplo passam na conferência do próprio app. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. O que ela ensinou:
 
 - Pensar em silêncio leva de 3 a 10 segundos numa mensagem curta, e vale a pena onde ela decide ou fala: mês, domingo, dieta, coach e a fala do cadastro. Quem pede é o app, com `think: true` em `POST /v1/chat/completions`. Passou de 12 segundos pensando (`THINK_MS` em `server/src/app.ts`), o servidor corta e pede a resposta direta.
 - Anotar o que a pessoa disse não melhora pensando: ficou mais lento e perdeu informação. No cadastro, a ferramenta `anotar` começa por `each`, a mensagem cortada em pedaços, e isso dá conta em meio segundo. Ela preenche os campos em ordem alfabética, então o nome importa.
@@ -101,7 +102,7 @@ Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o 
 - Regra sozinha não basta pra carga: ela acerta com a conta passo a passo e exemplos resolvidos (seção CARGA nos dois prompts).
 - Sem exemplo de frase certa e errada, ela inventa palavra e ditado.
 
-O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas pro S3 Pro (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`).
+O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`). São as do S3 Pro, e `src/manner.ts` traduz pra Inworld.
 
 **Pra onde vão os dados.** Quem usa o app fala de dor, remédio e peso, e o grátis tem um preço:
 
@@ -110,7 +111,8 @@ O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa cham
 | Muse Ember 1.1, no Google ou na Microsoft | não | não |
 | Agnes grátis (reserva) | sim, "enquanto for necessário" | **sim**, dá pra pedir pra sair em support@agnes-ai.com |
 | Particle-1 grátis (reserva sem a chave da Agnes) | sim, sem prazo publicado | **sim** |
-| Fish Audio (voz e transcrição) | sim, sem prazo publicado | não |
+| Inworld (voz) | não conferido | não conferido |
+| Fish Audio (transcrição e voz de reserva) | sim, sem prazo publicado | não |
 | Particle-1 pago | não | não |
 
 É o que a [política da Agnes](https://wiki.agnes-ai.com/en/docs/privacy-policy) e o OpenRouter publicavam em 25 e 26/12/2026. A Agnes também diz que os planos pagos dela não treinam por padrão, e pede pra não mandar dado pessoal sensível sem autorização da pessoa.
@@ -147,7 +149,7 @@ O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter
 
 ### Voz
 
-São três vozes, em `server/src/voices.ts`. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.
+São seis vozes brasileiras, em `server/src/voices.ts`: Larissa, Lívia, Juliana, Enzo, Leandro e Davi. Cada uma tem a da Inworld e a do Fish que entra na reserva. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.
 
 **Falas fixas.** Contagem, descanso, incentivo, dicas de cada exercício e aberturas do cadastro são iguais pra todo mundo. Cada uma é gerada na primeira vez que alguém ouve, fica em `/app/data/voice` (no mesmo volume do push, nunca no git) e depois não gasta mais cota. Nada é gravado antes da hora. Os textos estão em `server/src/lines/`, e os que nascem no app ficam em `server/bank/app.json`, que sai do próprio Kotlin:
 
@@ -155,11 +157,15 @@ São três vozes, em `server/src/voices.ts`. A pessoa ouve e escolhe no cadastro
 UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 ```
 
-**Falas únicas.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
+**Falas únicas.** O que a IA inventa sai falado enquanto ela ainda escreve: o app manda cada frase pronta por um WebSocket (`GET /v1/audio/live`), e o servidor abre **uma sessão só** com a Inworld por resposta (`server/src/live.ts`). Esse áudio não é guardado em lugar nenhum. O protocolo saiu da documentação e **ainda não foi testado com a Inworld de verdade**.
+
+**Uma voz só.** Se a Inworld recusa ou não faz som, o Fish fala o texto inteiro num pedido só, e o servidor fica no Fish até passar meia hora sem ninguém ouvindo, pra voz não mudar no meio do treino. As falas fixas saem de quem estiver falando, e cada um tem as suas gravações. Uma resposta que já começou a ser ouvida não recomeça.
+
+**Saldo.** O OpenRouter segura US$ 0,50 por sessão em tempo real, e isso tem que caber em metade do saldo: na prática, uns US$ 1. A documentação não diz se os modelos grátis escapam. Com menos que isso, espera ouvir o Fish.
 
 **Ouvir.** O app grava, e manda tudo quando a pessoa toca em Enviar (até 9 minutos). O texto volta em cerca de 1 segundo. O modelo não escreve em tempo real, então não aparece nada enquanto ela fala.
 
-**Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` usa o pago. O que já foi guardado continua tocando sem custo.
+**Quando o grátis acabar.** A Inworld e o `fish-audio/s3-pro:free` vão até 31/12/2026, e nada vira pago sozinho. Depois, `LIVE_SPEECH_MODEL=inworld/inworld-tts-2-realtime` ou `SPEECH_MODEL=fish-audio/s3-pro` usam o pago. O que já foi guardado continua tocando sem custo.
 
 ## Treino
 

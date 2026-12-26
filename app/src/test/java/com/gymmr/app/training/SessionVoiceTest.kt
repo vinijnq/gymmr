@@ -51,8 +51,8 @@ class SessionVoiceTest {
         var answer = CompletableDeferred<String?>()
         var before = emptyList<Exchange>()
         var first: (Floor) -> Unit = {}
-        override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit) =
-            answer.also { this.before = before; first(floor) }.await().also { if (it == null) floor.stop() }
+        override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit) =
+            answer.also { this.before = before; first(floor) }.await().also { if (it == null) floor.stop() else onSaid(it) }
     }
 
     private val voice = SlowVoice()

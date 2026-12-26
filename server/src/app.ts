@@ -3,17 +3,18 @@ import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
-import { Ai, AiError, forPhone, nameOf, refusal, troubleOf } from "./ai";
+import { Ai, AiError, forPhone, nameOf, troubleOf } from "./ai";
 import { Bank } from "./bank";
 import { Coach } from "./coach";
 import type { Config } from "./config";
 import { Dietitian } from "./diet";
 import { food } from "./food";
 import { LINES, PICKS } from "./lines";
+import { Mouth } from "./live";
 import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
-import { secondsOf, speak, transcribe } from "./speech";
+import { secondsOf, transcribe } from "./speech";
 import { Store } from "./store";
 import { sprites, training } from "./training";
 import { VOICE_NAMES } from "./voices";
@@ -62,7 +63,19 @@ const Chat = z.object({
   // Whether it is worth thinking first. Free to turn on, and it only costs time.
   think: z.boolean().default(false),
 }).refine((chat) => chat.tools.length || chat.tool_choice === "none");
-const Speech = z.object({ input: z.string().min(1).max(40_000), voice: z.enum(VOICE_NAMES) });
+const MOST_SPEECH = 40_000;
+const Speech = z.object({ input: z.string().min(1).max(MOST_SPEECH), voice: z.enum(VOICE_NAMES) });
+/** What the phone sends while an answer is being written: whose voice, each piece, and the end. */
+const Live = z.union([z.object({ voice: z.enum(VOICE_NAMES) }), z.object({ text: z.string().min(1).max(MOST_SPEECH) }), z.object({ end: z.literal(true) })]);
+/** No answer takes longer than this to be thought of, written and heard. */
+const LONGEST_LIVE_MS = 5 * 60_000;
+type Line = { onMessage: (data: string, ws: Bun.ServerWebSocket<Line>) => void; onClose: () => void };
+
+/** For `Bun.serve`, next to the app itself. Each line that is open brings what to do with it. */
+export const websocket: Bun.WebSocketHandler<Line> = {
+  message: (ws, data) => ws.data.onMessage(String(data), ws),
+  close: (ws) => ws.data.onClose(),
+};
 
 /**
  * Stands between the app and the AI, which `Ai` picks, and whoever listens and speaks, by way of OpenRouter. Nothing
@@ -75,7 +88,8 @@ export function createApp(
   sessions = new Sessions(config),
   store = new Store(config.DATA_FILE),
   now = () => new Date(),
-  bank = new Bank(config, LINES),
+  mouth = new Mouth(config, () => now().getTime()),
+  bank = new Bank(config, LINES, mouth),
 ) {
   const ai = new Ai(config, () => now().getTime());
   const turns = new Quota(config.DAILY_TURNS);
@@ -187,27 +201,73 @@ export function createApp(
   /** What the app can pick from without knowing the words, by moment. */
   app.get("/v1/audio/lines", (c) => c.json(PICKS));
 
-  /** One of our own lines comes as MP3 and is kept. Anything else is PCM as it is made. The content type says which. */
+  /**
+   * One of our own lines comes from the bank, and anything else as it is made. The content type says how to play it,
+   * and `x-voice` who made it: a phone that keeps sounds must not mix the two.
+   */
   app.post("/v1/audio/speech", async (c) => {
     const say = Speech.safeParse(await c.req.json().catch(() => null));
     if (!say.success) return c.json({ error: "bad_request" }, 400);
     const { input: text, voice } = say.data;
-    const recording = bank.find(text, voice);
-    if (recording) return new Response(Bun.file(recording), { headers: { "content-type": "audio/mpeg" } });
+    const kept = bank.find(text, voice);
+    if (kept) return new Response(kept.audio, { headers: { "content-type": kept.type, "x-voice": kept.by } });
 
     if (!speech.take(c.var.person, text.length)) return c.json({ error: "quota" }, 429);
     if (bank.knows(text)) {
       const made = await bank.record(text, voice);
-      return made instanceof AiError ? refuse("speech", made) : new Response(made, { headers: { "content-type": "audio/mpeg" } });
+      return made instanceof AiError ? refuse("speech", made) : new Response(made.audio, { headers: { "content-type": made.type, "x-voice": made.by } });
     }
-    const answer = await speak(config, { text, voice, format: "pcm" }, c.req.raw.signal);
-    if (!answer.ok) {
-      await answer.body?.cancel();
-      return refuse("speech", refusal(answer.status, answer.headers));
+    try {
+      const { by, type, audio } = await mouth.say(text, voice, c.req.raw.signal);
+      return new Response(audio, { headers: { "content-type": type, "x-voice": by, "cache-control": "no-store" } });
+    } catch (error) {
+      return refuse("speech", error);
     }
-    // It carries the sample rate: audio/pcm;rate=44100;channels=1
-    const type = answer.headers.get("content-type") ?? "application/octet-stream";
-    return new Response(answer.body, { headers: { "content-type": type, "cache-control": "no-store" } });
+  });
+
+  /**
+   * Speaks while the answer is still being written, all of it in one session. The phone sends `{"voice"}`, then each
+   * `{"text"}` and `{"end":true}`, and gets `{"by","rate"}` and the samples. Hanging up cuts the coach short.
+   */
+  app.get("/v1/audio/live", (c) => {
+    const { person } = c.var;
+    let telling: ReturnType<Mouth["tell"]> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const line: Line = {
+      onMessage(message, ws) {
+        let sent: ReturnType<typeof Live.safeParse> | undefined;
+        try {
+          sent = Live.safeParse(JSON.parse(message));
+        } catch {
+          // Not something this phone would send.
+        }
+        if (!sent?.success || "voice" in sent.data === Boolean(telling)) return ws.close(4400, "bad_request");
+        const { data } = sent;
+        if ("voice" in data) {
+          timer = setTimeout(() => ws.close(4408, "too_long"), LONGEST_LIVE_MS);
+          telling = mouth.tell(data.voice, {
+            onStart: (by, rate) => void ws.send(JSON.stringify({ by, rate })),
+            onAudio: (samples) => void ws.send(samples),
+            onOver: (error) => {
+              if (error) console.error(`live ${error.message}`);
+              if (error) ws.close(4502, error.trouble);
+              else ws.close(1000);
+            },
+          });
+        } else if ("text" in data) {
+          if (!speech.take(person, data.text.length)) return ws.close(4429, "quota");
+          telling!.say(data.text);
+        } else telling!.end();
+      },
+      onClose() {
+        clearTimeout(timer);
+        telling?.cancel();
+      },
+    };
+    // Bun hands its server over as what Hono calls the environment.
+    const server = c.env as Bun.Server<Line> | undefined;
+    if (!server?.upgrade?.(c.req.raw, { data: line })) return c.json({ error: "bad_request" }, 426);
+    return new Response(null);
   });
 
   /** Writes down a recording, which comes as a WAV once the person is done talking. */

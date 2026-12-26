@@ -27,10 +27,10 @@ import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
+import com.gymmr.app.ui.FitText
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.SceneScreen
-import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.pressable
 import com.gymmr.app.ui.veil
@@ -65,26 +65,32 @@ internal fun VoiceStep(store: AthleteStore, voice: Voice?, onBack: () -> Unit, d
         actor = Actor.Dog,
         sun = 0.5f,
         title = "Qual voz tu prefere?",
-        subtitle = if (failed) "Não consegui tocar agora. Dá pra escolher mesmo assim." else "Toca no som pra ouvir cada uma.",
+        subtitle = if (failed) "Não consegui tocar agora. Dá pra escolher mesmo assim." else "${store.voice.label}: ${store.voice.about.lowercase()}. Toca no som pra ouvir.",
         id = Stage.Voice,
         bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = { Button(doneText, onDone, Modifier.fillMaxWidth()) },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CoachVoice.entries.forEach { option ->
-                val on = option == store.voice
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .pressable(shape = CardShape, role = Role.RadioButton) { store.voice = option }
-                        .semantics { selected = on }
-                        .background(if (on) accent else Colors.Card)
-                        .border(1.dp, Colors.Border, CardShape)
-                        .padding(20.dp, 12.dp, 12.dp, 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(option.label, Modifier.weight(1f), Type.Title.copy(color = if (on) Colors.Black else Colors.White))
-                    IconButton(Icons.Sound, "Ouvir a voz ${option.label.lowercase()}", { hear(option) }, color = Colors.Black)
+        // Side by side, women and men, so that all of them fit on a small phone.
+        val half = CoachVoice.entries.size / 2
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CoachVoice.entries.take(half).zip(CoachVoice.entries.drop(half)).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.toList().forEach { option ->
+                        val on = option == store.voice
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .pressable(shape = CardShape, role = Role.RadioButton) { store.voice = option }
+                                .semantics { selected = on }
+                                .background(if (on) accent else Colors.Card)
+                                .border(1.dp, Colors.Border, CardShape)
+                                .padding(12.dp, 8.dp, 4.dp, 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FitText(option.label, Type.Strong.copy(color = if (on) Colors.Black else Colors.White), Modifier.weight(1f))
+                            IconButton(Icons.Sound, "Ouvir a voz ${option.label}", { hear(option) }, color = Colors.Black)
+                        }
+                    }
                 }
             }
         }

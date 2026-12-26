@@ -39,9 +39,54 @@ object Feeling {
         return out.append(cued.substring(from).replace(Mark, "")).toString().tidy()
     }
 
+    /** Where a sentence ends and another begins. The dot in "2.5" has no space after it. */
+    private val End = Regex("""[.!?…]+(</[a-z]+>)?(?=\s+\S)""")
+
+    private fun String.count(part: String) = split(part).size - 1
+
+    /**
+     * How much of [text], which is still being written, is made of whole sentences and can be said already. A mark
+     * that is still open holds back the sentence it is in, and so does anything that is not speech.
+     */
+    fun settled(text: String): Int = if (text.any { it in "{}`" }) 0 else End.findAll(text).map { it.range.last + 1 }.lastOrNull { end ->
+        val start = text.take(end)
+        start.count("[") == start.count("]") && Pairs.all { start.count("<$it>") == start.count("</$it>") }
+    } ?: 0
+
     /** The way a question of ours is asked. */
     fun curious(text: String) = "[curious, friendly] $text"
 
     /** For news that calls for a doctor, whatever mood the AI was in. */
     fun calm(text: String) = "[calm, slow, reassuring] ${written(text)}"
+}
+
+/**
+ * Hands an answer over to be heard while it is still being written, one whole sentence after the other. What is heard
+ * cannot be taken back, so nothing goes before it is sure to be a sentence.
+ */
+class Aloud(private val say: (String) -> Unit) {
+    private var length = 0
+    private val pieces = mutableListOf<String>()
+
+    /** What was handed over so far, with how to say it. */
+    val said get() = pieces.joinToString(" ")
+
+    /** @param text all there is of the answer so far. */
+    fun write(text: String) {
+        val end = Feeling.settled(text)
+        if (end > length) hand(text, end)
+    }
+
+    /** @param text the whole answer. */
+    fun finish(text: String) = hand(text, text.length)
+
+    private fun hand(text: String, end: Int) {
+        val piece = text.substring(length.coerceAtMost(end), end)
+        length = end
+        if (Feeling.written(piece).isEmpty()) return
+        Feeling.spoken(piece).let {
+            pieces += it
+            say(it)
+        }
+    }
 }
