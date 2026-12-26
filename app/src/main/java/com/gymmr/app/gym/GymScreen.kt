@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,11 +53,6 @@ enum class GymMode { Pick, Swipe, List }
 
 internal val GymScene = Scene.Sunset
 
-/** Light behind a piece of equipment, borrowed from the sky of the scene. */
-internal val Backdrop = Brush.verticalGradient(
-    0f to Color(GymScene.sky[1]), 0.55f to Color(0xFF7A3440), 1f to Color(GymScene.front),
-)
-
 @Composable
 fun GymInvite(onBack: (() -> Unit)?, onNow: () -> Unit, onLater: () -> Unit) {
     SceneScreen(
@@ -84,7 +78,7 @@ fun GymInvite(onBack: (() -> Unit)?, onNow: () -> Unit, onLater: () -> Unit) {
 
 @Composable
 internal fun Picture(@DrawableRes picture: Int, modifier: Modifier) {
-    Box(modifier.clip(PictureShape).background(Backdrop).border(1.dp, Colors.Border, PictureShape), Alignment.Center) {
+    Box(modifier.clip(PictureShape).gymBackdrop(picture).border(1.dp, Colors.Border, PictureShape), Alignment.Center) {
         EquipmentArt(picture, Modifier.fillMaxSize().padding(6.dp))
     }
 }

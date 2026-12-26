@@ -102,8 +102,8 @@ private fun EquipmentCard(
 ) {
     var turning by remember { mutableStateOf(false) }
     val model by animateFloatAsState(if (turning) 1f else 0f, tween(if (turning) 260 else 0), label = "model")
-    Column(modifier.fillMaxSize().clip(DeckShape).background(Backdrop).border(1.dp, Colors.Border, DeckShape)) {
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+    Column(modifier.fillMaxSize().clip(DeckShape).background(Color(GymScene.front)).border(1.dp, Colors.Border, DeckShape)) {
+        Box(Modifier.weight(1f).fillMaxWidth().gymBackdrop(item.picture), Alignment.Center) {
             EquipmentArt(
                 item.picture, Modifier.fillMaxSize().padding(18.dp).graphicsLayer { alpha = 1f - model },
             )

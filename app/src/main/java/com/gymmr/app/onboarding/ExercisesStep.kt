@@ -30,9 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.gymmr.app.R
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Fields
-import com.gymmr.app.gym.Backdrop
 import com.gymmr.app.gym.EquipmentArt
 import com.gymmr.app.gym.GymScene
+import com.gymmr.app.gym.gymBackdrop
 import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Deck
@@ -107,8 +107,8 @@ internal fun ExercisesStep(store: AthleteStore, onBack: () -> Unit, onDone: () -
             },
             modifier = Modifier.weight(1f),
         ) { exercise, _, modifier, _, stamps ->
-            Column(modifier.fillMaxSize().clip(CardCorners).background(Backdrop).border(1.dp, Colors.Border, CardCorners)) {
-                Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            Column(modifier.fillMaxSize().clip(CardCorners).background(Color(GymScene.front)).border(1.dp, Colors.Border, CardCorners)) {
+                Box(Modifier.weight(1f).fillMaxWidth().gymBackdrop(exercise.picture), Alignment.Center) {
                     EquipmentArt(exercise.picture, Modifier.fillMaxSize().padding(18.dp))
                     stamps()
                 }
