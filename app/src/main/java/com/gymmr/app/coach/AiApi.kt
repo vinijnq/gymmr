@@ -149,7 +149,7 @@ class AiApi(private val door: Door, private val http: OkHttpClient = Http) {
         internal val Http by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
+                .readTimeout(240, TimeUnit.SECONDS)
                 .build()
         }
 

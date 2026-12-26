@@ -110,6 +110,21 @@ class SessionTest {
     }
 
     @Test
+    fun whoHasToLeaveEarlyGetsAShorterWorkoutAndNeverALongerOne() {
+        assertEquals(4 * (8 * 4 + 150) + 60, changer.secondsLeft(legs.current!!))
+        val started = legs.did()
+        val cut = changer.shorten(started, mapOf("squat" to 2, "leg-press" to 8, "leg-curl" to 0), 75).session
+        assertEquals(2, cut.find("squat")!!.sets)
+        assertEquals("More was not what was asked for", legs.find("leg-press")!!.sets, cut.find("leg-press")!!.sets)
+        assertNull(cut.find("leg-curl"))
+        assertTrue(cut.blocks.filterNot { it.finished }.all { it.rest == 75 })
+        assertTrue(changer.minutesLeft(cut) < changer.minutesLeft(started))
+        assertEquals("What is done stays", 1, changer.shorten(started, mapOf("squat" to 0), 150).session.blocks.first { it.id == "squat" }.done.size)
+        assertFalse(changer.shorten(legs, mapOf("squat" to 6, "nope" to 1), 300).changed)
+        assertFalse(changer.shorten(legs, legs.blocks.associate { it.id to 0 }, 60).changed)
+    }
+
+    @Test
     fun painTakesOutEverythingThatForcesThePlace() {
         val after = changer.hurts(legs, "Joelho")
         assertTrue(after.session.pains.single().place == "Joelho")

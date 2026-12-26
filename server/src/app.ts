@@ -18,9 +18,10 @@ import { Store } from "./store";
 import { sprites, training } from "./training";
 import { VOICE_NAMES } from "./voices";
 
-const MAX_LISTEN_SECONDS = 180;
+/** OpenRouter takes up to 25 MB, and the recording grows by a third on the way there. */
+const MAX_LISTEN_SECONDS = 570;
 /** Longer than any answer should take, with somebody waiting for it. */
-const PATIENCE_MS = 90_000;
+const PATIENCE_MS = 600_000;
 /** Under a minute, which is when phones and proxies give up on a silent connection. */
 const HEARTBEAT_MS = 15_000;
 
@@ -56,7 +57,7 @@ const Chat = z.object({
   tool_choice: z.enum(["auto", "any", "required", "none"]).default("auto").transform((choice) => (choice === "any" ? "required" : choice)),
   parallel_tool_calls: z.boolean().default(false),
 }).refine((chat) => chat.tools.length || chat.tool_choice === "none");
-const Speech = z.object({ input: z.string().min(1).max(4_000), voice: z.enum(VOICE_NAMES) });
+const Speech = z.object({ input: z.string().min(1).max(40_000), voice: z.enum(VOICE_NAMES) });
 
 /**
  * Stands between the app and the AI: Agnes thinks, and OpenRouter takes the rest to whoever listens and speaks. Nothing
@@ -87,7 +88,7 @@ export function createApp(
     await next();
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
-  app.use(bodyLimit({ maxSize: 8 * 1024 * 1024 }));
+  app.use(bodyLimit({ maxSize: 100 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));
 

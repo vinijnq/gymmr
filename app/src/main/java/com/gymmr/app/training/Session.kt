@@ -163,7 +163,7 @@ data class Session(
         id, workout, week, day, title, ((now - startedAt) / 60_000).toInt().coerceIn(0, 600),
         end = if (stopped) End.Stopped else if (finished) End.Done else End.Partial,
         entries = blocks.map { Entry(it.id, it.planned, it.done, it.insteadOf) },
-        pains, changes.takeLast(60).map { it.take(200) },
+        pains, changes.takeLast(500).map { it.take(2_000) },
     )
 
     companion object {

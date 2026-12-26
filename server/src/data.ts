@@ -59,7 +59,7 @@ export const Log = z.object({
     insteadOf: Id.nullish(),
   })).max(40),
   pains: z.array(z.object({ place: Text(60), exercise: Id.nullish() })).max(20).default([]),
-  changes: z.array(Text(200)).max(60).default([]),
+  changes: z.array(Text(2_000)).max(500).default([]),
 });
 export type Log = z.infer<typeof Log>;
 

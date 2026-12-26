@@ -100,4 +100,4 @@ private fun decodeOld(context: Context, uri: Uri): Bitmap {
     return open { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: throw IOException("Not a picture")
 }
 
-private const val LONGEST = 1280
+private const val LONGEST = 2560

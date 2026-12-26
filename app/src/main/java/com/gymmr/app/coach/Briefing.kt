@@ -65,7 +65,7 @@ internal object Briefing {
         # AS OUTRAS PARTES
         - "sure": true se ela disse. False se tu deduziu, arredondou ou ela falou "acho", "sei lá, uns".
         - "replaces": campos de JÁ SABE em que ela se corrigiu, contou que mudou ou foi mais exata. Manda em "learned" o valor certo inteiro. Nos outros campos manda só o item novo, que ele se soma aos que já tem.
-        - "unknown": partes da PERGUNTA que ela disse que não sabe ou não quer contar. Só isso. Perguntou o que algo quer dizer, mudou de assunto ou pulou uma parte: não é unknown, deixa de fora.
+        - "unknown": partes da PERGUNTA que ela disse que não sabe ou não quer contar. Só isso. Uma parte de que ela nem falou não é unknown: fica de fora, e o app pergunta de novo. O mesmo se ela mudou de assunto ou perguntou o que algo quer dizer.
         - "stop": true só se ela quer encerrar a conversa agora: "chega", "tenho que sair". Reclamar do dia não conta.
         - "urgent": true só se ELA sente dor no peito, desmaio, tontura, falta de ar fora do normal, problema no coração, perda de força ou de sensibilidade, ou teve lesão séria agora. Aí clearance é NeedsDoctor. Exagero não conta: "quase morri de rir".
 
@@ -89,6 +89,10 @@ internal object Briefing {
         MENSAGEM: "a médica liberou, só proibiu correr. cirurgia nunca"
         each: "a médica liberou, só proibiu correr > clearance WithLimits, avoids Correr", "cirurgia nunca > surgeries []"
         learned: clearance WithLimits, avoids ["Correr"], surgeries [].
+
+        PERGUNTA: Algum médico já viu isso? E cirurgia, tu já fez alguma? [clearance, surgeries]
+        MENSAGEM: "vi sim, posso tudo menos salto"
+        learned: clearance WithLimits, avoids ["Saltos"]. unknown vazio: de cirurgia ela não falou.
 
         PERGUNTA: Algum médico já viu isso? E cirurgia, tu já fez alguma? [clearance, surgeries]
         MENSAGEM: "não"

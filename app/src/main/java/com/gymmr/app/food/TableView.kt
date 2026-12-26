@@ -138,7 +138,7 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (photos && photo == null) IconButton(Icons.Camera, "Foto da comida", { picking = !picking }, size = 52.dp, enabled = !table.thinking)
-            TextInput(text, { text = it.take(2_000) }, hint, Modifier.weight(1f), singleLine = false, action = ImeAction.Send, onDone = ::send)
+            TextInput(text, { text = it.take(200_000) }, hint, Modifier.weight(1f), singleLine = false, action = ImeAction.Send, onDone = ::send)
             if (text.isBlank() && photo == null && talk.able) {
                 IconButton(Icons.Mic, "Falar", microphone, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !table.thinking)
             } else {

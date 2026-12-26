@@ -147,11 +147,11 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
     )
 
     companion object {
-        private const val MEMORY = 400
+        private const val MEMORY = 10_000
         private const val GOODBYE = "[warm] Fechou, já deu pra te conhecer. Agora vem o teu resumo."
 
         /** How much of the conversation it takes to understand one message. */
-        private const val RECENT = 6
+        private const val RECENT = 60
         private const val MOST_FIXES = 1
 
         /** One shape per field, so a height can only be a number and a goal can only be one of ours. */

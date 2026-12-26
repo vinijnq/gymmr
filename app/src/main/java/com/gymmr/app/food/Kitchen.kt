@@ -352,8 +352,8 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
         const val RETRY_MILLIS = 3_000L
         const val TRIES = 4
         const val MOST_WEIGHTS = 1_000
-        const val MOST_LETTERS = 3_000
-        const val MEMORY = 14
+        const val MOST_LETTERS = 200_000
+        const val MEMORY = 300
     }
 }
 

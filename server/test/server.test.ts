@@ -329,7 +329,7 @@ test("a recording comes back in words, without what nobody said", async () => {
 });
 
 test("only recordings of ours, and not too long, are listened to", async () => {
-  for (const audio of [Buffer.from("oi"), wav(1, 44_100), wav(181)]) expect((await hear(api, audio, token)).status).toBe(400);
+  for (const audio of [Buffer.from("oi"), wav(1, 44_100), wav(571)]) expect((await hear(api, audio, token)).status).toBe(400);
   expect(seen).toEqual([]);
   answers = [{ status: 429, headers: inHours(5) }];
   expect(await (await hear(api, wav(1), token)).json()).toEqual({ error: "ai_quota" });

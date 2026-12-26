@@ -82,7 +82,7 @@ fun HealthScreen(store: AthleteStore, onBack: () -> Unit, onDone: () -> Unit) {
             Ask(Fields.EatingField, draft, scene.accent) { draft = it }
             Column {
                 Question(Fields.HealthNote.question)
-                TextInput(note, { note = it.take(200) }, "Se tiver, escreve aqui", Modifier.fillMaxWidth(), singleLine = false)
+                TextInput(note, { note = it.take(5_000) }, "Se tiver, escreve aqui", Modifier.fillMaxWidth(), singleLine = false)
                 store.pantry.noted.other.takeIf(String::isNotEmpty)?.let {
                     Spacer(Modifier.height(8.dp))
                     Text("Da nossa conversa eu guardei: $it. Tocando em Pronto vale só o que tá aqui.", style = Type.Small)

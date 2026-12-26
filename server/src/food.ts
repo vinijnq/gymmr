@@ -13,7 +13,7 @@ const Weights = z.object({ weights: z.array(z.object({ day: Day, kg: z.number().
 const Grams = z.number().min(0).max(3_000);
 const Meal = z.object({
   key: Id, day: Day, name: z.string().trim().min(1).max(40),
-  items: z.array(z.object({ id: z.number().int(), grams: Grams.min(1), weighed: z.boolean().default(false) })).min(1).max(40),
+  items: z.array(z.object({ id: z.number().int(), grams: Grams.min(1), weighed: z.boolean().default(false) })).min(1).max(500),
 });
 /** One from the menu, by where it is there. */
 const Planned = z.object({ key: Id, day: Day, planned: z.object({ day: z.number().int().min(0), meal: z.number().int().min(0) }) });
@@ -38,7 +38,7 @@ export function food(store: Store, dietitian: Dietitian, meals: Quota, diets: Qu
 
   /** The table, for whoever wants to pick the food by hand. It works without the AI. */
   app.get("/search", (c) => {
-    const { foods, note } = search((c.req.query("q") ?? "").slice(0, 80));
+    const { foods, note } = search((c.req.query("q") ?? "").slice(0, 1_000));
     return c.json({
       note: note ?? "",
       foods: foods.map((one) => ({
@@ -76,7 +76,7 @@ export function food(store: Store, dietitian: Dietitian, meals: Quota, diets: Qu
   /** New amounts for what is in a meal, in the same order. Zero takes the item out. */
   app.put("/meals/:id", async (c) => {
     const { person } = c.var;
-    const sent = z.object({ grams: z.array(Grams).min(1).max(60) }).safeParse(await body(c.req));
+    const sent = z.object({ grams: z.array(Grams).min(1).max(500) }).safeParse(await body(c.req));
     const meal = dietitian.state(person).diary.find((one) => one.id === c.req.param("id"));
     if (!sent.success) return c.json({ error: "bad_request" }, 400);
     if (!meal || meal.itens.length !== sent.data.grams.length) return c.json({ error: "changed" }, 409);

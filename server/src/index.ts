@@ -12,7 +12,7 @@ if (config.ALLOWED_EMAILS.size) {
 }
 
 const app = createApp(config);
-const server = Bun.serve({ port: config.PORT, idleTimeout: 60, fetch: app.fetch });
+const server = Bun.serve({ port: config.PORT, idleTimeout: 255, fetch: app.fetch });
 
 // Every Sunday evening the coach reads the week. Checking often is cheap, and catches up after a restart.
 let looking = false;

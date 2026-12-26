@@ -11,8 +11,10 @@ import { weightNow, weightWords } from "./weight";
 import { PORTUGUESE } from "./words";
 
 /** Meals this far back are all the AI and the phone get. The adjustments look at the last month. */
-export const DIARY_DAYS = 120;
-const MINUTES = 10;
+export const DIARY_DAYS = 730;
+const MINUTES = 30;
+/** How far back the calories of each day go to the AI. */
+const CALORIE_DAYS = 120;
 
 /** One for each thing to do on the diet screen, and the folder in `food/skills` that knows how to do it. */
 const SKILLS = { log: "contar-calorias", build: "montar-dieta", review: "ajustar-dieta" } as const;
@@ -23,9 +25,9 @@ export const Talk = z.object({
   /** Asking again with the same one goes on from where it was, so a lost connection never notes a meal twice. */
   id: Id,
   skill: z.enum(["log", "build", "review"]),
-  messages: z.array(z.object({ role: Role, text: z.string().trim().min(1).max(4_000) })).min(1).max(16).refine((all) => all.at(-1)!.role === "user"),
+  messages: z.array(z.object({ role: Role, text: z.string().trim().min(1).max(200_000) })).min(1).max(400).refine((all) => all.at(-1)!.role === "user"),
   /** A JPEG in base64, about the last message. It goes on to the AI and is not kept here. */
-  photo: z.string().max(4_000_000).regex(/^\/9j\/[A-Za-z0-9+/]+=*$/).nullish(),
+  photo: z.string().max(40_000_000).regex(/^\/9j\/[A-Za-z0-9+/]+=*$/).nullish(),
 });
 export type Talk = z.infer<typeof Talk>;
 
@@ -223,7 +225,7 @@ export class Dietitian {
     ].filter(Boolean);
     const asked = athlete && ["conditions", "medicines", "eating"].every((id) => fact(athlete, id) !== undefined);
     const day = (from: string) => diary.filter((one) => one.dia === from);
-    const month = Array.from({ length: 28 }, (_, index) => addDays(hoje, index - 27)).flatMap((one) => {
+    const month = Array.from({ length: CALORIE_DAYS }, (_, index) => addDays(hoje, index - CALORIE_DAYS + 1)).flatMap((one) => {
       const meals = day(one);
       return meals.length ? [`${one.slice(5)} ${kcal(total(meals.map((meal) => meal.total)).kcal)}${state.fullDays.includes(one) ? "" : " (incompleto)"}`] : [];
     });
@@ -235,7 +237,7 @@ export class Dietitian {
       ...(unclear.length ? [`RESTRIÇÃO QUE A TABELA NÃO SABE CONFERIR (tu cuida): ${unclear.join("; ")}`] : []),
       `PESO: ${weightWords(athlete, state.weights, hoje)}.`,
       `METAS: ${goals ? JSON.stringify(goals) : "nenhuma ainda"}`,
-      ...(about !== "log" ? [`CARDÁPIO DE AGORA: ${state.menu ? JSON.stringify(state.menu) : "nenhum"}`, `CALORIAS POR DIA ANOTADO (28 dias): ${month.join(", ") || "nada anotado"}`] : []),
+      ...(about !== "log" ? [`CARDÁPIO DE AGORA: ${state.menu ? JSON.stringify(state.menu) : "nenhum"}`, `CALORIAS POR DIA ANOTADO (${CALORIE_DAYS} dias): ${month.join(", ") || "nada anotado"}`] : []),
       `ONTEM\n${day(addDays(hoje, -1)).map(mealWords).join("\n") || "nada anotado"}`,
       `HOJE ATÉ AGORA\n${day(hoje).map(mealWords).join("\n") || "nada anotado"}${goals ? `\nFalta pra meta: ${kcal(goals.kcal - eaten.kcal)} kcal e ${Math.round(goals.proteina_g - eaten.proteina_g)} g de proteína` : ""}`,
       when,

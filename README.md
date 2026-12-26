@@ -146,7 +146,7 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 **Falas únicas.** O que a IA inventa é gerado em streaming. O áudio pronto fica guardado só no celular (até 80 MB), porque pode falar da saúde de alguém. "Apagar meus dados" apaga ele também.
 
-**Ouvir.** O app grava, e manda tudo quando a pessoa toca em Enviar (até 2 minutos). O texto volta em cerca de 1 segundo. O modelo não escreve em tempo real, então não aparece nada enquanto ela fala.
+**Ouvir.** O app grava, e manda tudo quando a pessoa toca em Enviar (até 9 minutos). O texto volta em cerca de 1 segundo. O modelo não escreve em tempo real, então não aparece nada enquanto ela fala.
 
 **Quando o grátis acabar.** O `fish-audio/s3-pro:free` vai até 31/12/2026. Depois, `SPEECH_MODEL=fish-audio/s3-pro` usa o pago. O que já foi guardado continua tocando sem custo.
 

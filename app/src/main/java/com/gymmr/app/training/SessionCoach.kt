@@ -201,6 +201,6 @@ class SessionCoach(
     private companion object {
         const val TAG = "SessionCoach"
         const val THINKING = "thinking"
-        const val MAX_LENGTH = 2_000
+        const val MAX_LENGTH = 200_000
     }
 }

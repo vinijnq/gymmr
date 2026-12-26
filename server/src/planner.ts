@@ -72,7 +72,7 @@ class Room {
    */
   read(input: unknown, number: number, monday: string, full = false): Week | string[] {
     const parsed = WeekInput.safeParse(input);
-    if (!parsed.success) return parsed.error.issues.slice(0, 8).map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    if (!parsed.success) return parsed.error.issues.slice(0, 60).map((issue) => `${issue.path.join(".")}: ${issue.message}`);
     const wrong: string[] = [];
     const days = this.daysFrom(monday);
     const times = Math.min(this.week.times, days.length);
@@ -116,7 +116,7 @@ class Room {
       }
       return { id: randomUUID(), day: DAYS.indexOf(one.dia), title: one.titulo, why: one.porque, minutes, items };
     });
-    if (wrong.length) return [...new Set(wrong)].slice(0, 20);
+    if (wrong.length) return [...new Set(wrong)].slice(0, 200);
     return { number, start: monday, focus: foco, workouts: workouts.sort((a, b) => a.day - b.day) };
   }
 
@@ -128,8 +128,8 @@ class Room {
       const value = fact(athlete, id);
       return value === undefined ? [] : [[athlete.profile.facts[id]!.sure ? id : `${id} (palpite)`, value]];
     }));
-    const recent = logs.filter((log) => log.day >= addDays(today, -56));
-    const past = months.slice(0, 3).map((month) =>
+    const recent = logs.filter((log) => log.day >= addDays(today, -HISTORY_DAYS));
+    const past = months.slice(0, 12).map((month) =>
       `Mês ${month.number}, "${month.title}": ${month.why}${month.review ? ` Fechou com ${month.review.done} de ${month.review.planned} treinos. ${evolutionWords(month.review.muscles)}` : ""}`);
     return [
       `CATÁLOGO (só estes existem, e todos cabem na academia e nos limites da pessoa)\nid | nome | trabalha | ajuda | carga\n${this.allowed.map(line).join("\n")}`,
@@ -139,7 +139,7 @@ class Room {
       `CARGAS QUE A PESSOA DISSE NO COMEÇO\n${startingNumbers(athlete).join("\n") || "nenhuma"}`,
       `MESES ANTERIORES\n${past.join("\n") || "nenhum, este é o primeiro"}`,
       `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyOn(athlete, this.facts.weights)).join("\n") || "ainda não treinou pelo app"}`,
-      `SÉRIES POR MÚSCULO EM CADA SEMANA\n${muscleWords(muscles, addDays(today, -56)) || "nada ainda"}`,
+      `SÉRIES POR MÚSCULO EM CADA SEMANA\n${muscleWords(muscles, addDays(today, -HISTORY_DAYS)) || "nada ainda"}`,
       `HOJE: ${DAYS[weekday(today)]}, ${today}. A pessoa treina ${this.week.times} vezes por semana, tem ${this.week.minutes} minutos (cada treino tem que dar de ${Math.round(this.week.minutes * (this.trained ? 0.8 : 0.5))} a ${this.week.minutes}) e pode em: ${this.week.days.map((day) => DAYS[day]).join(", ")}.`,
     ].join("\n\n");
   }
@@ -179,14 +179,17 @@ const evolutionWords = (muscles: Evolution[]) => muscles.map((one) =>
 
 // --- What the AI may call ---
 
+/** How far back the workouts go to the AI. */
+const HISTORY_DAYS = 182;
+
 const Words = (most: number) => z.string().transform((text) => text.replace(/[*_#]/g, "").trim().slice(0, most));
 const Kilos = z.number().min(0).max(500).transform((kg) => Math.round(kg * 4) / 4);
 const WeekInput = z.object({
-  foco: Words(120),
+  foco: Words(1_000),
   treinos: z.array(z.object({
     dia: z.enum(DAYS),
-    titulo: Words(40).refine((text) => text.length > 0, "falta o título"),
-    porque: Words(200),
+    titulo: Words(200).refine((text) => text.length > 0, "falta o título"),
+    porque: Words(2_000),
     exercicios: z.array(z.object({
       id: z.string(),
       series: z.number().int().min(1).max(8),
@@ -195,14 +198,14 @@ const WeekInput = z.object({
       carga_leve_kg: Kilos,
       descanso_s: z.number().int().min(20).max(300),
       essencial: z.boolean(),
-      porque: Words(160),
+      porque: Words(2_000),
       trocas: z.array(z.object({ id: z.string(), carga_kg: Kilos })).max(3),
     })).min(2).max(12),
   })).max(7),
 });
-const MonthInput = z.object({ titulo: Words(40), porque: Words(400) });
-const ReviewInput = z.object({ texto: Words(500) });
-const NoteInput = z.object({ recado: Words(400) });
+const MonthInput = z.object({ titulo: Words(200), porque: Words(4_000) });
+const ReviewInput = z.object({ texto: Words(5_000) });
+const NoteInput = z.object({ recado: Words(4_000) });
 
 const text = (description: string) => ({ type: "string", description });
 const int = (description: string) => ({ type: "integer", description });

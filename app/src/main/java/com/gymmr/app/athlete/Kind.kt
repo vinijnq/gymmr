@@ -129,15 +129,15 @@ class Words(val none: String) : Kind<List<String>>() {
     override fun say(value: List<String>) = if (value.isEmpty()) none else value.joinToString(", ")
 
     private companion object {
-        const val MAX_WORDS = 10
-        const val MAX_LENGTH = 90
+        const val MAX_WORDS = 100
+        const val MAX_LENGTH = 1_000
     }
 }
 
 data object Note : Kind<String>() {
     override val schema = buildJsonObject { put("type", "string") }
     override val expects = "uma frase curta"
-    override fun read(json: JsonElement) = json.text?.trim()?.take(240)?.takeIf { it.isNotEmpty() }
+    override fun read(json: JsonElement) = json.text?.trim()?.take(5_000)?.takeIf { it.isNotEmpty() }
     override fun write(value: String) = JsonPrimitive(value)
     override fun say(value: String) = value
 }

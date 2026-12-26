@@ -288,7 +288,7 @@ class Coach(
 
     private companion object {
         const val TAG = "Coach"
-        const val MAX_LENGTH = 20_000
+        const val MAX_LENGTH = 200_000
         val Silence.toSay get() = "$text Dá pra tentar de novo ou seguir sem ela."
     }
 }

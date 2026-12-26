@@ -119,7 +119,9 @@ class CoachSenses(private val ai: AiApi, private val speech: Speech?) : Voice {
         /** A tenth of a second. */
         const val CHUNK = LISTEN_RATE / 10 * 2
         const val SHORTEST = CHUNK * 4
-        const val LONGEST_NANOS = 120_000_000_000
+
+        /** A little under what the server takes. */
+        const val LONGEST_NANOS = 540_000_000_000
 
         /** Puts a header on [sound], or nobody would know how to play it. */
         fun wav(sound: ByteArray): ByteArray = ByteBuffer.allocate(44 + sound.size).order(ByteOrder.LITTLE_ENDIAN).apply {

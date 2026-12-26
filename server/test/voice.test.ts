@@ -57,7 +57,7 @@ async function open(setup: ReturnType<typeof setUp>) {
 
 test("what is made up goes to the free model as it comes, in one of our voices", async () => {
   const { say } = await open(setUp([]));
-  expect((await say({ input: "a".repeat(4_001), voice: "feminina" })).status).toBe(400);
+  expect((await say({ input: "a".repeat(40_001), voice: "feminina" })).status).toBe(400);
   expect((await say({ input: "oi", voice: VOICES.feminina })).status).toBe(400);
   const answer = await say({ input: "[warm] Bora", voice: "masculina1", model: "something-dear" });
   expect(answer.headers.get("content-type")).toBe("audio/pcm;rate=44100;channels=1");

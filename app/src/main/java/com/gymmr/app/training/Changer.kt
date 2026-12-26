@@ -5,6 +5,7 @@ import com.gymmr.app.athlete.Profile
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.home.kilos
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * What came of asking for a change.
@@ -124,6 +125,31 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         if (seconds !in 15..300) return session.no("O descanso vai de 15 a 300 segundos.")
         return if (seconds == now) session.no("O descanso já é esse.") else did(session.rest(seconds, "Descanso: ${clock(now)} → ${clock(seconds)}"))
     }
+
+    /**
+     * Several cuts at once, for whoever has to leave early. It only ever makes the workout shorter.
+     *
+     * @param keep how many sets to end up with, by exercise. None takes it out.
+     */
+    fun shorten(session: Session, keep: Map<String, Int>, rest: Int): Outcome {
+        var now = session
+        fun take(outcome: Outcome) {
+            if (outcome.changed) now = outcome.session
+        }
+        keep.forEach { (id, most) ->
+            val block = now.find(id) ?: return@forEach
+            if (most <= block.done.size) take(drop(now, id)) else if (most < block.sets) take(sets(now, id, most))
+        }
+        val current = now.current ?: return session.no("Assim não sobra treino nenhum.")
+        if (rest < current.rest) take(rest(now, rest))
+        val said = now.changes.drop(session.changes.size)
+        return if (said.isEmpty()) session.no("Assim o treino fica do mesmo tamanho.") else Outcome(now, true, said.joinToString(". "))
+    }
+
+    /** How long one set of it takes, and the rest after it. The same sum as `minutesOf` in `server/src/numbers.ts`. */
+    fun secondsOfSet(block: Block) = (if (catalog[block.id]?.timed == true) block.reps else block.reps * 4) + block.rest
+    fun secondsLeft(block: Block) = if (block.finished) 0 else 60 + (block.sets - block.done.size) * secondsOfSet(block)
+    fun minutesLeft(session: Session) = (session.blocks.sumOf(::secondsLeft) / 60.0).roundToInt()
 
     // --- The quick buttons ---
 

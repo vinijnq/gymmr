@@ -58,15 +58,15 @@ const Env = z.object({
   BANK_FOLDER: z.string().default("data/voice"),
   // Per person and per day. An onboarding takes around 15 turns, since each answer is noted and then
   // answered, a thousand characters and 2 minutes.
-  DAILY_TURNS: quota(1_000),
-  DAILY_SPEECH_CHARS: quota(30_000),
-  DAILY_LISTEN_SECONDS: quota(1_800),
+  DAILY_TURNS: quota(20_000),
+  DAILY_SPEECH_CHARS: quota(1_000_000),
+  DAILY_LISTEN_SECONDS: quota(36_000),
   // Months somebody can ask for. Each one is a long answer that takes minutes.
-  DAILY_PLANS: quota(6),
+  DAILY_PLANS: quota(50),
   // Times somebody can tell the AI what they ate, corrections included. Each is a few short answers at the lowest effort.
-  DAILY_MEALS: quota(60),
+  DAILY_MEALS: quota(1_000),
   // Diets made, talked over and reviewed. Making one is a long answer that takes minutes.
-  DAILY_DIETS: quota(10),
+  DAILY_DIETS: quota(100),
 });
 
 export type Config = z.infer<typeof Env>;

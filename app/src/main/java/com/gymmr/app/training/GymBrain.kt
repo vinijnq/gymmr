@@ -90,7 +90,8 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
                     }
                     "so_conversar" -> "Certo, nada muda no treino."
                     else -> {
-                        val outcome = floor.run(call)
+                        // The last time around, close enough is better than nothing.
+                        val outcome = floor.run(call).let { if (round == ROUNDS - 1) it else floor.fitting(call, it) }
                         if (outcome.changed) floor.apply(outcome) else wrong = true
                         if (outcome.changed) "FEITO. ${outcome.text}" else "NÃO MUDOU. ${outcome.text}"
                     }
@@ -130,12 +131,32 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             "trocar_exercicio" -> changer.swap(session, text("sai"), text("entra"), whole("series"), whole("repeticoes"), number("carga_kg"))
             "deixar_pra_depois" -> changer.postpone(session, text("exercicio"))
             "tirar_exercicio" -> changer.drop(session, text("exercicio"))
+            "encurtar_treino" -> changer.shorten(
+                session,
+                (given["exercicios"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().associate { one ->
+                    (one["id"] as? JsonPrimitive)?.contentOrNull.orEmpty() to ((one["series"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: Int.MAX_VALUE)
+                },
+                whole("descanso_s"),
+            )
             "mudar_descanso" -> changer.rest(session, whole("segundos"))
             "anotar_dor" -> text("lugar").let { place ->
                 if (Place.entries.none { it.label == place }) Outcome(session, false, "$place não está na lista.") else changer.hurts(session, place)
             }
             else -> Outcome(session, false, "Essa ferramenta não existe.")
         }
+    }
+
+    /** A workout cut to the time there is has to fill it, and only the sum tells. The AI gets it to choose again. */
+    private fun Floor.fitting(call: ToolCall, outcome: Outcome): Outcome {
+        if (call.name != "encurtar_treino" || !outcome.changed) return outcome
+        val time = (Json.parseToJsonElement(call.arguments).jsonObject["cabe_em_minutos"] as? JsonPrimitive)?.doubleOrNull ?: return outcome
+        val left = changer.minutesLeft(outcome.session)
+        val wrong = when {
+            left > time + SPARE_MINUTES -> "Corta mais"
+            left < time * FULL && left < changer.minutesLeft(session) * FULL -> "Cortou demais: deixa mais séries ou devolve um essencial"
+            else -> return outcome
+        }
+        return Outcome(session, false, "Assim dá $left minutos, e ela tem ${time.formatted()}. $wrong, e chama encurtar_treino de novo com todos os exercícios.")
     }
 
     private fun called(reply: Reply) = buildJsonObject {
@@ -174,13 +195,13 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     private fun list(floor: Floor): String = with(floor) {
         val current = session.current
-        session.blocks.joinToString("\n") { block ->
+        session.blocks.joinToString("\n", postfix = "\nTEMPO QUE AINDA FALTA: uns ${changer.minutesLeft(session)} minutos.") { block ->
             val exercise = catalog[block.id] ?: return@joinToString block.id
             val mark = if (block.key == current?.key) "AGORA" else if (block.finished) "FEITO" else "DEPOIS"
             val done = if (block.done.isEmpty()) "" else ". Já fez: ${said(block.done)}"
             val light = if (!block.finished && block.lightKg < block.kg) ". Carga leve do plano: ${kilos(block.lightKg)}" else ""
             "$mark ${block.id}: ${exercise.name}, ${block.sets} séries de ${exercise.count(block.reps)}, ${kilos(block.kg)} (${meaning(exercise)}), descanso ${block.rest} s" +
-                "${if (block.essential) ", essencial" else ""}$done$light${last(book, block.id)}"
+                "${if (block.essential) ", essencial" else ""}${if (block.finished) "" else ". Falta ${changer.secondsLeft(block)} s, ${changer.secondsOfSet(block)} s por série"}$done$light${last(book, block.id)}"
         }
     }
 
@@ -228,18 +249,41 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             }
             tool("deixar_pra_depois", "Passa pra depois do próximo exercício.", which)
             tool("tirar_exercicio", "Tira o que falta dele do treino de hoje.", which)
+            tool(
+                "encurtar_treino", "Faz o treino caber no tempo que ela tem, de uma vez só.",
+                "cabe_em_minutos" to type("integer"), "descanso_s" to type("integer"),
+                "exercicios" to buildJsonObject {
+                    put("type", "array")
+                    put("description", "Todos os que faltam, com as séries que ficam, contando as já feitas. 0 tira o exercício.")
+                    putJsonObject("items") {
+                        put("type", "object")
+                        putJsonObject("properties") {
+                            put("id", oneOf(left))
+                            put("series", type("integer"))
+                        }
+                        putJsonArray("required") { listOf("id", "series").forEach { add(it) } }
+                        put("additionalProperties", false)
+                    }
+                },
+            )
             tool("mudar_descanso", "Muda o descanso entre as séries daqui pra frente.", "segundos" to type("integer"))
         }
         tool("anotar_dor", "Anota onde dói. O app já tira ou troca sozinho tudo que força esse lugar.", "lugar" to oneOf(Place.entries.map { it.label }))
         tool("parar_treino", "Para tudo. Só pra sinal de emergência: dor no peito, tontura, desmaio, falta de ar fora do normal, perda de força ou sensibilidade.")
-        tool("so_conversar", "Quando nada precisa mudar no treino: uma dúvida, um comentário, ou falta saber algo antes de mudar.")
+        tool("so_conversar", "Só quando ela não pediu mudança nenhuma: uma dúvida, um comentário, ou uma dor sem dizer onde.")
     }
 
     private companion object {
-        const val MEMORY = 6
+        const val MEMORY = 200
 
         /** How many times it may try, when what it asked for could not be done. Each one is a request less for today. */
         const val ROUNDS = 2
+
+        /** Nobody walks out of the gym to the minute. */
+        const val SPARE_MINUTES = 3
+
+        /** Less than this much of the time is a workout thrown away. */
+        const val FULL = 0.7
 
         val Prompt = """
             # OBJETIVO
@@ -253,7 +297,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             | Tá fácil | mudar_carga pra cima, um passo, ou mudar_repeticoes |
             | Menos ou mais repetições | mudar_repeticoes |
             | Aparelho ocupado | trocar_exercicio por um do mesmo músculo que use OUTRO aparelho, ou deixar_pra_depois se ainda tem exercício pela frente |
-            | Pouco tempo | tirar_exercicio nos que não são essenciais, e mudar_series ou mudar_descanso nos que ficam. Conta: cada série leva uns 40 segundos mais o descanso, e cada exercício mais 1 minuto |
+            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino, com todos os exercícios que faltam. Usa o tempo todo que ela tem. Primeiro saem os que não são essenciais, depois séries e descanso dos outros. O essencial de AGORA fica |
             | Tá doendo num lugar | anotar_dor, e mais nada: o app já tira ou troca sozinho o que força esse lugar |
             | Dói, sem dizer onde | so_conversar, e pergunta onde |
             | Só queima ou cansa no fim da série | so_conversar: é normal |
@@ -261,7 +305,8 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             | Dúvida ou comentário | so_conversar |
 
             # REGRAS
-            - Pediu pra mudar, muda. Não pergunta se pode: dá pra desfazer com um toque.
+            - Pediu pra mudar, muda. Não pergunta se pode nem o que ela prefere: escolhe tu, que dá pra desfazer com um toque.
+            - Pra encurtar: os segundos que cada exercício e cada série levam já vêm na lista. Exemplo: faltam 40 minutos e ela tem 25. Rosca 0 séries, supino 3, remada 3, descanso 75.
             - Mexe só no que ela pediu. Sem dizer qual exercício, é o de AGORA.
             - Passo de carga que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5. Exercício novo leva a carga certa pra ele, e não a do que saiu.
             - Pode chamar várias de uma vez. Voltou NÃO MUDOU? Tenta de outro jeito ou usa so_conversar.
