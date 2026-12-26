@@ -105,7 +105,7 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
         ) {}
 
         making != null -> SceneScreen(
-            scene, Actor.Athlete, sun, "Montando teu mês", "Leva de 3 a 5 minutos. Pode sair do app que eu continuo daqui.", id = "making", bar = bar,
+            scene, Actor.Athlete, sun, "Montando teu mês", "Leva uns 10 minutos. Pode sair do app que eu continuo daqui.", id = "making", bar = bar,
         ) { Progress(store, making) }
 
         else -> SceneScreen(

@@ -212,7 +212,7 @@ function run(call: Call, tools: Tool[], use: Use): string {
  * `onThought` gets every piece of its thinking, as it comes. Only to tell how far it is: it may be about somebody's health.
  *
  * @param use runs one call and says how it went. It gets each one as soon as it is written.
- * @param next what to say when the model stopped before the end.
+ * @param next what is still missing, for when the model stopped before the end.
  */
 export async function work(
   ai: Ai, messages: Message[], tools: Tool[], use: Use, done: () => boolean, next: () => string,
@@ -224,8 +224,8 @@ export async function work(
     const answer = await ai.ask(talk, tools, { effort, choice: "required", signal, onThought, onCall: (call) => results.push(result(call, run(call, tools, use))) });
     signal.throwIfAborted();
     if (done()) return;
-    talk.push(said(answer), ...results);
-    if (!answer.calls.length) talk.push({ role: "user", content: next() });
+    // Told only how each call went, it does again what is ready and forgets the rest.
+    talk.push(said(answer), ...results, { role: "user", content: next() });
   }
   throw new Error("the plan never got finished");
 }

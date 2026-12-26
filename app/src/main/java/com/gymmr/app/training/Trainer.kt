@@ -46,7 +46,7 @@ enum class Trouble(val text: String) {
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra montar o treino."),
     Quota("Por hoje já montei planos demais. Amanhã a gente faz outro."),
     AiQuota("${Silence.Day.text} Teu treino de agora continua igual."),
-    Busy("${Silence.Busy.text} Depois toca em tentar de novo."),
+    Busy("${Silence.Busy.text} Depois toca em tentar de novo, que eu sigo de onde parei."),
     Gym("Falta registrar a academia, com pelo menos um aparelho."),
     Doctor("Antes de montar, um médico precisa te liberar."),
     Failed("A IA se enrolou montando o plano. Tenta de novo."),

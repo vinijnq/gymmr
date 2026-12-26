@@ -28,7 +28,7 @@ const item = (id: string, changes = {}) => ({
 const week = (semana: number, items = [item("db-bench-press"), item("single-arm-db-row", { trocas: [] })]) => ({
   semana, foco: "Aprender", treinos: ["seg", "qua", "sex"].map((dia) => ({ dia, titulo: "Corpo todo", porque: "Pega tudo", exercicios: items })),
 });
-const goodMonth = (): Exclude<Turn, string | number>[] => [
+const goodMonth = (): [string, unknown][][] => [
   [["definir_mes", { titulo: "Base", porque: "Corpo todo três vezes" }]],
   [1, 2, 3, 4].map((number) => ["salvar_semana", week(number)]),
 ];
@@ -112,16 +112,17 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   expect(told.slice(2, 6).map((step) => step.week)).toEqual([1, 2, 3, 4]);
   expect(told.at(-1)).toEqual({ step: "done" });
 
-  const errors = world.asked[2].messages.at(-1).content as string;
+  const errors = world.asked[2].messages.at(-2).content as string;
   for (const wrong of ["made-up: não existe", "lat-pulldown: a academia não tem", "db-goblet-squat: força o lugar que dói", "db-bench-press: falta a carga", "dom não dá pra treinar"]) {
     expect(errors).toContain(wrong);
   }
-  expect(world.asked[3].messages.at(-1).content).toContain("a pessoa tem 60");
+  expect(world.asked[3].messages.at(-2).content).toContain("a pessoa tem 60");
 
   // It thinks, keeps its train of thought, and can only name what is allowed.
   const first = world.asked[0];
   expect(first).toMatchObject({ models: ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
-  expect(world.asked[1].messages.at(-2).reasoning).toBe("pensando");
+  expect(world.asked[1].messages.at(-1).content).toStartWith("Falta a semana 1, a semana 2, a semana 3, a semana 4.");
+  expect(world.asked[1].messages.at(-3).reasoning).toBe("pensando");
   const ids = JSON.stringify(first.tools[1]);
   expect(ids).toContain('"db-bench-press"');
   for (const id of ["lat-pulldown", "db-goblet-squat", "cable-fly"]) expect(ids).not.toContain(`"${id}"`);
@@ -161,6 +162,32 @@ test("a plan that fails says so, and nothing of the person is logged", async () 
   expect((await state(ana)).months).toEqual([]);
   expect(said.join("\n")).toContain("plan failed: ai 500");
   expect(said.join("\n")).not.toMatch(/Hérnia|ana@|google:ana/);
+});
+
+test("a month that stopped halfway goes on from there, unless the person changed", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  const [head, weeks] = goodMonth();
+  const half = [...head!, ...weeks!.slice(0, 2)];
+  world.turns = [half, 429, weeks!.slice(2)];
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "error", error: "ai_busy" });
+  // It is not asked again by itself.
+  expect(world.asked).toHaveLength(2);
+
+  const told = await steps(await ana("POST", "/month"));
+  expect(told.map((step) => step.week ?? step.step)).toEqual(["thinking", "month", 1, 2, 3, 4, "done"]);
+  expect(world.asked).toHaveLength(3);
+  const again = world.asked[2].messages.at(-1).content as string;
+  expect(again).toContain("JÁ DEU OK\ndefinir_mes:");
+  expect(again).toContain("Falta a semana 3, a semana 4.");
+  expect((await state(ana)).months[0]!.weeks.map((one) => one.number)).toEqual([1, 2, 3, 4]);
+
+  world.turns = [half, 429, [...head!, ...weeks!]];
+  await steps(await ana("POST", "/month"));
+  await ana("PUT", "/athlete", athlete({ injuries: ["Joelho direito, dói no treino"] }));
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked.at(-1).messages.at(-1).content).not.toContain("JÁ DEU OK");
 });
 
 test("asking again while a plan is on its way joins it, and plans run out", async () => {

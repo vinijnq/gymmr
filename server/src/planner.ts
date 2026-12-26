@@ -296,22 +296,29 @@ export function considering(allowed: Exercise[], onStep: Progress, now = Date.no
   };
 }
 
-/** Has the AI put a whole month together, one week at a time. */
-export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Progress, signal: AbortSignal): Promise<Month> {
+/** What the AI already got right of a month, to go on from there after a failure. Only worth something while [about] is the same. */
+export type Draft = { about?: string; head?: z.infer<typeof MonthInput>; weeks: Week[]; said: Map<string, unknown> };
+export const noDraft = (): Draft => ({ weeks: [], said: new Map() });
+
+/** Has the AI put a whole month together, one week at a time. What is ready stays in [draft] even if the rest fails. */
+export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Progress, signal: AbortSignal, draft = noDraft()): Promise<Month> {
   const room = new Room(facts);
-  let head: z.infer<typeof MonthInput> | undefined;
-  const weeks: Week[] = [];
   const mondays = Array.from({ length: WEEKS }, (_, index) => addDays(start, index * 7));
   const plan = mondays.map((monday, index) => {
     const days = room.daysFrom(monday);
     return `Semana ${index + 1}, de ${monday}: ${Math.min(room.week.times, days.length)} treinos, em dias entre ${days.map((day) => DAYS[day]).join(", ")}`;
   });
+  const about = `${room.brief()}\n${plan.join("\n")}`;
+  if (draft.about !== about) Object.assign(draft, noDraft(), { about });
+  const { weeks, said } = draft;
+  const missing = () => `Falta ${draft.head ? "" : "definir_mes e "}${mondays.flatMap((_, index) => (weeks[index] ? [] : [`a semana ${index + 1}`])).join(", ")}. Manda tudo que falta de uma vez, e não repete o que já deu OK.`;
   const messages: Message[] = [
     { role: "system", content: RULES },
     {
       role: "user",
       content: `${room.brief()}\n\nTAREFA: monta o mês ${(facts.months[0]?.number ?? 0) + 1}.\n${plan.join("\n")}\n` +
-        "Primeiro chama definir_mes, depois salvar_semana quatro vezes, uma pra cada semana. Manda as cinco chamadas de uma vez, na mesma resposta.",
+        "Primeiro chama definir_mes, depois salvar_semana quatro vezes, uma pra cada semana. Manda as cinco chamadas de uma vez, na mesma resposta." +
+        (said.size ? `\n\nJÁ DEU OK\n${[...said].map(([name, input]) => `${name}: ${JSON.stringify(input)}`).join("\n")}\n\n${missing()}` : ""),
     },
   ];
   const tools: Tool[] = [
@@ -325,15 +332,21 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
     },
     weekTool(room, false),
   ];
+  const tellMonth = () => onStep({ step: "month", text: draft.head!.titulo });
+  const tellWeek = (week: Week) =>
+    onStep({ step: "week", week: week.number, text: week.focus, exercises: [...new Set(week.workouts.flatMap((one) => one.items.map((item) => item.id)))] });
   onStep({ step: "thinking" });
+  if (draft.head) tellMonth();
+  weeks.forEach(tellWeek);
   await work(
     ai, messages, tools,
     (name, input) => {
       if (name === "definir_mes") {
         const read = MonthInput.safeParse(input);
         if (!read.success) return "ERRO: manda titulo e porque.";
-        head = read.data;
-        onStep({ step: "month", text: head.titulo });
+        draft.head = read.data;
+        said.set(name, input);
+        tellMonth();
         return "OK";
       }
       const number = Number((input as { semana?: number } | null)?.semana);
@@ -343,14 +356,15 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
       const week = room.read(input, number, monday, number < WEEKS);
       if (Array.isArray(week)) return `ERRO:\n- ${week.join("\n- ")}`;
       weeks[number - 1] = week;
-      onStep({ step: "week", week: number, text: week.focus, exercises: [...new Set(week.workouts.flatMap((one) => one.items.map((item) => item.id)))] });
+      said.set(`semana ${number}`, input);
+      tellWeek(week);
       return "OK";
     },
-    () => head !== undefined && mondays.every((_, index) => weeks[index]),
-    () => `Falta ${head ? "" : "definir_mes e "}${mondays.flatMap((_, index) => (weeks[index] ? [] : [`a semana ${index + 1}`])).join(", ")}.`,
+    () => draft.head !== undefined && mondays.every((_, index) => weeks[index]),
+    missing,
     { signal: abort(signal), effort: "medium", rounds: 7, onThought: considering(room.allowed, onStep) },
   );
-  return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: head!.titulo, why: head!.porque, weeks };
+  return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: draft.head!.titulo, why: draft.head!.porque, weeks };
 }
 
 /** Has the AI read the week that ended and set the next one right. */

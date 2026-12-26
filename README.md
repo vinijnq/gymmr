@@ -102,7 +102,7 @@ O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa cham
 
 - Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. A reserva entra dentro do mesmo pedido, pelo próprio OpenRouter.
 - Quando o limite do dia acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
-- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 1 a 3.
+- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta uns 5.
 
 O app só fala com o nosso servidor, configurado no `local.properties`:
 
@@ -146,7 +146,7 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
 
-- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana, tudo na mesma resposta pra gastar um pedido só. Cada semana aparece assim que fica pronta. O servidor recusa o que não vale e diz por quê, e a IA corrige. Leva de 3 a 5 minutos, quase tudo pensando, e nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício.
+- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana, de preferência na mesma resposta. O servidor recusa o que não vale e diz por quê, e a IA corrige. No Particle-1 grátis leva uns 10 minutos (ele escreve uns 50 tokens por segundo), e nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício. Se a IA parar no meio, o que já deu certo fica na memória do servidor, e pedir de novo no mesmo dia continua dali.
 - **Domingo, às 20h de quem treina** (`server/src/coach.ts`): lê a semana (feito, falta, dor, o que mudou na hora) e ajusta a próxima. Na quarta semana fecha o mês, diz o que cada músculo evoluiu e monta o seguinte. Quem passa 14 dias sem treinar não gasta nada.
 - **Catálogo fechado** (`server/catalog/`): a IA só escolhe por id. O servidor e o app leem os mesmos dois arquivos, e os dois conferem se o exercício existe, se a academia tem o aparelho e se ele respeita dores e movimentos evitados. `server/test/limits.json` garante que as duas versões da regra dão o mesmo resultado.
 - **Histórico por músculo**: séries, volume e a melhor força estimada por semana, na tabela `muscle_week`, com os nomes do enum `Muscle`. É o que um ranking vai precisar.

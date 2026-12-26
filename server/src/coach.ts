@@ -3,7 +3,7 @@ import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mon
 import { off } from "./health";
 import { Job } from "./job";
 import { evolution, muscleWeek } from "./numbers";
-import { adjustWeek, type Facts, firstMonday, makeMonth, type Progress, reviewMonth, WEEKS } from "./planner";
+import { adjustWeek, type Draft, type Facts, firstMonday, makeMonth, noDraft, type Progress, reviewMonth, WEEKS } from "./planner";
 import type { Store } from "./store";
 import { bodyOn } from "./weight";
 
@@ -23,6 +23,8 @@ const TRIES = 3;
 export class Coach {
   private readonly jobs = new Map<string, PlanJob>();
   private readonly failed = new Map<string, { week: string; tries: number; next: number }>();
+  /** Months that stopped halfway. Asking again goes on from there, since each one takes minutes and several requests. */
+  private readonly drafts = new Map<string, Draft>();
   /** When the AI is back, if it said so. */
   private back = 0;
 
@@ -98,9 +100,12 @@ export class Coach {
       if (facts.logs.some((log) => log.week >= last.start && log.week < addDays(last.start, WEEKS * 7))) await this.close(person, facts, last, start, job.stop.signal);
       else facts.months = facts.months.slice(1);
     }
-    const month = await makeMonth(this.ai, facts, start, (step) => job.tell(step), job.stop.signal);
+    const draft = this.drafts.get(person) ?? noDraft();
+    this.drafts.set(person, draft);
+    const month = await makeMonth(this.ai, facts, start, (step) => job.tell(step), job.stop.signal, draft);
     // Erasing aborts first, so nothing is written for somebody who left.
     job.stop.signal.throwIfAborted();
+    this.drafts.delete(person);
     this.store.saveMonth(person, month);
     this.store.markPlanned(person, start);
   }
@@ -171,6 +176,7 @@ export class Coach {
     this.jobs.get(person)?.stop.abort();
     this.jobs.delete(person);
     this.failed.delete(person);
+    this.drafts.delete(person);
     this.store.erase(person);
   }
 }
