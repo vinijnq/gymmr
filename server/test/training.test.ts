@@ -122,7 +122,10 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   ]);
   bad.treinos[2]!.dia = "dom";
   world.turns = [[HEAD], [["salvar_semana", bad]], [["salvar_semana", week(1, [item("db-bench-press", { series: 8, descanso_s: 300 }), item("hammer-curl", { series: 8, descanso_s: 300 })])]], ...goodMonth()];
-  const told = await steps(await ana("POST", "/month"));
+  const all = await steps(await ana("POST", "/month"));
+  // While it writes, the phone hears which exercise it is at.
+  expect(all.find((step) => step.step === "considering")).toEqual({ step: "considering", text: "db-bench-press" });
+  const told = all.filter((step) => step.step !== "considering");
   expect(told[0]).toEqual({ step: "thinking" });
   expect(told[1]).toEqual({ step: "month", text: "Base" });
   expect(told.slice(2, 6).map((step) => step.week)).toEqual([1, 2, 3, 4]);
@@ -255,7 +258,7 @@ test("a month that stopped halfway goes on from there, unless the person changed
   // It is not asked again by itself.
   expect(world.asked).toHaveLength(3);
 
-  const told = await steps(await ana("POST", "/month"));
+  const told = (await steps(await ana("POST", "/month"))).filter((step) => step.step !== "considering");
   expect(told.map((step) => step.week ?? step.step)).toEqual(["thinking", "month", 1, 2, 3, 4, "done"]);
   expect(world.asked).toHaveLength(5);
   const again = world.asked[3].messages.at(-1).content as string;

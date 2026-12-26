@@ -152,7 +152,9 @@ private fun Progress(store: AthleteStore, making: Making) {
         if (making.month == null) Thinking(making, making.considering?.let(catalog::get)) else Part("A ideia do mês", making.month, done = true, now = false)
         repeat(WEEKS) { index ->
             val week = making.weeks.getOrNull(index)
-            Part("Semana ${index + 1}", week?.focus ?: "Escrevendo os treinos".takeIf { making.month != null && index == making.weeks.size }, done = week != null, now = making.month != null && index == making.weeks.size) {
+            val now = making.month != null && index == making.weeks.size
+            val writing = making.considering?.let(catalog::get)?.let { "Escrevendo: ${it.name}" } ?: "Escrevendo os treinos"
+            Part("Semana ${index + 1}", week?.focus ?: writing.takeIf { now }, done = week != null, now = now) {
                 // The weeks have nearly the same exercises, so only the last one that got ready shows them.
                 if (week != null && index == making.weeks.lastIndex && week.exercises.isNotEmpty()) {
                     FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {

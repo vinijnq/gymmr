@@ -49,8 +49,8 @@ class SessionVoiceTest {
 
     private class SlowBrain : GymBrain {
         var answer = CompletableDeferred<String?>()
-        override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit) =
-            answer.await().also { if (it == null) floor.stop() }
+        override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit) =
+            answer.await().also { if (it == null) floor.stop() else onSaid(it) }
     }
 
     private val voice = SlowVoice()

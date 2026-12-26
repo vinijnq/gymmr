@@ -183,7 +183,6 @@ export class Dietitian {
     await reply(this.ai, messages, tools, (name, input) => {
       // Erasing aborts first, so nothing is written for somebody who left.
       job.stop.signal.throwIfAborted();
-      job.tell({ step: "doing", text: name });
       if (name === "ler_referencia") {
         const file = String((input as { arquivo?: string } | null)?.arquivo);
         return Object.hasOwn(known.references, file) ? known.references[file]! : `ERRO: só existem ${Object.keys(known.references).join(", ")}.`;
@@ -199,6 +198,8 @@ export class Dietitian {
       // The tools do the counting, and somebody noting a meal is waiting. A diet is worth the long thinking.
       effort: talk.skill === "log" || stopped ? "low" : "medium",
       onText: (text, fresh) => job.tell({ step: "text", text, ...(fresh && { fresh }) }),
+      // Told when it starts: a menu takes longer to write than to check.
+      onStart: (name) => job.tell({ step: "doing", text: name }),
     });
     if (!job.watched && talk.skill === "build") await this.notify(person, "Tua dieta tá pronta", "Terminei de montar. Vem ver.").catch(() => {});
   }

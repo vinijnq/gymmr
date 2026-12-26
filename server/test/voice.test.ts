@@ -7,6 +7,7 @@ import { Bank } from "../src/bank";
 import { CATALOG } from "../src/catalog";
 import { readConfig } from "../src/config";
 import { GROUPS, LINES, PICKS } from "../src/lines";
+import { Mouth } from "../src/live";
 import { kilos, time, words } from "../src/lines/words";
 import { Sessions } from "../src/session";
 import { VOICES } from "../src/voices";
@@ -38,13 +39,13 @@ beforeEach(() => {
 function setUp(lines: string[], changes: Record<string, string> = {}) {
   const config = readConfig({
     DATA_FILE: ":memory:", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
-    OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), ...changes,
+    OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), LIVE_SPEECH_MODEL: "off", ...changes,
   });
   return { config, bank: new Bank(config, lines) };
 }
 
 async function open(setup: ReturnType<typeof setUp>) {
-  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), undefined, undefined, setup.bank).fetch });
+  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), undefined, undefined, new Mouth(setup.config), setup.bank).fetch });
   servers.push(server);
   const post = (path: string, body: unknown, token = "") =>
     fetch(server.url.origin + path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
@@ -58,13 +59,13 @@ async function open(setup: ReturnType<typeof setUp>) {
 test("what is made up goes to the free model as it comes, in one of our voices", async () => {
   const { say } = await open(setUp([]));
   expect((await say({ input: "a".repeat(40_001), voice: "feminina" })).status).toBe(400);
-  expect((await say({ input: "oi", voice: VOICES.feminina })).status).toBe(400);
+  expect((await say({ input: "oi", voice: VOICES.feminina.fish })).status).toBe(400);
   const answer = await say({ input: "[warm] Bora", voice: "masculina1", model: "something-dear" });
   expect(answer.headers.get("content-type")).toBe("audio/pcm;rate=44100;channels=1");
   expect(await answer.text()).toBe("samples");
   expect(asked).toEqual([{
     key: "Bearer voice-key",
-    body: { model: "fish-audio/s3-pro:free", input: "[warm] Bora", voice: VOICES.masculina1, response_format: "pcm" },
+    body: { model: "fish-audio/s3-pro:free", input: "[warm] Bora", voice: VOICES.masculina1.fish, response_format: "pcm" },
   }]);
 });
 
@@ -108,7 +109,7 @@ test("a line of ours is generated the first time it is heard, and then plays for
     expect(answer.headers.get("content-type")).toBe("audio/mpeg");
     expect(new Uint8Array(await answer.arrayBuffer())).toEqual(MP3);
   }
-  expect(asked.map(({ body }) => [body.input, body.voice, body.response_format])).toEqual([["[firm] Boa!", VOICES.masculina2, "mp3"]]);
+  expect(asked.map(({ body }) => [body.input, body.voice, body.response_format])).toEqual([["[firm] Boa!", VOICES.masculina2.fish, "mp3"]]);
   // Only the first time counted, and it took all of today's.
   expect((await say({ input: "Isso!", voice: "masculina2" })).status).toBe(429);
 });
@@ -143,7 +144,7 @@ test("a broken or refused recording is not kept, and the next one who asks gets 
   const heard = [];
   for (let i = 0; i < 4; i++) heard.push((await say({ input: "Boa!", voice: "feminina" })).status);
   expect(heard).toEqual([502, 502, 429, 200]);
-  expect(readdirSync(join(config.BANK_FOLDER, VOICES.feminina)).every((file) => file.endsWith(".mp3"))).toBe(true);
+  expect(readdirSync(join(config.BANK_FOLDER, VOICES.feminina.fish)).every((file) => file.endsWith(".mp3"))).toBe(true);
 });
 
 test("a disk that takes nothing does not silence the coach", async () => {

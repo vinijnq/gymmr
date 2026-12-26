@@ -1,4 +1,4 @@
-import { createApp } from "./app";
+import { createApp, websocket } from "./app";
 import { paid, readConfig } from "./config";
 import { Sessions } from "./session";
 
@@ -12,7 +12,7 @@ if (config.ALLOWED_EMAILS.size) {
 }
 
 const app = createApp(config);
-const server = Bun.serve({ port: config.PORT, idleTimeout: 255, fetch: app.fetch });
+const server = Bun.serve({ port: config.PORT, idleTimeout: 255, fetch: app.fetch, websocket });
 
 // Every Sunday evening the coach reads the week. Checking often is cheap, and catches up after a restart.
 let looking = false;

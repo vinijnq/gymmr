@@ -37,10 +37,12 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
     private var lines: Map<String, List<String>>? = null
     private val last = mutableMapOf<String, String>()
 
-    suspend fun say(text: String, voice: CoachVoice) = withContext(Dispatchers.IO) {
+    /** @param turn returns when it may be heard, and may be asked more than once. The sound is fetched in the meantime. */
+    suspend fun say(text: String, voice: CoachVoice, turn: suspend () -> Unit = {}) = withContext(Dispatchers.IO) {
         val kept = shelf.find(text, voice)
         if (kept != null) {
             try {
+                turn()
                 return@withContext play(kept)
             } catch (e: IOException) {
                 // Damaged, so it is fetched again.
@@ -51,9 +53,13 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
             val type = response.body.contentType()
             val rate = type?.parameter("rate")?.toIntOrNull()
             when {
-                type?.subtype == "mpeg" -> play(recording(response, draft, text, voice))
+                type?.subtype == "mpeg" -> {
+                    val file = recording(response, draft, text, voice)
+                    turn()
+                    play(file)
+                }
                 type?.subtype == "pcm" && rate != null -> {
-                    stream(response.body, rate, draft)
+                    stream(response.body, rate, draft, turn)
                     shelf.keep(draft, text, voice, "$rate.$SAMPLES")
                 }
                 else -> throw IOException("Speech came as $type")
@@ -129,9 +135,12 @@ class Speech(private val door: Door, private val shelf: Shelf, private val playe
     }
 
     /** Plays while it is still coming, and writes it down on the way. */
-    private suspend fun stream(body: ResponseBody, rate: Int, draft: File) = coroutineScope {
+    private suspend fun stream(body: ResponseBody, rate: Int, draft: File, turn: suspend () -> Unit) = coroutineScope {
         val samples = Channel<ByteArray>(Channel.UNLIMITED)
-        launch { player.samples(rate, samples) }
+        launch {
+            turn()
+            player.samples(rate, samples)
+        }
         try {
             draft.outputStream().use { out ->
                 val source = body.byteStream()

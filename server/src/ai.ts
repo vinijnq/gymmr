@@ -57,6 +57,10 @@ export type Asking = {
   onThought?: (text: string) => void;
   /** Every piece of what it says to the person, as it comes. */
   onText?: (text: string) => void;
+  /** The name of a call as soon as it is known. What goes in it may take a minute more to be written. */
+  onStart?: (name: string) => void;
+  /** Every piece of what goes in a call, as it comes. */
+  onInput?: (text: string) => void;
   /** Every call as soon as it is all there, while the next one is still being written. */
   onCall?: (call: Call) => void;
 };
@@ -146,7 +150,7 @@ export class Ai {
   ask = async (messages: Message[], tools: Tool[], asking: Asking) => (await this.open(messages, tools, asking))();
 }
 
-async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onCall }: Asking, start: number): Promise<Answer> {
+async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onStart, onInput, onCall }: Asking, start: number): Promise<Answer> {
   let [text, thought, model] = ["", "", ""];
   let usage: { prompt_tokens?: number; completion_tokens?: number } = {};
   const calls = new Map<number, Call>();
@@ -195,9 +199,16 @@ async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onCal
       settle(index);
       const call = calls.get(index) ?? { id: `call_${index}`, name: "", arguments: "" };
       if (part.id) call.id = part.id;
-      if (part.function?.name) call.name = part.function.name;
+      if (part.function?.name) {
+        if (!call.name) onStart?.(part.function.name);
+        call.name = part.function.name;
+      }
       const more = part.function?.arguments;
-      if (more) call.arguments += typeof more === "string" ? more : JSON.stringify(more);
+      if (more) {
+        const text = typeof more === "string" ? more : JSON.stringify(more);
+        call.arguments += text;
+        onInput?.(text);
+      }
       calls.set(index, call);
     }
     if (stuck) {
@@ -271,14 +282,15 @@ function run(call: Call, tools: Tool[], use: Use): string {
  * Lets the model work with tools until [done]. A tool answers with what came out of it, and a mistake is told
  * back so that the model can put it right.
  *
- * `onThought` gets every piece of its thinking, as it comes. Only to tell how far it is: it may be about somebody's health.
+ * `onThought` gets every piece of its thinking, and `onInput` of what it writes in a tool, as they come. Only to
+ * tell how far it is: it may be about somebody's health.
  *
  * @param use runs one call and says how it went. It gets each one as soon as it is written.
  * @param next what is still missing, for when the model stopped before the end.
  */
 export async function work(
   ai: Ai, messages: Message[], tools: Tool[], use: Use, done: () => boolean, next: () => string,
-  { signal, effort, rounds, onThought }: { signal: AbortSignal; effort: Asking["effort"]; rounds: number; onThought?: (text: string) => void },
+  { signal, effort, rounds, onThought, onInput }: { signal: AbortSignal; effort: Asking["effort"]; rounds: number; onThought?: (text: string) => void; onInput?: (text: string) => void },
 ): Promise<void> {
   const talk = [...messages];
   let lost = false;
@@ -286,7 +298,7 @@ export async function work(
     const results: Message[] = [];
     // Agnes can think until it runs out and never write any of it. Told to go on, it thinks the same all over
     // again, so the next one writes what is thought already.
-    const answer = await ai.ask(talk, tools, { effort: lost ? "low" : effort, choice: "required", signal, onThought, onCall: (call) => results.push(result(call, run(call, tools, use))) });
+    const answer = await ai.ask(talk, tools, { effort: lost ? "low" : effort, choice: "required", signal, onThought, onInput, onCall: (call) => results.push(result(call, run(call, tools, use))) });
     signal.throwIfAborted();
     if (done()) return;
     lost = !answer.calls.length;
@@ -303,7 +315,7 @@ export async function work(
  */
 export async function reply(
   ai: Ai, messages: Message[], tools: Tool[], use: Use,
-  { effort, signal, picture, onText, rounds = 8 }: { effort: Asking["effort"]; signal: AbortSignal; picture?: boolean; onText: (text: string, fresh: boolean) => void; rounds?: number },
+  { effort, signal, picture, onText, onStart, rounds = 8 }: { effort: Asking["effort"]; signal: AbortSignal; picture?: boolean; onText: (text: string, fresh: boolean) => void; onStart?: (name: string) => void; rounds?: number },
 ): Promise<void> {
   const talk = [...messages];
   for (let round = 1; ; round++) {
@@ -311,7 +323,7 @@ export async function reply(
     const results: Message[] = [];
     const answer = await ai.ask(talk, tools, {
       // With no rounds left it has to say something with what it already has.
-      effort, signal, picture, choice: round < rounds ? "auto" : "none",
+      effort, signal, picture, onStart, choice: round < rounds ? "auto" : "none",
       onText: (text) => {
         onText(text, fresh);
         fresh = false;

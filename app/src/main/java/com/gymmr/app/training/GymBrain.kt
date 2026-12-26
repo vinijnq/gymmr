@@ -3,6 +3,7 @@ package com.gymmr.app.training
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.coach.AiApi
+import com.gymmr.app.coach.Aloud
 import com.gymmr.app.coach.Briefing
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.GarbledAnswer
@@ -55,11 +56,12 @@ interface GymBrain {
     /**
      * Does what [said] asks for and then says what it did.
      *
+     * @param onSaid the answer to be heard, with how to say it. It comes in one or two pieces, the first while the rest is still being written.
      * @param onSay what the answer reads so far, as it is being written.
      * @return the whole answer with how to say it (see [Feeling]), or null if the workout was stopped.
      * @throws IOException if there is no answer to be had. What was already changed stays changed.
      */
-    suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String?
+    suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit = {}, onSay: (String) -> Unit): String?
 }
 
 /**
@@ -68,7 +70,7 @@ interface GymBrain {
  */
 class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
-    override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String? {
+    override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit): String? {
         val messages = mutableListOf(message("system", Prompt))
         before.takeLast(MEMORY).forEach {
             messages += message("user", it.said)
@@ -111,8 +113,14 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
         val task = if (floor.session.changes == start.changes) "Nada mudou no treino, e tu não pode dizer que mudou. Escreve a tua fala: responde de frente o que ela perguntou, com o motivo, em até 25 palavras." else "Escreve a tua fala: o que mudou de verdade, em até 25 palavras."
         messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n${facts(floor, start)}\n\n$task")
-        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none", think = early()) { text, _ -> onSay(Feeling.written(text)) }.text
+        val aloud = Aloud(onSaid)
+        // What to do was thought out before the tools. Thinking again about how to say it only makes the person wait twice.
+        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none") { text, whole ->
+            onSay(Feeling.written(text))
+            if (!whole) aloud.write(text)
+        }.text
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
+        aloud.finish(answer)
         return Feeling.spoken(answer)
     }
 

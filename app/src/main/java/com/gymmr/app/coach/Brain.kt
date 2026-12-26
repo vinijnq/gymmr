@@ -31,8 +31,8 @@ interface Brain {
      * @param checked what came of the last message, when it needs no interpreting: a tap on a control says it all.
      * @param keep hands over what the AI understood, and gets back what the app made of it. It may be called more than once.
      * @param onSay what the answer reads so far, as it is being written.
-     * @param onSaid the whole answer, with how to say it (see [Feeling]).
-     * @return the same as [onSaid].
+     * @param onSaid the answer to be heard, with how to say it (see [Feeling]). It comes in one or two pieces, the first while the rest is still being written.
+     * @return the whole answer, with how to say it.
      * @throws IOException if there is no answer to be had.
      */
     suspend fun turn(
@@ -58,12 +58,15 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
         onSay: (String) -> Unit, onSaid: (String) -> Unit,
     ): String {
         val now = checked ?: takeNotes(profile, conversation, keep)
+        val aloud = Aloud(onSaid)
         return try {
-            speak(conversation, now, onSay, onSaid)
+            speak(conversation, now, onSay, aloud)
         } catch (e: IOException) {
             // What the person said is already kept, so asking all over again would be a waste. The app has words of its own.
             if (e !is GarbledAnswer && e.silence != Silence.Busy && (e as? AiRefused)?.why != "upstream") throw e
-            now.plainly().also(onSaid)
+            val question = now.plainly().also(onSaid)
+            // What was heard already cannot be taken back, so it stays on the screen too.
+            aloud.opening?.let { "${Feeling.spoken(it)} $question" } ?: question
         }
     }
 
@@ -79,12 +82,18 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
         }
     }
 
-    private suspend fun speak(conversation: Conversation, checked: Checked, onSay: (String) -> Unit, onSaid: (String) -> Unit): String {
+    private suspend fun speak(conversation: Conversation, checked: Checked, onSay: (String) -> Unit, aloud: Aloud): String {
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.dropLast(1).takeLast(MEMORY)
         val messages = messages(Briefing.speech, said, Briefing.toSay(conversation, checked))
-        val text = ai.chat(messages, think = true) { text, whole -> if (!whole && text.isSpeech()) onSay(Feeling.written(text)) }.text
+        val text = ai.chat(messages, think = true) { text, whole ->
+            if (!whole && text.isSpeech()) {
+                onSay(Feeling.written(text))
+                aloud.write(text)
+            }
+        }.text
         if (!text.isSpeech()) throw GarbledAnswer("Not something to say")
-        return Feeling.spoken(text).also(onSaid)
+        aloud.finish(text)
+        return Feeling.spoken(text)
     }
 
     /** The question as the app would ask it. */
@@ -191,7 +200,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
                         put("name", "anotar")
                         put("description", "Guarda o que a pessoa contou. O app confere e devolve o que entrou, o que foi recusado e o que perguntar agora.")
                         put("strict", true)
-                        // Agnes fills these in by alphabet. Going over the message in "each" before the rest is what lets it skip the long thinking.
+                        // Going over the message in "each" before the rest is what lets it skip the long thinking.
                         put("parameters", shape("each" to list(type("string")), "learned" to list(fact), "replaces" to ids, "unknown" to ids, "urgent" to type("boolean"), "stop" to type("boolean")))
                     }
                 }

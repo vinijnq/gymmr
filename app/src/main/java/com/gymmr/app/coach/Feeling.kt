@@ -39,9 +39,50 @@ object Feeling {
         return out.append(cued.substring(from).replace(Mark, "")).toString().tidy()
     }
 
+    /** Where a sentence ends and another begins. The dot in "2.5" has no space after it. */
+    private val End = Regex("""[.!?…]+(</[a-z]+>)?(?=\s+\S)""")
+
+    /** In letters. Anything shorter is over before the rest is ready to be heard. */
+    private const val SHORTEST = 16
+
+    private fun String.count(part: String) = split(part).size - 1
+
+    /** What of an answer that is still being written can be said already, marks included, or null while nothing can. */
+    fun opening(text: String): String? = if (text.any { it in "{}`" }) null else End.findAll(text).map { text.take(it.range.last + 1) }.firstOrNull { start ->
+        written(start).length >= SHORTEST && start.count("[") == start.count("]") && Pairs.all { start.count("<$it>") == start.count("</$it>") }
+    }
+
+    /** What is left of [text] after its [opening], in the same mood unless it has one of its own. */
+    fun rest(text: String, opening: String): String {
+        val left = text.removePrefix(opening).trim()
+        val mood = Cue.findAll(opening).lastOrNull()?.value
+        return if (mood == null || left.isEmpty() || left.startsWith("[")) left else "$mood $left"
+    }
+
     /** The way a question of ours is asked. */
     fun curious(text: String) = "[curious, friendly] $text"
 
     /** For news that calls for a doctor, whatever mood the AI was in. */
     fun calm(text: String) = "[calm, slow, reassuring] ${written(text)}"
+}
+
+/**
+ * Hands an answer over to be heard while it is still being written: the first sentence as soon as it is there, and
+ * then all the rest. Each piece is one more request to the voice, so there are never more than two.
+ */
+class Aloud(private val say: (String) -> Unit) {
+    /** What was handed over before the end, marks included. */
+    var opening: String? = null
+        private set
+
+    /** @param text all there is of the answer so far. */
+    fun write(text: String) {
+        if (opening == null) opening = Feeling.opening(text)?.also { say(Feeling.spoken(it)) }
+    }
+
+    /** @param text the whole answer. */
+    fun finish(text: String) {
+        val rest = opening?.let { Feeling.rest(text, it) } ?: text
+        if (Feeling.written(rest).isNotEmpty()) say(Feeling.spoken(rest))
+    }
 }

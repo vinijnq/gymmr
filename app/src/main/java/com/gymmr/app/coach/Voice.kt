@@ -22,6 +22,12 @@ interface Voice {
     /** Returns once everything was said. Cancelling it cuts the sentence short. */
     suspend fun say(text: String, voice: CoachVoice)
 
+    /** The same, but without a sound until [turn] returns. Getting it ready does not wait. */
+    suspend fun follow(text: String, voice: CoachVoice, turn: suspend () -> Unit) {
+        turn()
+        say(text, voice)
+    }
+
     /**
      * Says one of the lines the server has for [moment], or nothing if it has none.
      *
@@ -56,6 +62,10 @@ class CoachSenses(private val ai: AiApi, private val speech: Speech?) : Voice {
 
     override suspend fun say(text: String, voice: CoachVoice) {
         speech?.say(text, voice)
+    }
+
+    override suspend fun follow(text: String, voice: CoachVoice, turn: suspend () -> Unit) {
+        speech?.say(text, voice, turn)
     }
 
     override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) {

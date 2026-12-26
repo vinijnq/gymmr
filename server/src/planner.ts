@@ -506,8 +506,8 @@ export function firstMonday(athlete: Athlete, today: string): string {
 const spoken = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/-/g, " ");
 
 /**
- * Finds the exercises that come up while the AI thinks, which is most of the wait. Nothing else of what it
- * thinks goes anywhere.
+ * Finds the exercises that come up while the AI thinks and writes, which is most of the wait. Nothing else of
+ * it goes anywhere.
  */
 export function considering(allowed: Exercise[], onStep: Progress, now = Date.now): (thought: string) => void {
   // It writes "lat-pulldown", "lat pulldown" and "Puxada na frente", all about the same one.
@@ -579,6 +579,8 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
     const number = index + 1;
     const ready = () => draft.head !== undefined && weeks[index] !== undefined;
     if (ready()) continue;
+    // Not every model shows what it thinks, but they all write the exercises down one by one.
+    const look = considering(room.allowed, onStep);
     const ok = said.size ? `\n\nJÁ DEU OK\n${[...said].map(([name, input]) => `${name}: ${JSON.stringify(input)}`).join("\n")}` : "";
     await work(
       ai,
@@ -608,7 +610,7 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
       },
       ready,
       () => `Falta ${[...(draft.head ? [] : ["definir_mes"]), ...(weeks[index] ? [] : [`a semana ${number}`])].join(" e ")}. Não repete o que já deu OK.`,
-      { signal: until, effort: "medium", rounds: 5, onThought: considering(room.allowed, onStep) },
+      { signal: until, effort: "medium", rounds: 5, onThought: look, onInput: look },
     );
   }
   return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: draft.head!.titulo, why: draft.head!.porque, weeks };

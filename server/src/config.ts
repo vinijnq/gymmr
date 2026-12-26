@@ -33,7 +33,10 @@ const Env = z.object({
   FALLBACK_MODEL: z.string().default("particle-ai/particle-1:free"),
   // Writes down what people say.
   LISTEN_MODEL: z.string().default("fish-audio/transcribe-2-pro:free"),
-  // The coach's voice.
+  // The coach's voice while the text is still coming, over OpenRouter's Realtime API, which is an alpha. It holds
+  // US$ 0.50 of the balance for as long as somebody is speaking. "off" leaves it all to the next one.
+  LIVE_SPEECH_MODEL: z.string().default("inworld/inworld-tts-2-realtime:free"),
+  // The coach's voice when that one does not answer.
   SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
   GOOGLE_WEB_CLIENT_ID: z.string().default(""),
@@ -73,7 +76,7 @@ export type Config = z.infer<typeof Env>;
 
 /** The models from OpenRouter set up here that cost money each time they are used. */
 export const paid = (config: Config) =>
-  [...new Set([config.CHAT_MODEL, config.VISION_MODEL, config.FALLBACK_MODEL, config.LISTEN_MODEL, config.SPEECH_MODEL])].filter((model) => model.includes("/") && !model.endsWith(":free"));
+  [...new Set([config.CHAT_MODEL, config.VISION_MODEL, config.FALLBACK_MODEL, config.LISTEN_MODEL, config.SPEECH_MODEL, config.LIVE_SPEECH_MODEL])].filter((model) => model.includes("/") && !model.endsWith(":free"));
 
 export function readConfig(env: Record<string, string | undefined>): Config {
   // Compose passes variables left blank in .env as empty strings.

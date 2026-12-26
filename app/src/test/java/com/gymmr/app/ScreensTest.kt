@@ -506,7 +506,7 @@ class ScreensTest {
     fun chestPainStopsEverything() {
         val calls = mutableListOf<String>()
         openSession(brain = object : GymBrain {
-            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String? = null.also { calls += said }
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit): String? = null.also { calls += said }
         })
         compose.onNodeWithContentDescription("Fala com o coach").performTextInput("tô com dor no peito")
         compose.onNodeWithContentDescription("Enviar").performClick()
@@ -522,7 +522,7 @@ class ScreensTest {
     @Test
     fun theCoachChangesTheWorkoutAndSaysWhat() {
         openSession(Sample.session(), Scene.Dusk, object : GymBrain {
-            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String {
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit): String {
                 floor.apply(floor.changer.load(floor.session, "squat", 72.0))
                 floor.apply(floor.changer.rest(floor.session, 180))
                 return "[confident] Baixei pra 72 quilos e te dei mais descanso. Faz a descida devagar."
