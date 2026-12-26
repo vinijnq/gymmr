@@ -88,6 +88,7 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
         Stage.Experience -> ExperienceStep(store, back, ::next)
         Stage.Strength -> StrengthStep(store, back, ::next)
         Stage.Exercises -> ExercisesStep(store, onBack = { back?.invoke() }, onDone = ::next)
+        Stage.Style -> StyleStep(store, back, ::next)
         Stage.Pain -> PainStep(store, back, ::next)
         Stage.Week -> WeekStep(store, back, ::next)
         Stage.Routine -> RoutineStep(store, back, ::next)

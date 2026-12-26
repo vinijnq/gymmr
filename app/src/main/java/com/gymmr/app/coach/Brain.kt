@@ -82,7 +82,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
     private suspend fun speak(conversation: Conversation, checked: Checked, onSay: (String) -> Unit, onSaid: (String) -> Unit): String {
         val said = conversation.lines.filter { it.speaker != Speaker.Care }.dropLast(1).takeLast(MEMORY)
         val messages = messages(Briefing.speech, said, Briefing.toSay(conversation, checked))
-        val text = ai.chat(messages) { text, whole -> if (!whole && text.isSpeech()) onSay(Feeling.written(text)) }.text
+        val text = ai.chat(messages, think = true) { text, whole -> if (!whole && text.isSpeech()) onSay(Feeling.written(text)) }.text
         if (!text.isSpeech()) throw GarbledAnswer("Not something to say")
         return Feeling.spoken(text).also(onSaid)
     }

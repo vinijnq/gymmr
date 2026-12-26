@@ -49,6 +49,8 @@ export type Asking = {
   /** Whether it has to call something, may, or has to answer now. */
   choice: "required" | "auto" | "none";
   signal: AbortSignal;
+  /** How many milliseconds it may think before it has to answer without, for when somebody is waiting. */
+  patience?: number;
   /** Whether there is a picture in it, which not every model can see. */
   picture?: boolean;
   parallel?: boolean;
@@ -150,9 +152,16 @@ async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onCal
   const calls = new Map<number, Call>();
   const ready = new Set<number>();
   // They come one after the other, so the start of one is the end of all others.
+  // Without thinking, Agnes at times makes the same call over and over: once it was 1,196 times, for 70 seconds.
+  let stuck = false;
   const settle = (current?: number) => {
     for (const [index, call] of calls) {
       if (index === current || ready.has(index)) continue;
+      if ([...ready].some((other) => calls.get(other)!.name === call.name && calls.get(other)!.arguments === call.arguments)) {
+        stuck = true;
+        calls.delete(index);
+        continue;
+      }
       ready.add(index);
       onCall?.(call);
     }
@@ -190,6 +199,12 @@ async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onCal
       const more = part.function?.arguments;
       if (more) call.arguments += typeof more === "string" ? more : JSON.stringify(more);
       calls.set(index, call);
+    }
+    if (stuck) {
+      // The one it had just begun is a copy too, or only a piece.
+      for (const index of calls.keys()) if (!ready.has(index)) calls.delete(index);
+      finished = true;
+      break;
     }
   }
   if (!finished) throw new AiError("upstream", "stopped halfway");
@@ -266,11 +281,15 @@ export async function work(
   { signal, effort, rounds, onThought }: { signal: AbortSignal; effort: Asking["effort"]; rounds: number; onThought?: (text: string) => void },
 ): Promise<void> {
   const talk = [...messages];
+  let lost = false;
   for (let round = 0; round < rounds; round++) {
     const results: Message[] = [];
-    const answer = await ai.ask(talk, tools, { effort, choice: "required", signal, onThought, onCall: (call) => results.push(result(call, run(call, tools, use))) });
+    // Agnes can think until it runs out and never write any of it. Told to go on, it thinks the same all over
+    // again, so the next one writes what is thought already.
+    const answer = await ai.ask(talk, tools, { effort: lost ? "low" : effort, choice: "required", signal, onThought, onCall: (call) => results.push(result(call, run(call, tools, use))) });
     signal.throwIfAborted();
     if (done()) return;
+    lost = !answer.calls.length;
     // Told only how each call went, it does again what is ready and forgets the rest.
     talk.push(said(answer), ...results, { role: "user", content: next() });
   }
@@ -308,6 +327,38 @@ export async function reply(
   }
 }
 
+/** Opens an answer that gets asked for again, without thinking, when it thinks for too long. Once it has said something it is left alone. */
+async function soon(ai: Ai, messages: Message[], tools: Tool[], asking: Asking): Promise<() => Promise<Answer>> {
+  if (!asking.patience) return ai.open(messages, tools, asking);
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), asking.patience);
+  const calm = () => clearTimeout(timer);
+  const again = (error: unknown) => {
+    calm();
+    if (!late.signal.aborted || asking.signal.aborted) throw error;
+    console.warn("ai thought for too long");
+    return ai.open(messages, tools, { ...asking, effort: asking.choice === "none" ? "none" : "low" });
+  };
+  const hurried: Asking = {
+    ...asking,
+    signal: AbortSignal.any([asking.signal, late.signal]),
+    onText: (text) => {
+      calm();
+      asking.onText?.(text);
+    },
+    onCall: (call) => {
+      calm();
+      asking.onCall?.(call);
+    },
+  };
+  try {
+    const rest = await ai.open(messages, tools, hurried);
+    return () => rest().finally(calm).catch(async (error) => (await again(error))());
+  } catch (error) {
+    return again(error);
+  }
+}
+
 /**
  * Answers a phone that has tools of its own. Words come out as they are written, and calls whole at the end,
  * once they fit what the phone asked for. The model gets one chance to put them right, and only one: each go
@@ -317,7 +368,7 @@ export async function forPhone(ai: Ai, messages: Message[], tools: Tool[], askin
   // Said before a call, words are only on the way to it.
   const silent = asking.choice === "required";
   let write = (_: string) => {};
-  const first = await ai.open(messages, tools, { ...asking, onText: (text) => write(text) });
+  const first = await soon(ai, messages, tools, { ...asking, onText: (text) => write(text) });
   return async (onText) => {
     if (!silent) write = onText;
     const look = (answer: Answer) => {
@@ -332,7 +383,7 @@ export async function forPhone(ai: Ai, messages: Message[], tools: Tool[], askin
     if (seen.wrong) {
       const back = seen.read.map(({ call, wrong }) => result(call, wrong.length ? `ERRO: ${wrong.join("; ")}.` : "Certo, mas ainda não valeu."));
       const again = "Chama a ferramenta de novo, com tudo, do jeito que ela pede.";
-      seen = look(await ai.ask([...messages, said(seen.answer), ...back, { role: "user", content: again }], tools, { ...asking, onText: undefined }));
+      seen = look(await ai.ask([...messages, said(seen.answer), ...back, { role: "user", content: again }], tools, { ...asking, effort: asking.patience ? "low" : asking.effort, onText: undefined }));
     }
     if (!seen.calls.length && (silent || !seen.answer.text.trim())) throw new AiError("upstream", "said nothing");
     return seen.calls;

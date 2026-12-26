@@ -20,6 +20,7 @@ enum class Stage(val scene: Scene, val asks: Boolean = true) {
     Experience(Scene.Sunset),
     Strength(Scene.Sunset),
     Exercises(Scene.Sunset),
+    Style(Scene.Sunset),
     Pain(Scene.Dusk),
     Week(Scene.Dusk),
     Routine(Scene.Night),
@@ -39,9 +40,9 @@ enum class Stage(val scene: Scene, val asks: Boolean = true) {
      */
     fun fits(profile: Profile, hasAi: Boolean, speaks: Boolean = false) = when (this) {
         Target -> profile.canAimForWeight
-        // Loads and favorites mean nothing to somebody who has never been to a gym.
+        // Loads, favorites and a way to train mean nothing to somebody who has never been to a gym.
         Strength -> (profile[Fields.Experience] ?: 0.0) >= 3
-        Exercises -> (profile[Fields.Experience] ?: 0.0) > 0
+        Exercises, Style -> (profile[Fields.Experience] ?: 0.0) > 0
         Voice -> speaks
         Notice, Chat -> hasAi
         else -> true

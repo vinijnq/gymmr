@@ -30,8 +30,10 @@ import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Lift
 import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.athlete.RepStyle
 import com.gymmr.app.athlete.Sex
 import com.gymmr.app.athlete.Tone
+import com.gymmr.app.athlete.Volume
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
@@ -198,6 +200,11 @@ class OnboardingTest {
         tapLabel("Odeio")
         if (prefix == "onboarding") snap("onboarding-deadlift")
         tap("Pular")
+        compose.onNodeWithContentDescription("Séries").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithContentDescription("Carga").performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        compose.onNodeWithText("Carga lá em cima, de 4 a 6 repetições.").assertIsDisplayed()
+        shot("style")
+        tap("Continuar")
         compose.onNodeWithText("Nada dói").assertIsDisplayed()
         tapBody("Joelho direito")
         tap("Incomoda")
@@ -247,6 +254,8 @@ class OnboardingTest {
         assertEquals(listOf("Supino reto"), profile[Fields.Loves])
         assertEquals(listOf("Agachamento livre"), profile[Fields.Hates])
         assertEquals(Tone.Hard, profile[Fields.CoachTone])
+        assertEquals(Volume.Low, profile[Fields.HowMuch])
+        assertEquals(RepStyle.Heavy, profile[Fields.HowHeavy])
         assertEquals(60.0, profile[Fields.Minutes])
         // Hearing one is not picking it.
         assertEquals(CoachVoice.MaleOne, saved.voice)
@@ -572,6 +581,8 @@ class OnboardingTest {
         snap("large-text-strength")
         tap("Continuar")
         tap("Pular")
+        snap("large-text-style")
+        tap("Continuar")
         snap("large-text-pain")
         tap("Nada dói")
         compose.onNodeWithText("3").performScrollTo().performClick()

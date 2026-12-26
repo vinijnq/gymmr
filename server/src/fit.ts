@@ -9,14 +9,42 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const kind = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value);
 const is = (value: unknown, type: string) => (type === "integer" ? Number.isInteger(value) : kind(value) === type);
 
+/** [json] with every bracket closed by its own kind. What was cut short stays cut. */
+function balanced(json: string): string {
+  const open: string[] = [];
+  let out = "";
+  let inText = false;
+  for (let at = 0; at < json.length; at++) {
+    const letter = json[at]!;
+    if (inText) {
+      out += letter;
+      if (letter === "\\") out += json[++at] ?? "";
+      else if (letter === '"') inText = false;
+      continue;
+    }
+    if (letter === "}" || letter === "]") {
+      // One that closes nothing is left out, and one that comes too soon first closes what is inside.
+      if (!open.includes(letter)) continue;
+      while (open.at(-1) !== letter) out += open.pop();
+      open.pop();
+    } else if (letter === "{" || letter === "[") {
+      open.push(letter === "{" ? "}" : "]");
+    } else if (letter === '"') {
+      inText = true;
+    }
+    out += letter;
+  }
+  return out;
+}
+
 /** What was meant by [value], when it only came in another shape: "24" for 24, or one thing instead of a list. */
 function mend(value: unknown, type: string): unknown {
   if (typeof value === "string") {
     if ((type === "number" || type === "integer") && /^-?\d+([.,]\d+)?$/.test(value.trim())) return Number(value.trim().replace(",", "."));
     if (type === "boolean" && /^(true|false)$/i.test(value.trim())) return value.trim().toLowerCase() === "true";
     if ((type === "object" && value.trim().startsWith("{")) || (type === "array" && value.trim().startsWith("["))) {
-      // Agnes writes a long list as text at times, and closes it once too often.
-      for (const text of [value.trim(), value.trim().replace(/[}\]]$/, "")]) {
+      // Agnes writes a long list as text at times, and gets lost in what it still has to close.
+      for (const text of [value.trim(), balanced(value.trim())]) {
         try {
           return JSON.parse(text);
         } catch {

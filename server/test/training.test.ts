@@ -5,6 +5,7 @@ import { join } from "node:path";
 import rigs from "../art/rigs.json";
 import { CATALOG, exercise, limitsOf, MUSCLES, refusal } from "../src/catalog";
 import { addDays, type Log, type Month, NOTICE } from "../src/data";
+import { fit } from "../src/fit";
 import { exerciseNumbers, muscleWeek, oneRep } from "../src/numbers";
 import { considering } from "../src/planner";
 import { Store } from "../src/store";
@@ -31,10 +32,10 @@ const full = () => [item("db-bench-press"), ...["single-arm-db-row", "bicep-curl
 const week = (semana: number, items = full()) => ({
   semana, foco: "Aprender", treinos: ["seg", "qua", "sex"].map((dia) => ({ dia, titulo: "Corpo todo", porque: "Pega tudo", exercicios: items })),
 });
-const goodMonth = (): [string, unknown][][] => [
-  [["definir_mes", { titulo: "Base", porque: "Corpo todo três vezes" }]],
-  [1, 2, 3, 4].map((number) => ["salvar_semana", week(number)]),
-];
+const HEAD: [string, unknown] = ["definir_mes", { titulo: "Base", porque: "Corpo todo três vezes" }];
+/** One answer for each week, and the idea of the month along with the first. */
+const goodMonth = (): [string, unknown][][] => [1, 2, 3, 4].map((number) => [...(number === 1 ? [HEAD] : []), ["salvar_semana", week(number)]]);
+const goodWeek = (turn: unknown) => (turn as [string, unknown][]).at(-1)![1] as ReturnType<typeof week>;
 const state = async (call: (method: string, path?: string) => Promise<Response>) =>
   (await (await call("GET")).json()) as { athlete: any; months: Month[]; logs: Log[]; muscles: any[]; making: boolean };
 const log = (id: string, day: string, week: string, kg: number, changes: Partial<Log> = {}): Log => ({
@@ -120,8 +121,7 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
     item("made-up"), item("lat-pulldown"), item("db-goblet-squat"), item("db-bench-press", { carga_kg: 0, carga_leve_kg: 0 }),
   ]);
   bad.treinos[2]!.dia = "dom";
-  const [head, weeks] = goodMonth();
-  world.turns = [head!, [["salvar_semana", bad]], [["salvar_semana", week(1, [item("db-bench-press", { series: 8, descanso_s: 300 }), item("hammer-curl", { series: 8, descanso_s: 300 })])]], weeks!];
+  world.turns = [[HEAD], [["salvar_semana", bad]], [["salvar_semana", week(1, [item("db-bench-press", { series: 8, descanso_s: 300 }), item("hammer-curl", { series: 8, descanso_s: 300 })])]], ...goodMonth()];
   const told = await steps(await ana("POST", "/month"));
   expect(told[0]).toEqual({ step: "thinking" });
   expect(told[1]).toEqual({ step: "month", text: "Base" });
@@ -137,13 +137,18 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   // It thinks, keeps its train of thought, and can only name what is allowed.
   const first = world.asked[0];
   expect(first).toMatchObject({ models: ["particle-ai/particle-1:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
-  expect(world.asked[1].messages.at(-1).content).toStartWith("Falta a semana 1, a semana 2, a semana 3, a semana 4.");
+  expect(world.asked[1].messages.at(-1).content).toStartWith("Falta a semana 1.");
   expect(world.asked[1].messages.at(-3).reasoning).toBe("pensando");
   const ids = JSON.stringify(first.tools[1]);
   expect(ids).toContain('"db-bench-press"');
   for (const id of ["lat-pulldown", "db-goblet-squat", "cable-fly"]) expect(ids).not.toContain(`"${id}"`);
   const brief = first.messages[1].content as string;
   expect(brief).toContain("bench-press: disse 60kg x 8. Máximo estimado 76kg");
+  // Each week is asked for by itself, with the ones that are ready to build on.
+  expect(world.asked).toHaveLength(7);
+  const last = world.asked[6].messages[1].content as string;
+  for (const part of ["AGORA: semana 4.", 'definir_mes: {"titulo":"Base"', "semana 1: {", "semana 2: {", "semana 3: {"]) expect(last).toContain(part);
+  expect(world.asked[6].tools.map((tool: any) => tool.function.name)).toEqual(["salvar_semana"]);
   // Neither who it is nor what has nothing to do with training.
   for (const secret of ["ana@example.com", "amendoim", "google:ana"]) expect(JSON.stringify(world.asked)).not.toContain(secret);
 
@@ -160,10 +165,10 @@ test("a workout takes the time there is, and cardio only what lifting leaves of 
     world.asked = [];
     const ana = await start().as("ana");
     await ana("PUT", "/athlete", athlete(changes));
-    const [head, weeks] = goodMonth();
-    world.turns = [[...head!, ["salvar_semana", week(number, items)]], 429];
-    await steps(await ana("POST", "/month"));
-    return world.asked[1].messages.findLast((one: any) => one.role === "tool").content as string;
+    world.turns = [...goodMonth().slice(0, number - 1), [...(number === 1 ? [HEAD] : []), ["salvar_semana", week(number, items)]], 429];
+    const told = await steps(await ana("POST", "/month"));
+    if (told.some((step) => step.week === number)) return "OK";
+    return world.asked.at(-1).messages.findLast((one: any) => one.role === "tool").content as string;
   };
   const lifts = full().slice(0, 4);
   expect(await answers(full())).toBe("OK");
@@ -190,13 +195,37 @@ test("a workout takes the time there is, and cardio only what lifting leaves of 
   expect(await answers([item("db-bench-press", { descanso_s: 0 }), ...full().slice(1)])).toContain("descanso_s vai de 20 a 300");
 });
 
+test("a week that forgets a muscle, overdoes one or gives a bar's weight to each hand goes back", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const gym = { Dumbbells: "Yes", Barbell: "Yes", Bench: "Yes", SquatRack: "Yes" };
+  const answer = async (items: ReturnType<typeof item>[], changes = {}) => {
+    world.asked = [];
+    const ana = await start().as("ana");
+    await ana("PUT", "/athlete", athlete({ lifts: [], ...changes }, gym));
+    world.turns = [[HEAD, ["salvar_semana", week(1, items)]], 429];
+    const told = await steps(await ana("POST", "/month"));
+    return told.some((step) => step.week === 1) ? "OK" : (world.asked[1].messages.findLast((one: any) => one.role === "tool").content as string);
+  };
+  const of = (id: string, kg: number, series = 3) => item(id, { carga_kg: kg, carga_leve_kg: kg, series, trocas: [] });
+  const upper = [of("single-arm-db-row", 14), of("bicep-curl", 8), of("db-bench-press", 14)];
+  // Three times a week with nothing for the legs.
+  const forgets = await answer([...upper, of("hammer-curl", 8), cardio(27)], { trainingMonths: 24 });
+  expect(forgets).toContain("Quadríceps: só 0 séries na semana inteira. Dá pelo menos 5");
+  expect(forgets).not.toContain("Peito:");
+  // Somebody starting is left to the AI, and so is what gets enough.
+  expect(await answer([...upper, of("hammer-curl", 8), cardio(27)], { trainingMonths: 1 })).toBe("OK");
+  expect(await answer([of("single-arm-db-row", 14), of("squat", 60), of("romanian-deadlift", 50), of("db-bench-press", 14), cardio(27)], { trainingMonths: 24 })).toBe("OK");
+  expect(await answer([of("db-bench-press", 14, 5), of("incline-db-press", 12, 5), cardio(26)])).toContain("Peito: 30 séries na semana é demais");
+  expect(await answer([of("bench-press", 24), of("incline-db-press", 20), of("bicep-curl", 8), of("single-arm-db-row", 14), cardio(27)]))
+    .toContain("incline-db-press: 20kg em CADA mão não combina com bench-press de 24kg na barra");
+});
+
 test("a month asked for halfway through the week only uses the days that are left", async () => {
   world.clock = new Date("2027-01-07T12:00:00Z"); // Thursday
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
-  const [head, weeks] = goodMonth();
-  ((weeks as [string, unknown][])[0]![1] as ReturnType<typeof week>).treinos.splice(0, 2);
-  world.turns = [head!, weeks!];
+  world.turns = goodMonth();
+  goodWeek(world.turns[0]).treinos.splice(0, 2);
   await steps(await ana("POST", "/month"));
   const { months } = await state(ana);
   expect(months[0]!.start).toBe(MONDAY);
@@ -220,26 +249,25 @@ test("a month that stopped halfway goes on from there, unless the person changed
   world.clock = new Date(`${MONDAY}T12:00:00Z`);
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
-  const [head, weeks] = goodMonth();
-  const half = [...head!, ...weeks!.slice(0, 2)];
-  world.turns = [half, 429, weeks!.slice(2)];
+  const half = goodMonth().slice(0, 2);
+  world.turns = [...half, 429, ...goodMonth().slice(2)];
   expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "error", error: "ai_busy" });
   // It is not asked again by itself.
-  expect(world.asked).toHaveLength(2);
+  expect(world.asked).toHaveLength(3);
 
   const told = await steps(await ana("POST", "/month"));
   expect(told.map((step) => step.week ?? step.step)).toEqual(["thinking", "month", 1, 2, 3, 4, "done"]);
-  expect(world.asked).toHaveLength(3);
-  const again = world.asked[2].messages.at(-1).content as string;
+  expect(world.asked).toHaveLength(5);
+  const again = world.asked[3].messages.at(-1).content as string;
   expect(again).toContain("JÁ DEU OK\ndefinir_mes:");
-  expect(again).toContain("Falta a semana 3, a semana 4.");
+  expect(again).toContain("AGORA: semana 3.");
   expect((await state(ana)).months[0]!.weeks.map((one) => one.number)).toEqual([1, 2, 3, 4]);
 
-  world.turns = [half, 429, [...head!, ...weeks!]];
+  world.turns = [...half, 429, ...goodMonth()];
   await steps(await ana("POST", "/month"));
   await ana("PUT", "/athlete", athlete({ injuries: ["Joelho direito, dói no treino"] }));
   expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
-  expect(world.asked.at(-1).messages.at(-1).content).not.toContain("JÁ DEU OK");
+  expect(world.asked.at(-4).messages.at(-1).content).not.toContain("JÁ DEU OK");
 });
 
 test("asking again while a plan is on its way joins it, and plans run out", async () => {
@@ -250,7 +278,7 @@ test("asking again while a plan is on its way joins it, and plans run out", asyn
   const both = await Promise.all([ana("POST", "/month"), ana("POST", "/month")]);
   const told = await Promise.all(both.map(steps));
   expect(told[0]).toEqual(told[1]!);
-  expect(world.asked).toHaveLength(2);
+  expect(world.asked).toHaveLength(4);
   expect((await ana("POST", "/month")).status).toBe(429);
 });
 
@@ -337,6 +365,7 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   const told = world.asked[0].messages[1].content as string;
   for (const part of ["01-04: 14kg x 10 fácil", "doeu: Ombro", "Trocou x por y", 'Faltou: qua, "Corpo todo" | sex, "Corpo todo"', "fácil 3 e pesado 0 de 3"]) expect(told).toContain(part);
   // What hurt this week is out of the next one, without the person having to say so again.
+  expect(told).not.toContain("SAIU DO CATÁLOGO");
   expect(JSON.stringify(world.asked[0].tools)).not.toContain('"lateral-raise"');
   const after = (await state(ana)).months[0]!;
   expect(after.weeks[1]).toMatchObject({ number: 2, start: addDays(MONDAY, 7), note: "Tu fez um de três e sobrou. Subi o supino." });
@@ -361,10 +390,27 @@ test("on Sundays nothing goes to the AI of somebody who has not said yes to wher
 test("a list written as text, and closed once too often, is still a list", async () => {
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
-  const [head, weeks] = goodMonth();
-  world.turns = [[...head!, ...weeks!.map(([name, input]: any): [string, unknown] => [name, { ...input, treinos: `${JSON.stringify(input.treinos)}}` }])] as any];
+  world.turns = goodMonth().map((turn) => turn.map(([name, input]: any): [string, unknown] => [name, input.treinos ? { ...input, treinos: `${JSON.stringify(input.treinos)}}` } : input]));
   expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
-  expect(world.asked).toHaveLength(1);
+  expect(world.asked).toHaveLength(4);
+});
+
+test("one that thought and wrote nothing writes it next, without thinking it all over again", async () => {
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  const [first, ...rest] = goodMonth();
+  world.turns = ["", first!, ...rest];
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked.map((one) => one.reasoning.effort)).toEqual(["medium", "low", "medium", "medium", "medium"]);
+});
+
+test("a list written as text that gets lost in what it has to close is read all the same", () => {
+  const list = { type: "array", items: { type: "object", properties: { a: { type: "array", items: { type: "object", properties: { t: { type: "string" } } } } } } };
+  const whole = [{ a: [{ t: 'um "}]" \\ dois' }] }];
+  const text = JSON.stringify(whole);
+  // One missing in the middle, too many at the end, and both.
+  for (const lost of [text.replace(/\}\]\}\]$/, "}}]"), `${text}}]`, text.replace(/\}\]\}\]$/, "}}]}]"), text.replace(/\}\]\}\]$/, "}}]}")]) expect(fit(list, lost)).toEqual({ value: whole, wrong: [] });
+  expect(fit(list, text.slice(0, -6)).wrong).not.toEqual([]);
 });
 
 test("with the requests of the day gone, Sunday waits for them to be back", async () => {

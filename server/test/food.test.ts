@@ -176,7 +176,10 @@ test("each person has so many questions a day", async () => {
   await (await food("POST", "/talk", say("a"))).text();
   const refused = await food("POST", "/talk", say("b"));
   expect([refused.status, await refused.json()]).toEqual([429, { error: "quota" }]);
-  expect((await food("POST", "/talk", say("c", { skill: "review" }))).status).toBe(200);
+  const review = await food("POST", "/talk", say("c", { skill: "review" }));
+  expect(review.status).toBe(200);
+  // Left unread, what it asks for would land in the next test.
+  await review.text();
 });
 
 test("food is found, written down, put right and taken back by hand, without the AI", async () => {

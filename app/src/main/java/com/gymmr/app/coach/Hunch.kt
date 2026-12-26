@@ -73,6 +73,10 @@ private val Pairs = listOf(
         "Tem algum movimento que tu evita, ou alguma cirurgia que eu precise saber?", listOf("Nenhum dos dois"),
     ),
     Hunch(listOf(Fields.Minutes, Fields.Time), "Teu horário", "Quanto tempo tem por treino e em que parte do dia treina.", "Que horas tu treina, e quanto tempo tu tem?", listOf("De noite, 1 hora", "Bem cedo, 45 minutos")),
+    Hunch(
+        listOf(Fields.HowMuch, Fields.HowHeavy), "Teu jeito de treinar", "Se gosta de poucas ou muitas séries, e de carga pesada com poucas repetições ou leve com muitas.",
+        "Tu gosta de poucas séries bem pesadas, ou de bastante série com menos carga?", listOf("Poucas e pesadas", "Bastante, mais leve", "Tanto faz"),
+    ),
     Hunch(listOf(Fields.Loves, Fields.Hates), "O que tu curte treinar", "Que exercício ama e qual odeia.", "Que exercício tu ama fazer, e qual tu odeia?", listOf("Curto todos")),
     Hunch(listOf(Fields.Allergies, Fields.WillNotEat), "O que tu não come", "Se tem alergia ou restrição, e o que não come por gosto.", "Tem alergia ou alguma comida que tu não come?", listOf("Como de tudo", "Não como carne")),
     Hunch(listOf(Fields.Meals, Fields.Cooking), "Tua comida", "Quantas vezes come por dia e se cozinha.", "Quantas vezes tu come por dia, e tu cozinha?", listOf("4 vezes, e cozinho", "3 vezes, não cozinho")),

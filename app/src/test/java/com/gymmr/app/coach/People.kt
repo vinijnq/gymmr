@@ -9,9 +9,11 @@ import com.gymmr.app.athlete.Goal
 import com.gymmr.app.athlete.Lift
 import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.athlete.RepStyle
 import com.gymmr.app.athlete.Sex
 import com.gymmr.app.athlete.TimeOfDay
 import com.gymmr.app.athlete.Tone
+import com.gymmr.app.athlete.Volume
 import com.gymmr.app.coach.Person.Companion.screens
 import java.time.YearMonth
 
@@ -40,6 +42,7 @@ internal class Person(
             months: Double = 24.0, paused: Double = 0.0, pains: List<String> = emptyList(), goals: List<Goal> = listOf(Goal.GainMuscle),
             sex: Sex = Sex.Male, age: Double = 28.0, kg: Double = 78.0, cm: Double = 176.0, times: Double = 4.0, sleep: Double = 7.0,
             tone: Tone = Tone.Calm, allergies: List<String> = emptyList(), hates: List<String> = listOf("Mesa flexora"),
+            volume: Volume = Volume.Medium, repStyle: RepStyle = RepStyle.Mixed,
         ): Profile {
             var profile = Profile(id = "eval")
                 .with(Fields.Goals, goals).with(Fields.SexField, sex).with(Fields.Age, age).with(Fields.Height, cm).with(Fields.Weight, kg)
@@ -53,7 +56,7 @@ internal class Person(
             } else {
                 profile = profile.skip(Fields.TargetWeight)
             }
-            if (months > 0) profile = profile.with(Fields.Paused, paused).with(Fields.Loves, listOf("Supino reto")).with(Fields.Hates, hates)
+            if (months > 0) profile = profile.with(Fields.Paused, paused).with(Fields.HowMuch, volume).with(Fields.HowHeavy, repStyle).with(Fields.Loves, listOf("Supino reto")).with(Fields.Hates, hates)
             if (months >= 3) profile = profile.with(Fields.CurrentLifts, listOf(Lift(BigLift.BenchPress, 60.0, 8)))
             return profile
         }

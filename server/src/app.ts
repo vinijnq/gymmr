@@ -25,6 +25,9 @@ const PATIENCE_MS = 90_000;
 /** Under a minute, which is when phones and proxies give up on a silent connection. */
 const HEARTBEAT_MS = 15_000;
 
+/** The longest the coach may think with somebody waiting between two sets. */
+const THINK_MS = 12_000;
+
 const Phone = z.object({ token: z.string().min(1).max(4096) });
 const Notice = z.object({ title: z.string().min(1).max(100), body: z.string().min(1).max(500) });
 
@@ -56,6 +59,8 @@ const Chat = z.object({
   // Phones that have not updated still say it the way Mistral did.
   tool_choice: z.enum(["auto", "any", "required", "none"]).default("auto").transform((choice) => (choice === "any" ? "required" : choice)),
   parallel_tool_calls: z.boolean().default(false),
+  // Whether it is worth thinking first. Free to turn on, and it only costs time.
+  think: z.boolean().default(false),
 }).refine((chat) => chat.tools.length || chat.tool_choice === "none");
 const Speech = z.object({ input: z.string().min(1).max(40_000), voice: z.enum(VOICE_NAMES) });
 
@@ -148,12 +153,12 @@ export function createApp(
     const chat = Chat.safeParse(await c.req.json().catch(() => null));
     if (!chat.success) return c.json({ error: "bad_request" }, 400);
     if (!turns.take(c.var.person, 1)) return c.json({ error: "quota" }, 429);
-    const { messages, tools, tool_choice: choice, parallel_tool_calls: parallel } = chat.data;
+    const { messages, tools, tool_choice: choice, parallel_tool_calls: parallel, think } = chat.data;
     const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(PATIENCE_MS)]);
     let answer: Awaited<ReturnType<typeof forPhone>>;
     try {
-      // Notes go over the message piece by piece, which is little thought. Putting the next line in words takes none, and somebody is waiting to hear it.
-      answer = await forPhone(ai, messages, tools.map((tool) => tool.function), { effort: choice === "none" ? "none" : "low", choice, parallel, signal });
+      // Asked to, it thinks before it touches a workout or says something. Notes come out worse and slower with it.
+      answer = await forPhone(ai, messages, tools.map((tool) => tool.function), { effort: think ? "medium" : choice === "none" ? "none" : "low", choice, parallel, signal, patience: think ? THINK_MS : undefined });
     } catch (error) {
       return refuse("chat", error);
     }

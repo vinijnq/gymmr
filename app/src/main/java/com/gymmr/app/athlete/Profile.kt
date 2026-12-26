@@ -133,7 +133,7 @@ data class Profile(
 
     /** Questions that make no sense given what is already known. */
     private fun pointless(field: Field<*>) = when (field) {
-        Fields.Paused, Fields.PastSplit, Fields.Worked, Fields.DidNotWork, Fields.Loves, Fields.Hates -> get(Fields.Experience) == 0.0
+        Fields.Paused, Fields.PastSplit, Fields.Worked, Fields.DidNotWork, Fields.HowMuch, Fields.HowHeavy, Fields.Loves, Fields.Hates -> get(Fields.Experience) == 0.0
         Fields.CurrentLifts -> get(Fields.Experience)?.let { it < 3 } == true
         Fields.TargetWeight -> !canAimForWeight || withoutNumbers != null
         Fields.Clear -> get(Fields.Injuries).isNullOrEmpty() && get(Fields.Surgeries).isNullOrEmpty()
