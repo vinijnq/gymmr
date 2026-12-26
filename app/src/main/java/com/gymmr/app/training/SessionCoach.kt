@@ -57,7 +57,16 @@ class SessionCoach(
     val canTalk get() = brain != null
 
     private var turn: Job? = null
-    private val said = mutableListOf<Exchange>()
+
+    /** Everything that happened with the coach in this workout, saved as it happens, like the workout itself. */
+    private var memory: List<Exchange>
+        get() = store.memory.takeIf { it.session == session.id }?.exchanges.orEmpty()
+        set(value) {
+            store.memory = Memory(session.id, value.takeLast(KEPT))
+        }
+
+    /** The one waiting for an answer. */
+    private var open: Exchange? = null
 
     /** Where the workout was when the coach last had something to say about it. */
     private var point: Point? = null
@@ -70,6 +79,18 @@ class SessionCoach(
 
     private fun change(session: Session) {
         store.going = Going(session)
+    }
+
+    private fun remember(event: String) {
+        memory += Exchange(event = event)
+    }
+
+    /** Fills in the one waiting for an answer, wherever it is by now. */
+    private fun amend(with: Exchange.() -> Exchange) {
+        val old = open ?: return
+        val new = old.with().takeIf { it != old } ?: return
+        open = new
+        memory = memory.map { if (it === old) new else it }
     }
 
     // --- Doing it ---
@@ -122,6 +143,7 @@ class SessionCoach(
         val before = session
         val outcome = changer.change(before)
         change(outcome.session)
+        remember(if (outcome.changed) "Ela tocou num botão do app, e mudou no treino: ${outcome.session.changes.drop(before.changes.size).joinToString("; ")}" else "Ela tocou num botão do app, e nada mudou: ${outcome.text}")
         note = if (outcome.changed) Note(null, outcome.session.changes.drop(before.changes.size)) else Note(outcome.text)
         talk.say((if (outcome.changed) "[confident] " else "[calm] ") + aloud(outcome.text))
     }
@@ -129,7 +151,9 @@ class SessionCoach(
     fun undo() {
         turn?.cancel()
         talk.quiet()
+        val before = session.changes
         change(session.undo())
+        before.drop(session.changes.size).takeIf { it.isNotEmpty() }?.let { remember("Ela desfez, e não vale mais: ${it.joinToString("; ")}") }
         note = Note("Voltei como tava.")
     }
 
@@ -140,7 +164,9 @@ class SessionCoach(
     /** Shown the moment it happens, before there is a word about it. */
     override fun apply(outcome: Outcome) {
         change(outcome.session)
-        note = Note(null, session.changes.drop(asked))
+        val changes = session.changes.drop(asked)
+        note = Note(null, changes)
+        amend { copy(changes = changes) }
     }
 
     /** What the person said or wrote. */
@@ -148,9 +174,15 @@ class SessionCoach(
         val words = text.trim().take(MAX_LENGTH)
         if (words.isEmpty() || thinking) return
         // Not something to wait for the AI with, or to leave to its judgement.
-        if (Alarm.hears(words)) return stop()
+        if (Alarm.hears(words)) {
+            memory += Exchange(words)
+            return stop()
+        }
         val brain = brain ?: return
         val before = session
+        val known = memory
+        // Kept before there is an answer, so that it is not lost if there never is one.
+        open = Exchange(words).also { memory = known + it }
         thinking = true
         note = Note(null)
         asked = before.changes.size
@@ -158,15 +190,16 @@ class SessionCoach(
         fun changes() = session.changes.drop(before.changes.size)
         turn = scope.launch {
             try {
-                val answer = brain.turn(this@SessionCoach, words, said.toList()) { note = Note(it, changes()) } ?: return@launch
+                val answer = brain.turn(this@SessionCoach, words, known) { note = Note(it, changes()) } ?: return@launch
                 note = Note(Feeling.written(answer), changes())
-                said += Exchange(words, answer)
+                amend { copy(answer = answer) }
                 talk.say(answer)
             } catch (e: IOException) {
                 Console.w(TAG, "The AI is out of reach: ${e.message}")
                 note = if (changes().isEmpty()) Note("${e.silence.text} Os botões aqui embaixo funcionam mesmo assim.") else Note(null, changes())
             } finally {
                 thinking = false
+                open = null
                 store.going.session?.let { change(it.asOneSince(before)) }
             }
         }
@@ -190,6 +223,7 @@ class SessionCoach(
         clearance = store.profile[Fields.Clear]
         store.profile = store.profile.with(Fields.Clear, Clearance.NeedsDoctor)
         change(session.stop())
+        remember("O app parou o treino, por sinal de emergência.")
         talk.say(Feeling.calm("Para tudo e senta um pouco. ${Alarm.ADVICE}"))
     }
 
@@ -198,6 +232,7 @@ class SessionCoach(
         talk.quiet()
         store.profile = clearance?.let { store.profile.with(Fields.Clear, it) } ?: store.profile.without(Fields.Clear)
         change(session.resume())
+        remember("Ela disse que tocou sem querer e tá bem, e o treino continuou.")
     }
 
     fun hush() = talk.hush()
@@ -209,5 +244,8 @@ class SessionCoach(
         const val TAG = "SessionCoach"
         const val THINKING = "thinking"
         const val MAX_LENGTH = 200_000
+
+        /** How much of the conversation is kept. No workout gets there. */
+        const val KEPT = 200
     }
 }

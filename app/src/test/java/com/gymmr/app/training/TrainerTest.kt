@@ -169,11 +169,13 @@ class TrainerTest {
     fun erasingOfflineIsFinishedLaterAndNothingGoesBackUp() = runBlocking {
         store.book = Sample.book()
         store.going = Going(trained())
+        store.memory = Memory("a", listOf(Exchange("meu joelho dói", "Tirei o agachamento.")))
         status = 503
         trainer.erase()
         assertTrue(store.erasing)
         assertEquals(Book(), store.book)
         assertNull(store.going.session)
+        assertEquals("What was said may be about their health", Memory(), AthleteStore(context, "rafa@example.com").memory)
         assertTrue(AthleteStore(context, "rafa@example.com").erasing)
         wait { asked.isNotEmpty() }
         kept = Kept(Athlete(Sample.Athlete, Sample.Gym, "UTC"), Sample.book().months)
@@ -328,6 +330,24 @@ class GymBrainTest {
         assertNull(brain.turn(floor, "tô vendo tudo preto", emptyList()) {})
         assertTrue(floor.stopped)
         assertEquals(1, web.requestCount)
+    }
+
+    @Test
+    fun everythingSaidInTheWorkoutGoesAlong() = runBlocking {
+        calls("so_conversar" to "{}")
+        words("Falei.")
+        val before = listOf(
+            Exchange("tá pesado", "Baixei.", listOf("Agachamento livre: 80 kg → 72 kg")),
+            Exchange(event = "Ela desfez, e não vale mais: Agachamento livre: 80 kg → 72 kg"),
+            Exchange("quero descansar mais"),
+            Exchange("e a flexora?", "Vem depois."),
+        )
+        brain.turn(TestFloor(Sample.session()), "o que eu te disse antes?", before) {}
+        val told = sent().said().drop(1).map { it["role"]!!.jsonPrimitive.content to it["content"]!!.jsonPrimitive.content }
+        assertEquals(listOf("user", "assistant", "user", "assistant", "user"), told.map { it.first })
+        assertTrue("tá pesado" in told[0].second && told[1].second == "Baixei.")
+        assertTrue("What changed, what was taken back and what got no answer", listOf("72 kg", "Ela desfez", "quero descansar mais", "não chegou", "e a flexora?").all { it in told[2].second })
+        assertTrue("o que eu te disse antes?" in told[4].second && "TREINO:" in told[4].second && "ANOTOU" !in told[4].second)
     }
 
     @Test

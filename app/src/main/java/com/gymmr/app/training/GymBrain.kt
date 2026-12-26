@@ -28,9 +28,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Something that was said during a workout, and what the coach answered. */
-class Exchange(val said: String, val answer: String)
-
 /** The workout as the coach gets to see it, and the hand it has on it. Every change goes through a [Changer]. */
 interface Floor {
     val session: Session
@@ -55,6 +52,7 @@ interface GymBrain {
     /**
      * Does what [said] asks for and then says what it did.
      *
+     * @param before everything that happened in this workout until now, the oldest first.
      * @param onSay what the answer reads so far, as it is being written.
      * @return the whole answer with how to say it (see [Feeling]), or null if the workout was stopped.
      * @throws IOException if there is no answer to be had. What was already changed stays changed.
@@ -70,11 +68,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit): String? {
         val messages = mutableListOf(message("system", Prompt))
-        before.takeLast(MEMORY).forEach {
-            messages += message("user", it.said)
-            messages += message("assistant", it.answer)
-        }
-        messages += message("user", "${state(floor)}\n\nA PESSOA DISSE:\n$said")
+        before.takeLast(MEMORY).told("${state(floor)}\n\nA PESSOA DISSE:\n$said").forEach { messages += message(it.role, it.text) }
 
         val start = floor.session
         val asked = System.nanoTime()
