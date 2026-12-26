@@ -485,15 +485,15 @@ class OnboardingTest {
         compose.onNodeWithText("Halteres").performTouchInput { down(center); moveBy(Offset(width * 0.3f, 20f)) }
         snap("$prefix-swiping")
         compose.onNodeWithText("Halteres").performTouchInput { moveBy(Offset(width * 0.4f, 0f)); up() }
-        compose.onNodeWithText("2 de 10").assertIsDisplayed()
+        compose.onNodeWithText("2 de 14").assertIsDisplayed()
         compose.onNodeWithText("Barra com anilhas").performTouchInput { swipeLeft() }
-        compose.onNodeWithText("3 de 10").assertIsDisplayed()
+        compose.onNodeWithText("3 de 14").assertIsDisplayed()
         tapLabel("Não sei")
         assertEquals(listOf(Has.Yes, Has.No, Has.Unsure), listOf(Equipment.Dumbbells, Equipment.Barbell, Equipment.Bench).map { saved.gym[it] })
         tapLabel("Desfazer")
         assertNull(saved.gym[Equipment.Bench])
         tapLabel("Não sei")
-        repeat(7) { tapLabel("Tem") }
+        repeat(11) { tapLabel("Tem") }
         compose.onNodeWithText("O que tem na tua academia").assertIsDisplayed()
         snap("$prefix-list")
         tap("Salvar academia")
@@ -504,7 +504,7 @@ class OnboardingTest {
     @Test
     fun swipingRegistersTheGym() {
         gym("gym")
-        assertEquals(8, saved.gym.available.size)
+        assertEquals(12, saved.gym.available.size)
         compose.onNodeWithText("Começar treino").assertDoesNotExist()
         compose.onNodeWithText("Tô na academia, bora conferir").performScrollTo().performClick()
         compose.onNodeWithText("Banco regulável").assertIsDisplayed()

@@ -21,6 +21,8 @@ export type Exercise = {
   cue: string;
   /** Counted in seconds instead of repetitions. */
   timed?: boolean;
+  /** Counted in minutes, and no muscle's set. It goes at the end of a workout. */
+  cardio?: boolean;
 };
 
 /** The names in `Field.kt`. They are stored, so they never change. */

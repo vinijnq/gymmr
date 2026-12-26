@@ -45,6 +45,13 @@
     {"words": ["abdominal"], "moves": ["crunch"]},
     {"words": ["girar o tronco", "rotacao"], "moves": ["rotation"]},
     {"words": ["prancha"], "moves": ["plank"]},
-    {"words": ["encolhimento"], "moves": ["shrug"]}
+    {"words": ["encolhimento"], "moves": ["shrug"]},
+    {"words": ["correr", "corrida", "correndo", "corro", "trote", "impacto"], "moves": ["run"]},
+    {"words": ["caminhar"], "moves": ["walk"]},
+    {"words": ["esteira"], "ids": ["incline-treadmill-walk", "treadmill-running"]},
+    {"words": ["bicicleta", "bike", "pedal", "spinning"], "moves": ["cycle"]},
+    {"words": ["eliptico"], "ids": ["elliptical-trainer"]},
+    {"words": ["remar", "remo"], "ids": ["rowing-machine"]},
+    {"words": ["cardio", "aerobico"], "moves": ["cardio"]}
   ]
 }

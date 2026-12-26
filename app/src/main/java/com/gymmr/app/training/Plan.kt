@@ -102,7 +102,7 @@ private val Pulling = setOf(Muscle.Back, Muscle.Biceps, Muscle.Traps, Muscle.For
 
 /** Pushing has the sunset, pulling the night and legs the dusk, going by what most of the sets are for. */
 fun Workout.scene(catalog: Catalog): Scene {
-    val sets = items.flatMap { item -> catalog[item.id]?.main.orEmpty().map { it to item.sets } }
+    val sets = items.flatMap { item -> catalog[item.id]?.takeUnless { it.cardio }?.main.orEmpty().map { it to item.sets } }
     val push = sets.sumOf { (muscle, count) -> if (muscle in Pushing) count else 0 }
     val pull = sets.sumOf { (muscle, count) -> if (muscle in Pulling) count else 0 }
     return listOf(Scene.Sunset to push, Scene.Night to pull, Scene.Dusk to sets.sumOf { it.second } - push - pull).maxBy { it.second }.first

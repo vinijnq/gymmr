@@ -31,6 +31,7 @@ enum class Load(val each: String, val step: Double) {
  * @param needs all the equipment it takes.
  * @param stress how hard it is on each joint, from 1 to 3.
  * @param timed counted in seconds instead of repetitions.
+ * @param cardio counted in minutes, at the end of a workout, and no set of any muscle.
  */
 @Serializable
 data class Exercise(
@@ -44,12 +45,19 @@ data class Exercise(
     val stress: Map<String, Int>,
     val cue: String,
     val timed: Boolean = false,
+    val cardio: Boolean = false,
 ) {
-    fun say(kg: Double) = if (load == Load.Body || (load == Load.Added && kg == 0.0)) "Peso do corpo" else kilos(kg)
-    fun count(reps: Int) = if (timed) "$reps\u00A0s" else reps.toString()
+    fun say(kg: Double) = if (cardio) "Cardio" else if (load == Load.Body || (load == Load.Added && kg == 0.0)) "Peso do corpo" else kilos(kg)
+    fun count(reps: Int) = if (cardio) "$reps\u00A0min" else if (timed) "$reps\u00A0s" else reps.toString()
 
-    /** "3 × 10 com 12 kg" */
-    fun say(sets: Int, reps: Int, kg: Double) = "$sets × ${count(reps)}" + if (load == Load.Body || kg == 0.0) "" else " com ${kilos(kg)}"
+    /** The same, for where there is room to say what it counts. */
+    fun spelled(reps: Int) = if (cardio || timed) count(reps) else "$reps repetições"
+
+    /** Roughly how long that takes. The same as `pace` in `server/src/numbers.ts`. */
+    fun seconds(reps: Int) = reps * if (cardio) 60 else if (timed) 1 else 4
+
+    /** "3 × 10 com 12 kg", or "10 min" of cardio */
+    fun say(sets: Int, reps: Int, kg: Double) = (if (cardio && sets == 1) count(reps) else "$sets × ${count(reps)}") + if (load == Load.Body || kg == 0.0) "" else " com ${kilos(kg)}"
 }
 
 /** What somebody cannot do. See `limitsOf` in `server/src/catalog.ts`, which has to agree with this. */

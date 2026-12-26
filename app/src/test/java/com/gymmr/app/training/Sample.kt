@@ -53,13 +53,15 @@ object Sample {
         item("dumbbell-calf-raise", 4, 15, 22.0, 18.0, "Segura embaixo um segundo.", essential = false),
     )
 
+    private val ride = item("stationary-bike", 1, 9, 0.0, 0.0, "Leve, dá pra conversar. Fecha o teu tempo sem cansar pra amanhã.", Swap("elliptical-trainer", 0.0), essential = false, rest = 0)
+
     private fun week(start: LocalDate, number: Int) = Week(
         number, start.plusWeeks(number - 1L).toString(),
         listOf("Achar as cargas", "Subir onde sobrou", "Semana mais forte", "Aliviar e fechar bem")[number - 1],
         "Semana passada tu fechou os quatro treinos e o agachamento sobrou. Subi a perna e deixei o ombro igual.".takeIf { number == 2 },
         listOf(
             Workout("w$number-0", 0, "Peito e tríceps", "Peito primeiro, que é tua prioridade.", 55, push(if (number == 1) 60.0 else 62.0)),
-            Workout("w$number-1", 1, "Costas e bíceps", "Puxada depois de um dia empurrando.", 50, pull),
+            Workout("w$number-1", 1, "Costas e bíceps", "Puxada depois de um dia empurrando.", 50, pull + ride),
             Workout("w$number-2", 2, "Perna completa", "Dia de perna longe do outro treino pesado.", 65, legs),
             Workout("w$number-4", 4, "Peito e tríceps leve", "Segunda dose de peito, com menos carga.", 50, push(56.0)),
         ),

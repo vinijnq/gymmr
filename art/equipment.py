@@ -277,6 +277,133 @@ def leg_curl():
     feet((-0.3, -0.8), (0.3, -0.8))
 
 
+def console(center, w=0.34, h=0.24, lean=35):
+    """A screen looking back and up at whoever is on the machine."""
+    turn = tilt(lean)
+    box(center, (w, 0.05, h), "dark", turn, bevel=0.02, segments=4)
+    face = Vector(center) + turn.to_3x3() @ Vector((0, -0.027, 0.02))
+    box(face, (w * 0.8, 0.006, h * 0.58), "rubber", turn, bevel=0.002)
+    for i in range(3):
+        box(Vector(center) + turn.to_3x3() @ Vector(((i - 1) * w * 0.2, -0.027, -h * 0.36)), (0.04, 0.012, 0.022), "touch" if i == 1 else "steel", turn, bevel=0.004)
+
+
+def flywheel(center, r, t=0.09):
+    """A round shell with a disc on each side."""
+    h = t / 2
+    turned([(0.0, h), (r * 0.82, h), (r, h * 0.45), (r, -h * 0.45), (r * 0.82, -h), (0.0, -h)], center, (1, 0, 0), "dark")
+    for side in (-1, 1):
+        at = Vector(center) + Vector((side * (h + 0.002), 0, 0))
+        turned([(r * 0.5, 0.004), (r * 0.62, 0.004), (r * 0.62, -0.004), (r * 0.5, -0.004), (r * 0.5, 0.004)], at, (1, 0, 0), "touch")
+        turned([(0.0, 0.006), (0.05, 0.006), (0.05, -0.006), (0.0, -0.006)], at, (1, 0, 0), "steel")
+
+
+def treadmill():
+    # Whoever walks on it looks at the console, to the back.
+    box((0, -0.15, 0.13), (0.56, 1.5, 0.05), "dark")
+    box((0, -0.15, 0.163), (0.5, 1.46, 0.014), "rubber", bevel=0.004)
+    for y in (-0.88, 0.58):
+        rod((-0.27, y, 0.135), (0.27, y, 0.135), 0.038, "rubber")
+    for s in (-1, 1):
+        beam((s * 0.33, -0.93, 0.14), (s * 0.33, 0.62, 0.14), 0.1, 0.09)
+        box((s * 0.33, -0.2, 0.19), (0.07, 1.2, 0.012), "touch", bevel=0.004)
+        beam((s * 0.38, 0.5, 0.06), (s * 0.38, 0.76, 1.2), 0.06, 0.09)
+        bent([(s * 0.38, 0.75, 1.13), (s * 0.38, 0.2, 1.0), (s * 0.38, 0.12, 0.9)], 0.02, "steel", 0.05)
+        roller((s * 0.38, 0.6, 1.095), (s * 0.38, 0.27, 1.017), 0.028, "rubber")
+        feet((s * 0.33, -0.86), (s * 0.38, 0.52))
+        beam((s * 0.33, -0.86, 0.02), (s * 0.33, -0.86, 0.12), 0.05, 0.05, "dark")
+    box((0, 0.7, 0.17), (0.6, 0.32, 0.17), "frame", bevel=0.05, segments=5)
+    box((0, 0.76, 1.17), (0.82, 0.14, 0.09), "frame", bevel=0.03, segments=4)
+    console((0, 0.78, 1.33), 0.5, 0.3, -20)
+
+
+def exercise_bike():
+    for y in (-0.5, 0.5):
+        rod((-0.27, y, 0.04), (0.27, y, 0.04), 0.035, "frame")
+        for s in (-1, 1):
+            roller((s * 0.25, y, 0.04), (s * 0.3, y, 0.04), 0.042, "rubber")
+    beam((0, -0.5, 0.06), (0, 0.5, 0.06), 0.08, 0.05)
+    flywheel((0, 0.2, 0.36), 0.27, 0.11)
+    box((0, 0.0, 0.3), (0.1, 0.36, 0.3), "frame", bevel=0.045, segments=5)
+    # The seat, behind the pedals.
+    beam((0, -0.12, 0.2), (0, -0.3, 0.66), 0.07, 0.07)
+    rod((0, -0.28, 0.6), (0, -0.345, 0.84), 0.022)
+    pad((0, -0.37, 0.89), (0.25, 0.2, 0.08))
+    pad((0, -0.22, 0.89), (0.12, 0.24, 0.07))
+    # The cranks, half a turn apart.
+    hub = Vector((0, -0.02, 0.36))
+    for s in (-1, 1):
+        at = hub + Vector((s * 0.09, 0, 0))
+        end = at + Vector((s * 0.03, s * 0.12, s * -0.12))
+        rod(at - Vector((s * 0.04, 0, 0)), at + Vector((s * 0.02, 0, 0)), 0.028)
+        beam(at, end, 0.022, 0.032, "steel")
+        box(end + Vector((s * 0.07, 0, 0)), (0.1, 0.13, 0.026), "rubber")
+        box(end + Vector((s * 0.07, 0.02, 0.045)), (0.1, 0.035, 0.012), "touch", bevel=0.004)
+    beam((0, 0.3, 0.4), (0, 0.4, 1.08), 0.07, 0.07)
+    for s in (-1, 1):
+        bent([(0, 0.39, 1.06), (s * 0.23, 0.36, 1.08), (s * 0.23, 0.12, 1.16)], 0.016)
+        roller((s * 0.23, 0.27, 1.11), (s * 0.23, 0.12, 1.16), 0.023, "rubber")
+    console((0, 0.4, 1.2), 0.28, 0.2, -25)
+
+
+def elliptical():
+    for y in (-0.72, 0.62):
+        rod((-0.3, y, 0.04), (0.3, y, 0.04), 0.035, "frame")
+        for s in (-1, 1):
+            roller((s * 0.28, y, 0.04), (s * 0.33, y, 0.04), 0.042, "rubber")
+    beam((0, -0.72, 0.06), (0, 0.62, 0.06), 0.09, 0.06)
+    # The wheel is in the back, and swings both beams that the feet go on.
+    wheel = Vector((0, -0.46, 0.36))
+    flywheel(wheel, 0.27, 0.13)
+    beam((0, 0.42, 0.06), (0, 0.5, 1.42), 0.08, 0.08)
+    for s in (-1, 1):
+        crank = wheel + Vector((s * 0.13, s * 0.1, s * 0.1))
+        rod(wheel + Vector((s * 0.05, 0, 0)), wheel + Vector((s * 0.12, 0, 0)), 0.028)
+        beam(wheel + Vector((s * 0.1, 0, 0)), crank, 0.024, 0.035, "steel")
+        pivot = Vector((s * 0.2, 0.47, 0.98))
+        low = pivot + Vector((0, s * -0.12, -0.66))
+        rod((0, 0.47, 0.98), pivot + Vector((s * 0.025, 0, 0)), 0.024)
+        beam(crank + Vector((s * 0.05, 0, 0)), low, 0.045, 0.055)
+        middle = crank.lerp(low, 0.5) + Vector((s * 0.05, 0, 0.05))
+        slope = Matrix.Rotation(math.atan2(low.z - crank.z, low.y - crank.y), 4, "X")
+        box(middle, (0.17, 0.38, 0.03), "rubber", slope, bevel=0.012)
+        box(middle + Vector((s * 0.08, 0, 0.025)), (0.014, 0.36, 0.05), "touch", slope, bevel=0.005)
+        beam(low, pivot, 0.04, 0.05)
+        high = pivot + Vector((0, s * 0.07, 0.42))
+        bent([pivot, high, high + Vector((s * 0.03, -0.1, 0.28))], 0.017)
+        roller(high + Vector((s * 0.005, -0.03, 0.06)), high + Vector((s * 0.03, -0.1, 0.28)), 0.025, "rubber")
+    console((0, 0.47, 1.5), 0.3, 0.22, -25)
+
+
+def rower():
+    # The seat slides along the rail, towards the wheel in the back.
+    rail = lambda y: 0.3 + (y + 1.1) * 0.05
+    beam((0, -1.1, rail(-1.1)), (0, 0.42, rail(0.42)), 0.07, 0.09)
+    beam((0, -1.06, rail(-1.06) + 0.05), (0, 0.2, rail(0.2) + 0.05), 0.03, 0.014, "steel")
+    beam((0, -1.0, 0.3), (0, -1.05, 0.05), 0.06, 0.05)
+    rod((-0.22, -1.05, 0.04), (0.22, -1.05, 0.04), 0.028, "frame")
+    pad((0, -0.45, rail(-0.45) + 0.14), (0.33, 0.25, 0.07))
+    box((0, -0.45, rail(-0.45) + 0.07), (0.13, 0.2, 0.06), "dark")
+    wheel = Vector((0, 0.86, 0.47))
+    flywheel(wheel, 0.27, 0.16)
+    beam((0, 0.38, rail(0.38)), (0, 0.72, 0.46), 0.08, 0.1)
+    for s in (-1, 1):
+        beam((s * 0.03, 0.72, 0.4), (s * 0.26, 0.6, 0.03), 0.05, 0.05)
+        beam((s * 0.03, 0.95, 0.35), (s * 0.24, 1.1, 0.03), 0.05, 0.05)
+        feet((s * 0.26, 0.6), (s * 0.24, 1.1))
+        slope = tilt(48)
+        box((s * 0.12, 0.3, 0.42), (0.12, 0.32, 0.028), "rubber", slope, bevel=0.012)
+        box((s * 0.12, 0.3, 0.45), (0.14, 0.05, 0.025), "touch", slope, bevel=0.005)
+    # The handle rests in front of the wheel, on its chain.
+    grip = Vector((0, 0.42, 0.66))
+    cable(grip, wheel + Vector((0, -0.2, 0.12)))
+    rod(grip - Vector((0.24, 0, 0)), grip + Vector((0.24, 0, 0)), 0.013)
+    for s in (-1, 1):
+        roller(grip + Vector((s * 0.06, 0, 0)), grip + Vector((s * 0.24, 0, 0)), 0.02, "touch")
+        beam((s * 0.05, 0.62, 0.5), (s * 0.05, 0.43, 0.645), 0.02, 0.03)
+    bent([(0, 0.8, 0.7), (0, 0.72, 0.98), (0, 0.6, 1.02)], 0.017, "dark")
+    console((0, 0.58, 1.05), 0.24, 0.18, -15)
+
+
 def from_set(model):
     def build():
         path = os.path.join(tempfile.gettempdir(), model + ".glb")
@@ -313,6 +440,10 @@ EQUIPMENT = {
     "leg_press": (from_set("leg-press"), -45, 14),
     "leg_extension": (leg_extension, -40, 14),
     "leg_curl": (leg_curl, -56, 16),
+    "treadmill": (treadmill, -48, 14),
+    "exercise_bike": (exercise_bike, -58, 12),
+    "elliptical": (elliptical, -55, 12),
+    "rower": (rower, -58, 16),
 }
 
 

@@ -18,7 +18,7 @@ const athlete = Athlete.parse({
       lifts: [{ exercise: "Squat", kg: 80, reps: 8 }],
     }).map(([id, value]) => [id, { value }])),
   },
-  gym: { id: "g1", saved: true, equipment: { Dumbbells: "Yes", Barbell: "Yes", Bench: "Yes", SquatRack: "Yes", LatPulldown: "Yes", CableCrossover: "Yes", LegPress: "Yes", LegCurl: "No" } },
+  gym: { id: "g1", saved: true, equipment: { Dumbbells: "Yes", Barbell: "Yes", Bench: "Yes", SquatRack: "Yes", LatPulldown: "Yes", CableCrossover: "Yes", LegPress: "Yes", LegCurl: "No", ExerciseBike: "Yes" } },
   zone: "America/Sao_Paulo",
 });
 
@@ -36,6 +36,7 @@ live("a whole month holds up, and a hard week changes the next one", async () =>
   }
   expect(month.weeks).toHaveLength(4);
   expect(seen.filter((step) => step === "week")).toHaveLength(4);
+  for (const week of month.weeks.slice(0, 3)) for (const workout of week.workouts) expect(workout.minutes).toBeGreaterThanOrEqual(54);
   const limits = limitsFor(athlete);
   for (const item of month.weeks.flatMap((week) => week.workouts).flatMap((workout) => workout.items)) {
     expect(refusal(exercise(item.id)!, equipmentOf(athlete), limits)).toBeNull();

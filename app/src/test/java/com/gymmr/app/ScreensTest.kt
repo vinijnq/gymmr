@@ -548,6 +548,19 @@ class ScreensTest {
     }
 
     @Test
+    fun cardioHasAClockOfItsOwn() {
+        openSession(Sample.session(workout = 1).let { it.first(it.find("stationary-bike")!!) }, Scene.Night)
+        compose.onNodeWithText("Bicicleta ergométrica").assertIsDisplayed()
+        snap("session-cardio")
+        compose.onNodeWithContentDescription("Mais minutos").performClick()
+        tap("Começar")
+        compose.onNodeWithText("Faltam").assertIsDisplayed()
+        // Off the bike right away: what counts is the time on it, and not the ten minutes there were.
+        tap(Feel.Good.label)
+        assertEquals(listOf(1), now.blocks.first { it.id == "stationary-bike" }.done.map { it.reps })
+    }
+
+    @Test
     fun withoutADrawingThereIsThePictureOfTheEquipment() {
         openSession()
         File(compose.activity.noBackupFilesDir, "exercises").deleteRecursively()

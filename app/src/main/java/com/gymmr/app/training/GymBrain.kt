@@ -205,7 +205,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         }
     }
 
-    private fun meaning(exercise: Exercise) = when (exercise.load) {
+    private fun meaning(exercise: Exercise) = if (exercise.cardio) "cardio, em minutos, carga 0" else when (exercise.load) {
         Load.Total -> "carga na barra, contando a barra"
         Load.Body -> "peso do corpo, carga 0"
         else -> "carga ${exercise.load.each}"
@@ -239,7 +239,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         if (left.isNotEmpty()) {
             val which = "exercicio" to oneOf(left)
             tool("mudar_carga", "Muda a carga das séries que faltam.", which, "carga_kg" to type("number"))
-            tool("mudar_repeticoes", "Muda quantas repetições (ou segundos) por série nas que faltam.", which, "repeticoes" to type("integer"))
+            tool("mudar_repeticoes", "Muda quantas repetições (ou segundos, ou minutos de cardio) por série nas que faltam.", which, "repeticoes" to type("integer"))
             tool("mudar_series", "Muda o total de séries, contando as já feitas.", which, "series" to type("integer"))
             if (allowed.isNotEmpty()) {
                 tool(
@@ -254,7 +254,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
                 "cabe_em_minutos" to type("integer"), "descanso_s" to type("integer"),
                 "exercicios" to buildJsonObject {
                     put("type", "array")
-                    put("description", "Todos os que faltam, com as séries que ficam, contando as já feitas. 0 tira o exercício.")
+                    put("description", "Todos os que faltam, com as séries que ficam, contando as já feitas. No cardio, os minutos que ficam. 0 tira o exercício.")
                     putJsonObject("items") {
                         put("type", "object")
                         putJsonObject("properties") {
@@ -297,11 +297,12 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             | Tá fácil | mudar_carga pra cima, um passo, ou mudar_repeticoes |
             | Menos ou mais repetições | mudar_repeticoes |
             | Aparelho ocupado | trocar_exercicio por um do mesmo músculo que use OUTRO aparelho, ou deixar_pra_depois se ainda tem exercício pela frente |
-            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino, com todos os exercícios que faltam. Usa o tempo todo que ela tem. Primeiro saem os que não são essenciais, depois séries e descanso dos outros. O essencial de AGORA fica |
+            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino, com todos os exercícios que faltam. Usa o tempo todo que ela tem. Primeiro sai ou encurta o cardio, depois os que não são essenciais, depois séries e descanso dos outros. O essencial de AGORA fica |
             | Tá doendo num lugar | anotar_dor, e mais nada: o app já tira ou troca sozinho o que força esse lugar |
             | Dói, sem dizer onde | so_conversar, e pergunta onde |
             | Só queima ou cansa no fim da série | so_conversar: é normal |
             | Dor no peito, tontura, desmaio, falta de ar fora do normal | parar_treino, e mais nada |
+            | Quer mais cardio, ou menos | mudar_repeticoes no cardio, que conta em minutos |
             | Dúvida ou comentário | so_conversar |
 
             # REGRAS

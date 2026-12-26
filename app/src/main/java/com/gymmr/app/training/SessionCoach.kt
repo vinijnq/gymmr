@@ -18,6 +18,7 @@ import com.gymmr.app.food.off
 import com.gymmr.app.food.words
 import java.io.IOException
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -75,11 +76,17 @@ class SessionCoach(
 
     fun complete(feel: Feel) {
         val block = session.current ?: return
-        change(session.complete(block.kg, session.repsNow ?: block.reps, feel, now))
+        change(session.complete(block.kg, reached(session.repsNow ?: block.reps), feel, now))
         if (thinking) return
         note = null
         if (session.finished) talk.announce(listOf(if (profile[Fields.CoachTone] == Tone.Hard) "end.hard" else "end.calm"))
     }
+
+    /** Whoever leaves the treadmill early did the minutes on the clock, and not the ones that were planned. */
+    private fun reached(aim: Int) = session.since?.let { ((now - it) / 60_000.0).roundToInt().coerceIn(1, aim.coerceAtLeast(1)) } ?: aim
+
+    fun start() = change(session.start(now))
+    fun cancel() = change(session.cancel())
 
     /** Says out loud what is new since the last time. An answer matters more, so it waits for none and talks over none. */
     fun announce(resting: Boolean, ending: Boolean) {

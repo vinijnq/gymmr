@@ -30,6 +30,10 @@ data class Block(
     val finished get() = done.size >= sets
 }
 
+/** Something counted in minutes that is being done right now. [key] is the [Block.key] it belongs to. */
+@Serializable
+data class Running(val key: String, val since: Long)
+
 /**
  * The workout going on: what is left, what was done and what changed on the way. It only knows how to change
  * in ways that make sense, and never touches a set that is already done.
@@ -59,6 +63,7 @@ data class Session(
     val pains: List<Pain> = emptyList(),
     val changes: List<String> = emptyList(),
     val stopped: Boolean = false,
+    private val running: Running? = null,
     private val past: List<Session> = emptyList(),
 ) {
     val current: Block? get() = blocks.firstOrNull { !it.finished }
@@ -70,12 +75,18 @@ data class Session(
 
     fun find(exercise: String): Block? = blocks.find { it.id == exercise && !it.finished }
 
+    /** When the cardio going on started, or null while it has not. */
+    val since: Long? get() = running?.takeIf { it.key == current?.key }?.since
+
     // --- Doing it ---
+
+    fun start(now: Long) = current?.let { copy(running = Running(it.key, now)) } ?: this
+    fun cancel() = copy(running = null)
 
     fun complete(kg: Double, reps: Int, feel: Feel, now: Long): Session {
         val block = current ?: return this
         // The bar stays loaded the way it was, but one bad set does not lower the aim.
-        val after = with(block.copy(kg = kg, done = block.done + DoneSet(kg, reps, feel))).copy(order = order + block.key, repsNow = null)
+        val after = with(block.copy(kg = kg, done = block.done + DoneSet(kg, reps, feel))).copy(order = order + block.key, repsNow = null, running = null)
         return if (after.finished) after.copy(restUntil = 0) else after.copy(restUntil = now + block.rest * 1000L, restFor = block.rest)
     }
 

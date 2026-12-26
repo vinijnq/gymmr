@@ -110,6 +110,33 @@ class SessionTest {
     }
 
     @Test
+    fun cardioCountsMinutesFromStartToEnd() {
+        val pull = Sample.session(workout = 1)
+        val ride = pull.first(pull.find("stationary-bike")!!)
+        val bike = catalog["stationary-bike"]!!
+        assertEquals(listOf("9\u00A0min", "9\u00A0min", "Cardio"), listOf(bike.count(9), bike.say(1, 9, 0.0), bike.say(0.0)))
+        assertEquals(60 + 9 * 60, changer.secondsLeft(ride.current!!))
+        assertNull(ride.since)
+        assertEquals(5_000L, ride.start(5_000).since)
+        assertNull("Another exercise has not started", ride.start(5_000).first(ride.find("barbell-row")!!).since)
+        assertNull(ride.start(5_000).cancel().since)
+        val done = ride.start(5_000).complete(0.0, 9, Feel.Good, 600_000)
+        assertNull(done.since)
+        assertEquals(listOf(9), done.blocks.first { it.id == "stationary-bike" }.done.map { it.reps })
+
+        assertEquals("elliptical-trainer", changer.busy(ride).session.current!!.id)
+        assertEquals(9, changer.busy(ride).session.current!!.reps)
+        assertTrue("What could take its place is other cardio first", changer.allowed(ride).take(3).all { it.cardio })
+        assertEquals(4, changer.fewer(ride).session.current!!.reps)
+        assertFalse(changer.easier(ride).changed)
+        assertFalse(changer.reps(ride, "stationary-bike", 90).changed)
+        assertEquals(5, changer.shorten(ride, mapOf("stationary-bike" to 5), 90).session.current!!.reps)
+        assertEquals("One is the set it has", 9, changer.shorten(ride, mapOf("stationary-bike" to 1, "barbell-curl" to 0), 90).session.current!!.reps)
+        assertNull(changer.shorten(ride, mapOf("stationary-bike" to 0), 90).session.find("stationary-bike"))
+        assertEquals("It is the first thing to go", listOf("lat-pulldown", "barbell-row"), changer.hurry(pull).session.blocks.map { it.id })
+    }
+
+    @Test
     fun whoHasToLeaveEarlyGetsAShorterWorkoutAndNeverALongerOne() {
         assertEquals(4 * (8 * 4 + 150) + 60, changer.secondsLeft(legs.current!!))
         val started = legs.did()

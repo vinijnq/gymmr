@@ -34,6 +34,14 @@ export type Progress = (step: { step: "thinking" | "considering" | "month" | "we
 /** Slow enough to read. */
 const CONSIDERING_MS = 1_500;
 
+/** How much of the time somebody has a workout may take. The prompt says the same. */
+const MOST_TIME = 1.1;
+const LEAST_TIME = 0.9;
+/** The last week of a month, which may be one to recover in. */
+const LEAST_EASY = 0.7;
+/** More of a workout than this is not lifting any more. */
+const MOST_CARDIO = 0.5;
+
 /** What somebody may do at their gym right now. */
 class Room {
   readonly allowed: Exercise[];
@@ -60,17 +68,24 @@ class Room {
     return typeof months === "number" && months >= 6 && !(typeof paused === "number" && paused >= 2);
   }
 
+  /** Whether what is left of the time can go to cardio: there is some this person can do, and does not hate. */
+  private get cardio() {
+    return this.allowed.some((one) => one.cardio) && !/cardio|aer[oó]bic/i.test(JSON.stringify(fact(this.facts.athlete, "hates") ?? ""));
+  }
+
+  /** The shortest a workout may be. Without cardio, somebody who is starting would need too many sets to fill it. */
+  private least(number: number) {
+    const share = number < WEEKS ? LEAST_TIME : LEAST_EASY;
+    return Math.round(this.week.minutes * (this.cardio ? share : Math.min(share, this.trained ? 0.8 : 0.5)));
+  }
+
   /** The days of a week that can still be trained on. */
   daysFrom(monday: string): number[] {
     return this.week.days.filter((day) => addDays(monday, day) >= this.facts.today);
   }
 
-  /**
-   * Reads a week the AI put together, or says everything that is wrong with it.
-   *
-   * @param full whether it should make use of the time there is, unlike a week that takes it easy.
-   */
-  read(input: unknown, number: number, monday: string, full = false): Week | string[] {
+  /** Reads a week the AI put together, or says everything that is wrong with it. */
+  read(input: unknown, number: number, monday: string): Week | string[] {
     const parsed = WeekInput.safeParse(input);
     if (!parsed.success) return parsed.error.issues.slice(0, 60).map((issue) => `${issue.path.join(".")}: ${issue.message}`);
     const wrong: string[] = [];
@@ -95,14 +110,18 @@ class Room {
           const asked = given.carga_kg * (1 + Math.min(given.repeticoes, 15) / 30);
           if (asked > best * 1.25) wrong.push(`${given.id}: ${given.carga_kg}kg x ${given.repeticoes} passa longe do máximo estimado, que é ${round(best)}kg. Confere a conta`);
         }
+        if (found?.cardio && given.repeticoes > MOST_MINUTES) wrong.push(`${given.id}: cardio é em minutos, até ${MOST_MINUTES}, e veio ${given.repeticoes}`);
+        if (found && !found.cardio && given.repeticoes > 300) wrong.push(`${given.id}: ${given.repeticoes} repetições ou segundos é demais, vai até 300`);
+        if (found && !found.cardio && given.descanso_s < 20) wrong.push(`${given.id}: descanso_s vai de 20 a 300`);
         for (const swap of given.trocas) {
           const other = exercise(swap.id);
-          const reason = other ? this.refusal(other) : "não existe no catálogo";
+          const reason = !other ? "não existe no catálogo" : !!other.cardio !== !!found?.cardio ? "cardio só troca com cardio" : this.refusal(other);
           if (reason) wrong.push(`troca ${swap.id}: ${reason}`);
         }
         return {
           id: given.id, sets: given.series, reps: given.repeticoes, kg: bare ? 0 : given.carga_kg, lightKg: bare ? 0 : given.carga_leve_kg,
-          rest: given.descanso_s, essential: given.essencial, why: given.porque,
+          // Nothing comes after it to rest for.
+          rest: found?.cardio && given.series === 1 ? 0 : given.descanso_s, essential: given.essencial, why: given.porque,
           swaps: given.trocas.filter((swap) => swap.id !== given.id).map((swap) => ({ id: swap.id, kg: exercise(swap.id)?.load === "body" ? 0 : swap.carga_kg })),
         };
       });
@@ -110,10 +129,16 @@ class Room {
       if (new Set(ids).size !== ids.length) wrong.push(`${one.titulo}: exercício repetido`);
       if (!items.some((item) => item.essential)) wrong.push(`${one.titulo}: marca os essenciais`);
       const minutes = minutesOf(items);
-      if (minutes > this.week.minutes * 1.15) wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa tem ${this.week.minutes}`);
-      if (full && this.trained && minutes < this.week.minutes * 0.7) {
-        wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa reservou ${this.week.minutes}. Soma séries nos principais ou mais um exercício`);
+      const has = this.week.minutes;
+      if (minutes > has * MOST_TIME) wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa tem ${has}. Tira uns ${minutes - has}`);
+      if (minutes < this.least(number)) {
+        wrong.push(`${one.titulo}: dá uns ${minutes} minutos, e a pessoa tem ${has}. Faltam uns ${has - minutes}: ` +
+          `soma série ou exercício pros músculos do dia${this.cardio ? ", e o que sobrar vira cardio no fim" : ""}`);
       }
+      const cardio = items.filter((item) => exercise(item.id)?.cardio);
+      if (cardio.length === items.length || minutesOf(cardio) > has * MOST_CARDIO) wrong.push(`${one.titulo}: é mais cardio que musculação`);
+      // A short one may come first, to warm up.
+      if (items.some((item, at) => cardio.includes(item) && item.reps > 5 && items.slice(at).some((after) => !cardio.includes(after)))) wrong.push(`${one.titulo}: cardio vai no fim`);
       return { id: randomUUID(), day: DAYS.indexOf(one.dia), title: one.titulo, why: one.porque, minutes, items };
     });
     if (wrong.length) return [...new Set(wrong)].slice(0, 200);
@@ -140,7 +165,7 @@ class Room {
       `MESES ANTERIORES\n${past.join("\n") || "nenhum, este é o primeiro"}`,
       `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyOn(athlete, this.facts.weights)).join("\n") || "ainda não treinou pelo app"}`,
       `SÉRIES POR MÚSCULO EM CADA SEMANA\n${muscleWords(muscles, addDays(today, -HISTORY_DAYS)) || "nada ainda"}`,
-      `HOJE: ${DAYS[weekday(today)]}, ${today}. A pessoa treina ${this.week.times} vezes por semana, tem ${this.week.minutes} minutos (cada treino tem que dar de ${Math.round(this.week.minutes * (this.trained ? 0.8 : 0.5))} a ${this.week.minutes}) e pode em: ${this.week.days.map((day) => DAYS[day]).join(", ")}.`,
+      `HOJE: ${DAYS[weekday(today)]}, ${today}. A pessoa treina ${this.week.times} vezes por semana, tem ${this.week.minutes} minutos (cada treino tem que dar de ${this.least(1)} a ${this.week.minutes}, e na semana 4 pelo menos ${this.least(WEEKS)}) e pode em: ${this.week.days.map((day) => DAYS[day]).join(", ")}.`,
     ].join("\n\n");
   }
 }
@@ -150,7 +175,9 @@ const LOADS: Record<Exercise["load"], string> = {
   added: "kg a mais que o corpo, 0 pra nenhum", body: "sem carga, manda 0",
 };
 const names = (muscles: Exercise["main"]) => muscles.map((muscle) => MUSCLE_NAMES[muscle]).join(", ") || "-";
-const line = (one: Exercise) => `${one.id} | ${one.name} | ${names(one.main)} | ${names(one.helps)} | ${LOADS[one.load]}${one.timed ? ", repeticoes em segundos" : ""}`;
+const line = (one: Exercise) => one.cardio
+  ? `${one.id} | ${one.name} | CARDIO | ${names([...one.main, ...one.helps])} | sem carga, manda 0, repeticoes em minutos`
+  : `${one.id} | ${one.name} | ${names(one.main)} | ${names(one.helps)} | ${LOADS[one.load]}${one.timed ? ", repeticoes em segundos" : ""}`;
 
 /** What of the profile matters to training. The rest stays out of it. */
 const USEFUL = [
@@ -179,6 +206,9 @@ const evolutionWords = (muscles: Evolution[]) => muscles.map((one) =>
 
 // --- What the AI may call ---
 
+/** The longest cardio, in minutes. Anything above it was meant in seconds. */
+const MOST_MINUTES = 60;
+
 /** How far back the workouts go to the AI. */
 const HISTORY_DAYS = 182;
 
@@ -193,10 +223,10 @@ const WeekInput = z.object({
     exercicios: z.array(z.object({
       id: z.string(),
       series: z.number().int().min(1).max(8),
-      repeticoes: z.number().int().min(1).max(300),
+      repeticoes: z.number().int().min(1).max(3_600),
       carga_kg: Kilos,
       carga_leve_kg: Kilos,
-      descanso_s: z.number().int().min(20).max(300),
+      descanso_s: z.number().int().min(0).max(300),
       essencial: z.boolean(),
       porque: Words(2_000),
       trocas: z.array(z.object({ id: z.string(), carga_kg: Kilos })).max(3),
@@ -228,10 +258,10 @@ function weekTool(room: Room, withNote: boolean): Tool {
         exercicios: list(shape({
           id,
           series: int("Séries"),
-          repeticoes: int("Repetições por série, ou segundos nos exercícios contados em segundos"),
+          repeticoes: int("Repetições por série, ou segundos nos exercícios contados em segundos, ou minutos no cardio"),
           carga_kg: { type: "number", description: "A carga de hoje, no jeito de contar que está no catálogo" },
           carga_leve_kg: { type: "number", description: "A carga pra usar se no dia a outra estiver pesada demais" },
-          descanso_s: int("Descanso entre as séries, em segundos"),
+          descanso_s: int("Descanso entre as séries, em segundos. No cardio, 0"),
           essencial: { type: "boolean", description: "Se fica quando a pessoa tiver pouco tempo" },
           porque: text("Por que este exercício com esta carga, com o número que te fez escolher. Uma frase curta"),
           trocas: list(shape({ id, carga_kg: { type: "number" } })),
@@ -249,16 +279,37 @@ Um bom treino é o que ela consegue fazer inteiro no tempo que tem, sabe por que
 Decide uma vez cada coisa, nesta ordem, e não refaz.
 1. PESSOA: tempo de treino, prioridade, dores, dias e minutos.
 2. DIVISÃO: que músculos em cada dia, com descanso entre um treino e outro do mesmo músculo. A prioridade dela vem primeiro no treino e com mais séries. Nenhum músculo grande esquecido.
-3. EXERCÍCIOS: composto antes de isolado. A quantidade certa pro tempo está em TEMPO.
+3. EXERCÍCIOS: composto antes de isolado, com o que está em QUALIDADE.
 4. CARGA de cada um, comparando com os outros.
-5. CONTA O TEMPO de cada treino e arruma antes de mandar.
+5. CONTA O TEMPO de cada treino e completa como está em TEMPO, antes de mandar.
 6. Escreve e chama a ferramenta.
 
 # TEMPO
 O app conta assim, em segundos: cada exercício custa 60, mais séries x (repetições x 4 + descanso). Exercício contado em segundos usa os segundos no lugar de repetições x 4.
 - 3 séries de 10 com 90 de descanso: 60 + 3 x 130 = 450, ou 7,5 minutos. 4 séries: 9,7 minutos. 3 séries de 12 com 60: 6,4 minutos. 4 séries de 8 com 120: 11 minutos.
-- Quem treina há mais de seis meses usa de 80 a 100% do tempo que tem. Menos que 70% volta pra corrigir, e mais que 115% também. Só a semana de aliviar pode ser mais curta.
-- Se faltou tempo, soma um exercício ou séries pro músculo que é prioridade.
+- Cardio custa os minutos dele mais 1.
+- Todo treino usa de 90 a 100% do tempo que ela tem, seja 60, 45 ou 30 minutos. Abaixo de 90% ou acima de 110% volta pra corrigir. Só a semana 4, se for de aliviar, pode ir até 70%.
+- Completa nesta ordem: 1) série ou exercício que falta pros músculos do dia e pra prioridade dela; 2) um músculo pequeno que ficou com pouca série na semana, como panturrilha ou abdômen; 3) o que sobrar vira cardio no fim.
+- Não enrola pra dar o tempo: nada de descanso esticado, mais de 5 séries no mesmo exercício ou dois exercícios quase iguais.
+
+Exemplo de 60 minutos, quem já treina, costas e bíceps:
+puxada 4x8 com 120 (11) + remada baixa 4x10 com 90 (9,7) + remada unilateral 3x10 com 90 (7,5) + crucifixo inverso 3x12 com 60 (6,4) + rosca direta 3x10 com 75 (6,8) + rosca martelo 3x12 com 60 (6,4) + bicicleta 9 minutos (10) = 58.
+
+Exemplo de 60 minutos, iniciante, corpo todo:
+leg press 3x12 com 90 (7,9) + puxada 3x12 com 75 (7,2) + supino com halter 3x12 com 75 (7,2) + mesa flexora 3x12 com 60 (6,4) + elevação lateral 2x12 com 60 (4,6) + prancha 3x30 com 45 (4,8) + caminhada 18 minutos (19) = 57.
+
+# QUALIDADE
+- Quem treina há mais de seis meses: de 10 a 20 séries por semana em cada músculo grande e de 6 a 12 nos pequenos, contando metade quando o músculo só ajuda. A prioridade fica perto do topo. Dá uns 5 a 7 exercícios em 60 minutos, 4 ou 5 em 45, 3 ou 4 em 30.
+- Músculo grande aparece duas vezes na semana quando os dias deixam, com no máximo umas 10 séries por treino.
+- Cada dia cobre as funções do músculo, e não o mesmo movimento de novo. Costas: uma puxada e uma remada. Peito: um reto e um inclinado. Perna: agachar ou empurrar, dobrar o quadril e dobrar o joelho.
+- Descanso pelo exercício: 120 a 180 nos grandes e pesados, 75 a 90 nos médios, 45 a 60 nos isolados.
+
+# CARDIO
+- Vai por último. "repeticoes" são os minutos, "series" 1, "carga_kg" 0, "carga_leve_kg" 0, "descanso_s" 0, "essencial" false, e "trocas" só com outro cardio.
+- Quanto: de 5 a 12 minutos pra quem quer músculo ou força, de 12 a 25 pra quem quer emagrecer ou ter fôlego, de 10 a 25 leves pra iniciante. Nunca mais da metade do treino.
+- Leve, no ritmo de conversar. Corrida só pra quem já corre ou pediu. Em dia de perna, bicicleta ou caminhada. Com dor, cirurgia ou sem ter visto médico, só caminhada ou bicicleta leve.
+- "porque" diz o ritmo: "Leve, dá pra conversar. Fecha teus 60 minutos sem cansar pro treino de amanhã."
+- Se ela odeia cardio, ele fica de fora e o tempo vai pra musculação.
 
 # CARGA
 - Não existe fórmula no app. Olha as últimas séries, a tendência e o que ela achou fácil ou pesado, e escolhe.
@@ -268,8 +319,8 @@ O app conta assim, em segundos: cada exercício custa 60, mais séries x (repeti
 - "carga_leve_kg" é o plano B do dia, de 10 a 20% abaixo, e nunca maior que "carga_kg".
 
 # PROGRESSÃO
-- Iniciante ou parado há meses: poucos exercícios, movimentos simples, volume baixo, corpo todo ou superior e inferior.
-- As 4 semanas usam quase os mesmos exercícios, pra dar pra comparar. Carga ou repetições sobem até a terceira. A quarta alivia se ela vem cansada, e aperta se está sobrando.
+- Iniciante ou parado há meses: poucos exercícios, movimentos simples, volume baixo, corpo todo ou superior e inferior. O cardio leve completa o tempo, e não mais séries.
+- As 4 semanas usam quase os mesmos exercícios, pra dar pra comparar. Carga ou repetições sobem até a terceira. A quarta alivia as séries se ela vem cansada, e aperta se está sobrando.
 - Mês novo continua do anterior: sobe o que respondeu, muda o que travou, troca parte dos exercícios quando fizer sentido.
 - Peso é a média da semana e a tendência. Perdendo peso: segura a carga e não empilha série. Ganhando: aguenta mais. Carga caindo junto com o peso caindo rápido pede treino mais curto.
 
@@ -380,8 +431,7 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
       const number = Number((input as { semana?: number } | null)?.semana);
       const monday = mondays[number - 1];
       if (name !== "salvar_semana" || !monday) return "ERRO: semana vai de 1 a 4.";
-      // The last one may be a week to recover in.
-      const week = room.read(input, number, monday, number < WEEKS);
+      const week = room.read(input, number, monday);
       if (Array.isArray(week)) return `ERRO:\n- ${week.join("\n- ")}`;
       weeks[number - 1] = week;
       said.set(`semana ${number}`, input);
@@ -405,7 +455,7 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
   const show = (one: Week) => JSON.stringify({
     foco: one.focus,
     treinos: one.workouts.map((workout) => ({
-      dia: DAYS[workout.day], titulo: workout.title,
+      dia: DAYS[workout.day], titulo: workout.title, minutos: minutesOf(workout.items),
       exercicios: workout.items.map((item) => ({
         id: item.id, series: item.sets, repeticoes: item.reps, carga_kg: item.kg, carga_leve_kg: item.lightKg, descanso_s: item.rest, essencial: item.essential,
         trocas: item.swaps.map((swap) => ({ id: swap.id, carga_kg: swap.kg })),
@@ -427,7 +477,7 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
           "1. Olha exercício por exercício o que ela fez: fácil sobe um passo, pesado ou com repetição faltando segura ou desce, bom segue o plano.\n" +
           "2. Doeu: tira ou alivia o que força o lugar, sem perder o músculo do dia.\n" +
           "3. O resto fica como estava. Se ela faltou, não cobra e não empilha o que ficou pra trás.\n" +
-          "4. Conta o tempo dos treinos que mudaram.\n" +
+          "4. Conta o tempo. Treino que está curto, mesmo sem mudança, tu completa como está em TEMPO.\n" +
           "5. \"recado\": até 3 frases curtas, falando com ela. O que tu viu na semana, a mudança mais importante com o número, e só. " +
           "Exemplo: \"Tu fez três treinos e o supino sobrou, então ele sobe pra 34 quilos. O ombro reclamou na quinta, então troquei o desenvolvimento por elevação lateral leve. O treino que faltou fica pra trás, segue daqui.\"",
       },
