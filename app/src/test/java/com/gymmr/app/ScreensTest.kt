@@ -552,7 +552,7 @@ class ScreensTest {
     fun theCoachRemembersAfterTheScreenIsClosed() {
         val known = mutableListOf<List<Exchange>>()
         val brain = object : GymBrain {
-            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSay: (String) -> Unit) = "Bora.".also { known += before }
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit) = "Bora.".also { known += before }
         }
         store.memory = Memory("another workout", listOf(Exchange("oi", "oi")))
         var open by mutableStateOf(true)
