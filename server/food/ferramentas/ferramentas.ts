@@ -441,10 +441,10 @@ const ID = { type: ["integer", "null"], description: "O id que veio de buscar_al
 const CONTAINS = list({ type: "string", enum: TAG_NAMES }, "O que tem dentro, quando alimento_id é null. [] se nada disso ou se veio da tabela");
 
 export const TOOLS: Record<string, Tool> = {
-  ler_referencia: { name: "ler_referencia", description: "Lê um arquivo de apoio da skill. Só quando a skill disser que precisa.", parameters: shape({ arquivo: text("O caminho como está na skill, tipo references/porcoes.md") }) },
-  buscar_alimento: { name: "buscar_alimento", description: "Procura na tabela brasileira (TACO). Manda todos os nomes de uma vez.", parameters: shape({ termos: list({ type: "string" }, "Um nome por alimento, com o preparo: \"peito de frango grelhado\"") }) },
+  ler_referencia: { name: "ler_referencia", description: "Lê um arquivo de apoio da skill. Só se o texto dele não estiver já nas tuas instruções.", parameters: shape({ arquivo: text("O caminho como está na skill, tipo references/porcoes.md") }) },
+  buscar_alimento: { name: "buscar_alimento", description: "Procura na tabela brasileira (TACO) e devolve, pra cada nome, os alimentos parecidos com o id, os valores por 100 g e medidas caseiras. Manda todos os nomes de uma vez, numa chamada só. Vem antes de registrar_comida e de salvar_cardapio. Se nada servir, os valores vão em valores.", parameters: shape({ termos: list({ type: "string" }, "Um nome por alimento, com o preparo: \"peito de frango grelhado\"") }) },
   registrar_comida: {
-    name: "registrar_comida", description: "Soma e anota o que a pessoa JÁ comeu. Com anotar false só faz a conta, pra comida que ela ainda não comeu ou pra comparar. Pra corrigir, manda a refeição inteira de novo com o id em substitui.",
+    name: "registrar_comida", description: "Soma e anota o que a pessoa JÁ comeu, uma refeição por chamada. Com anotar false só faz a conta, pra comida que ela ainda não comeu ou pra comparar. Pra corrigir, manda a refeição inteira de novo com o id em substitui. Devolve o total, a faixa, a maior dúvida e como tá o dia: é daí que saem os números da tua resposta.",
     parameters: shape({
       anotar: { type: "boolean", description: "true só se ela já comeu" }, fecha_o_dia: { type: "boolean", description: "true só se ela disse que foi tudo que comeu neste dia. Dia fechado conta pra tendência" },
       dia: text("AAAA-MM-DD"), refeicao: text("Café da manhã, Almoço, Lanche, Jantar, Ceia ou o nome que ela usa. Se não disse, a que combina"), substitui: { type: ["string", "null"], description: "O registro que esta versão corrige, ou null" },
@@ -454,9 +454,9 @@ export const TOOLS: Record<string, Tool> = {
       })),
     }),
   },
-  estimar_gasto: { name: "estimar_gasto", description: "Faz as contas de quanto a pessoa gasta por dia pelas fórmulas. Tu escolhe o fator.", parameters: shape({}) },
+  estimar_gasto: { name: "estimar_gasto", description: "Faz as contas de quanto a pessoa gasta por dia pelas fórmulas, com o peso, a altura e a idade do perfil. Tu escolhe o fator. Só pra quem ainda não tem umas 2 a 4 semanas de peso e comida anotada: quem tem usa calcular_tendencia. Não guarda nada.", parameters: shape({}) },
   salvar_metas: {
-    name: "salvar_metas", description: "Guarda fase, calorias e macros que tu decidiu. O app confere a soma e a segurança.",
+    name: "salvar_metas", description: "Guarda a fase, as calorias e os macros que tu decidiu, no lugar dos que tinha. O app confere a soma, o ritmo e a segurança, e recusa com o motivo. Vem antes de salvar_cardapio. Erro de conta se corrige. Recusa de saúde não se contorna.",
     parameters: shape({
       fase: { type: "string", enum: PHASES }, manutencao_kcal: int("Quanto tu acha que ela gasta"), base: { type: "string", enum: ["formula", "registro"], description: "Se o gasto veio da fórmula ou do peso com a comida anotada" },
       kcal: int("Por dia"), proteina_g: int("g"), carbo_g: int("g"), gordura_g: int("g"), fibra_g: int("g"), ritmo_kg_semana: number("Negativo pra perder"), semanas: int("Até a próxima decisão grande"),
@@ -464,7 +464,7 @@ export const TOOLS: Record<string, Tool> = {
     }),
   },
   salvar_cardapio: {
-    name: "salvar_cardapio", description: "Guarda os dias de comida. O app soma, confere com a meta e com as restrições, e diz o que falta.",
+    name: "salvar_cardapio", description: "Guarda o cardápio inteiro, no lugar do que tinha: manda todos os dias, mesmo pra mudar um item. O app soma, confere com a meta e com as restrições, e diz o que falta ou sobra. Precisa de metas salvas e dos ids de buscar_alimento.",
     parameters: shape({
       dias: list(shape({
         nome: text("Dia 1, Dia de treino, Domingo..."),
@@ -476,16 +476,16 @@ export const TOOLS: Record<string, Tool> = {
       })),
     }),
   },
-  calcular_tendencia: { name: "calcular_tendencia", description: "Faz as contas do peso e da comida anotada num período. Não decide nada.", parameters: shape({ de: text("AAAA-MM-DD"), ate: text("AAAA-MM-DD") }) },
+  calcular_tendencia: { name: "calcular_tendencia", description: "Faz as contas do peso e da comida anotada num período: a tendência por semana, a margem de erro e o gasto que sai daí. Não decide nem guarda nada. Quer de 2 a 4 semanas, e precisa de umas 4 pesagens espalhadas em mais de 10 dias.", parameters: shape({ de: text("AAAA-MM-DD"), ate: text("AAAA-MM-DD") }) },
   anotar_saude: {
-    name: "anotar_saude", description: "Guarda o que ELA contou de saúde e muda a dieta. Nunca o que tu desconfia. false quer dizer só que ela não falou nisso, e não apaga o que já tava guardado.",
+    name: "anotar_saude", description: "Guarda o que ELA contou de saúde e que muda a dieta, pra valer também nas próximas conversas. Chama antes de salvar_metas. Nunca o que tu desconfia. false quer dizer só que ela não falou nisso, e não apaga o que já tava guardado.",
     parameters: shape({
       gravidez: { type: "boolean" }, amamentacao: { type: "boolean" }, transtorno_alimentar: { type: "boolean", description: "Só se ela disse que tem ou teve" }, doenca_nos_rins: { type: "boolean" },
       remedio_pra_glicose: { type: "boolean", description: "Insulina, sulfonilureia ou gliflozina" }, outro_cuidado: { type: ["string", "null"], description: "Outra doença ou remédio da lista \"Precisa de alguém junto\", em poucas palavras, ou null" }, profissional_liberou: { type: "boolean", description: "Ela disse que o médico ou nutricionista acompanha e liberou esta dieta" },
     }),
   },
   desligar_numeros: {
-    name: "desligar_numeros", description: "Para de mostrar caloria, peso e meta, quando número pode fazer mal ou a pessoa pediu.",
+    name: "desligar_numeros", description: "Para de mostrar caloria, peso e meta no app inteiro e apaga as metas, quando número pode fazer mal ou a pessoa pediu. Só pros casos do seguranca.md. Depois dela tu continua ajudando com comida, sem número nenhum.",
     parameters: shape({ motivo: { type: "string", enum: REASONS }, recado: text("O que a pessoa vai ler, com carinho e sem susto. Até três frases") }),
   },
 };

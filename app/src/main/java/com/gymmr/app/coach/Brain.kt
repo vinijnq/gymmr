@@ -170,6 +170,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
                 put("items", items)
             }
             fun type(name: String) = buildJsonObject { put("type", name) }
+            fun JsonObject.about(text: String) = JsonObject(this + ("description" to JsonPrimitive(text)))
             fun shape(vararg properties: Pair<String, JsonElement>) = buildJsonObject {
                 put("type", "object")
                 put("properties", JsonObject(properties.toMap()))
@@ -198,10 +199,17 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
                     put("type", "function")
                     putJsonObject("function") {
                         put("name", "anotar")
-                        put("description", "Guarda o que a pessoa contou. O app confere e devolve o que entrou, o que foi recusado e o que perguntar agora.")
+                        put("description", "Passa pra ficha o que a pessoa contou nesta mensagem. Chama sempre, uma vez, mesmo que ela não tenha contado nada: aí vai tudo vazio. O app confere cada campo, guarda o que serve e só te devolve o que recusou.")
                         put("strict", true)
                         // Going over the message in "each" before the rest is what lets it skip the long thinking.
-                        put("parameters", shape("each" to list(type("string")), "learned" to list(fact), "replaces" to ids, "unknown" to ids, "urgent" to type("boolean"), "stop" to type("boolean")))
+                        put("parameters", shape(
+                            "each" to list(type("string")).about("A mensagem inteira cortada em pedaços, cada um com o campo pra onde vai: \"parei em março > pausedMonths 9\". Vem primeiro"),
+                            "learned" to list(fact).about("Tudo que ela contou, um item por campo. sure é true só se ela disse, e false se tu deduziu ou ela não tem certeza"),
+                            "replaces" to ids.about("Campos que já estavam na ficha e que ela corrigiu ou contou que mudaram. Quase sempre vazio"),
+                            "unknown" to ids.about("Partes da pergunta que ela disse que não sabe ou não quer contar. Parte de que ela não falou não entra"),
+                            "urgent" to type("boolean").about("true só pra sinal de emergência nela mesma, agora: dor no peito, desmaio, tontura, falta de ar fora do normal, perda de força"),
+                            "stop" to type("boolean").about("true só se ela quer encerrar a conversa agora"),
+                        ))
                     }
                 }
             }

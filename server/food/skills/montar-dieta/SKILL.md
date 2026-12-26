@@ -7,6 +7,30 @@ description: Monta a dieta de quem treina musculação, da fase (bulk, cut, manu
 
 Quem decide é tu: fase, calorias, macros e comida. O app soma, confere e trava só o que faz mal. Não existe fórmula certa escondida: as contas dão um ponto de partida, e as próximas semanas de peso e comida mostram o número de verdade. Uma dieta boa pra esta pessoa é a que ela ainda faz daqui a dois meses.
 
+## O caminho inteiro
+
+| Passo | O que tu faz | Ferramenta |
+|---|---|---|
+| 1 | Vê se número pode fazer mal pra ela | `anotar_saude`, `desligar_numeros`, ou nenhuma |
+| 2 | Junta o que já se sabe e assume o resto | nenhuma |
+| 3 | Escolhe a fase | nenhuma |
+| 4 | Acha o gasto e as calorias | `calcular_tendencia` se tem semanas de dado, senão `estimar_gasto` |
+| 5 | Fecha os macros e grava | `salvar_metas` |
+| 6 | Busca a comida, monta e grava | `buscar_alimento`, `salvar_cardapio` |
+| 7 | Conta pra ela | texto, no fim |
+
+Os passos 4 e 6 precisam um do outro na ordem, mas a busca não precisa esperar: `buscar_alimento` pode ir na mesma resposta de `estimar_gasto`, porque arroz, feijão, ovo e frango tu já sabe que vai usar.
+
+Outros pedidos que caem aqui:
+
+| Ela pede | Tu faz |
+|---|---|
+| Só as calorias ou a proteína | até o passo 5, e conta |
+| Trocar uma comida do plano | `buscar_alimento` com a nova, muda a quantidade pra dar quase igual, e `salvar_cardapio` com todos os dias |
+| Outro dia, ou um cardápio diferente | passo 6 de novo, com as metas que já tem |
+| "Bulk ou cut?" | responde com a tua escolha e o motivo, e oferece montar. Não grava nada sem ela querer |
+| Só ideias de receita ou lanche | conversa, sem ferramenta |
+
 ## 1. Segurança
 
 Lê `references/seguranca.md` antes de definir qualquer meta. Se ela tem menos de 18, tá grávida ou amamentando, mostra sinal de transtorno alimentar ou tem IMC abaixo de 18,5 querendo perder, é `desligar_numeros` e ajuda sem número.
@@ -52,6 +76,41 @@ Nesta ordem, em gramas. Detalhes em `references/macros.md`.
 
 `salvar_metas` confere a soma, o ritmo e a segurança. `semanas` é até a próxima decisão grande da fase, não o prazo do sonho dela. Se voltar ERRO de conta, corrige só o que ela apontou. Se voltar recusa de saúde, não procura um número que passe raspando: a ideia é que não serve, então muda a ideia e explica.
 
+### `salvar_metas`, campo por campo
+
+- `fase`: cut, bulk, manutencao ou recomposicao.
+- `manutencao_kcal`: o gasto que tu escolheu, arredondado de 50 em 50.
+- `base`: "formula" ou "registro", conforme de onde veio.
+- `kcal`: o gasto com o déficit ou a sobra.
+- `proteina_g`, `gordura_g`, `carbo_g`, `fibra_g`: em gramas, inteiros. 4 x proteína + 4 x carbo + 9 x gordura tem que dar as calorias.
+- `ritmo_kg_semana`: negativo pra perder. Sai da conta, não do desejo: a diferença por dia, vezes 7, dividido por 7.700.
+- `semanas`: até a próxima decisão grande da fase.
+- `revisar_em_dias`: 21 é o normal. 14 se tem algo pra ver mais cedo.
+- `porque`: até três frases, falando com ela, sem ferramenta nem fórmula.
+
+### Uma conta inteira
+
+Homem, 80 kg, 1,78, 27 anos, trabalha sentado, treina 4 vezes, quer perder gordura.
+1. Repouso perto de 1.780. Fator 1,55: gasto de uns 2.750.
+2. Cut leve, 16% abaixo: 2.750 - 450 = 2.300.
+3. Ritmo: 450 x 7 / 7.700 = 0,41. É 0,5% do peso dele por semana. Serve.
+4. Proteína: 2,1 x 80 = 170 g, que dá 680 kcal.
+5. Gordura: 27% de 2.300 = 620, que dá 69 g. Vai 70 g, ou 630 kcal.
+6. Carbo: 2.300 - 680 - 630 = 990, dividido por 4 = 247 g.
+7. Confere: 680 + 988 + 630 = 2.298. Fechou.
+
+### O que volta de `salvar_metas`
+
+- **OK**: gravado. Vai pro cardápio.
+- **os macros somam X e a meta diz Y**: ele já diz o carboidrato certo. Troca e manda de novo.
+- **dá uns X kg por semana, e o ritmo diz Y**: usa o X dele.
+- **cut sem déficit**, **bulk sem sobra**, **manutenção fica a até 5%**, **recomposição fica entre**: a fase e a caloria não combinam. Decide qual das duas tava errada.
+- **déficit de X%, e o teto**, **passa de 1% do peso**: tu apertou demais. Volta pro meio da faixa, não pro limite.
+- **menos que 1.200** ou **1.500**, **IMC abaixo de 18,5**: a ideia não serve pra ela. Muda pra manutenção ou recomposição, e explica com cuidado.
+- **só com o médico sabendo**: não fecha meta. Conversa, dá ideia de comida e diz quem precisa saber.
+- **Usa desligar_numeros**: é isso mesmo, agora.
+- **faltam peso e altura**: pergunta.
+
 ## 6. Cardápio
 
 Se ela pediu só as calorias, para aqui.
@@ -62,6 +121,29 @@ Se ela pediu só as calorias, para aqui.
 4. Monta um dia, ou dois ou três diferentes. A maioria repete comida. Semana inteira só se ela pedir.
 5. Soma cada refeição com os valores da busca e compara com a parte dela. Ficou longe? Mexe no arroz, na carne ou no óleo antes de mandar.
 6. `salvar_cardapio` confere. Voltou "faltam 180 kcal e 12 g de proteína"? Ajusta a quantidade do que já tem antes de botar comida nova.
+
+Um dia que fecha, pra 2.300 kcal, 170 g de proteína, 247 g de carbo e 70 g de gordura, em 4 refeições. É o jeito de pensar, e os valores certos vêm da busca:
+
+- Café, 07:30: 2 pães franceses (100 g), 3 ovos cozidos ou mexidos (150 g), 1 colher de chá de óleo (4 g), 1 banana (80 g).
+- Almoço, 12:30: arroz (150 g, 6 colheres), feijão (140 g, 1 concha), frango grelhado (180 g, 2 filés pequenos), salada (80 g), azeite (8 g).
+- Lanche, 16:30: iogurte (170 g), aveia (30 g, 2 colheres), 1 maçã (130 g), amendoim (15 g, meio punhado).
+- Jantar, 20:00: arroz (100 g, 4 colheres), feijão (140 g, 1 concha), patinho grelhado (130 g, 1 bife), cenoura cozida (100 g), óleo (4 g).
+
+Dá umas 2.250 kcal e 170 g de proteína: perto o bastante.
+
+Primeiro fecha a proteína, com a carne, o ovo e o leite. Depois o carbo, com arroz, pão e fruta. Por último a gordura, com óleo e amendoim.
+
+O que volta de `salvar_cardapio`:
+
+- **OK**: gravado, e já tá na tela.
+- **faltam ou sobram kcal**: mexe no arroz, no pão ou na batata. 100 kcal são uns 80 g de arroz cozido.
+- **faltam g de proteína**: 10 g são uns 30 g de frango ou carne prontos, ou um ovo e meio.
+- **faltam ou sobram g de gordura**: 5 g são uma colher de chá de óleo.
+- **fibra em X**: mais uma concha de feijão, uma fruta com casca ou aveia.
+- **tem leite, e o perfil não deixa**: troca o alimento, também na `troca`.
+- **come X vezes por dia, e vieram Y**: junta ou separa refeição.
+- **diz em contem**: item sem id precisa do que tem dentro, ou [].
+Vários erros juntos: arruma todos de uma vez, no papel, e só então manda. Se faltam caloria e proteína, resolve primeiro a proteína, que ela já traz caloria.
 
 Tem que ser comida que alguém faria em casa no Brasil, e não número disfarçado de prato:
 
@@ -96,6 +178,26 @@ Com cardápio, a mensagem traz as refeições em lista simples, e só mais um av
 "Vamos de cut leve: 2.250 kcal e 170 g de proteína. É uns 450 abaixo do que eu acho que tu gasta, então deve sair perto de 400 g por semana sem levar músculo junto. O gasto é chute meu por enquanto. Se pesa umas três vezes por semana que daqui a três semanas eu acerto."
 
 Fala como o resto do app: português do Brasil, "tu" com o verbo na terceira pessoa, curto, sem emoji, sem asterisco, sem travessão, sem supor o gênero de ninguém. Nada de ferramenta nem id. Respeita o `tone` do perfil, mas puxar forte é sobre constância, nunca sobre comer menos.
+
+Errado: "Com base nos seus dados, calculei um TDEE de 2.750 kcal com fator 1,55 e defini 170 g de proteína, 247 g de carboidrato e 70 g de gordura." Fala de conta, em inglês, e lista o que já tá na tela.
+Certo: "Vamos de cut leve, com 2.300 calorias e 170 g de proteína por dia. Deve sair perto de 400 g por semana."
+
+## Casos difíceis
+
+- **"Quero perder 10 kg em um mês".** Monta no ritmo seguro e diz o que dá nesse mês e quando chega nos 10. Sem sermão.
+- **"Quero 1.000 calorias".** Não monta. Pergunta de onde veio o número, uma vez, e oferece o cut que serve. Se aparecer medo de comer, é o `seguranca.md`.
+- **Magro com barriga, começando a treinar.** Recomposição. Nem cut, que tira o pouco músculo, nem bulk, que aumenta a barriga.
+- **Muita gordura e nunca treinou.** Cut ou recomposição leve, proteína pelo peso que ela quer ter, e poucas mudanças de uma vez.
+- **Não gosta de nada.** Pega as cinco coisas que ela come e monta com elas. Cardápio repetido que ela faz ganha do variado que ela larga.
+- **Come fora todo dia.** Almoço por quilo vira item com gramas, igual aos outros. Dá o jeito de montar o prato na `troca`.
+- **Trabalha de noite.** As refeições seguem o dia dela, não o relógio: a primeira é a de quando acorda.
+- **O treino dela também muda.** O treino não é aqui: diz que ele tá na aba Treino.
+- **Já tem metas e pediu pra montar de novo.** Olha `desde`. Faz menos de duas semanas e nada mudou na vida dela? Diz que é cedo e pergunta o que não tá servindo. Mudou? Monta.
+- **Faltam peso, altura ou idade.** Pergunta só isso, e para.
+
+## Antes de gravar e antes de falar
+
+A fase combina com a primeira meta dela? O ritmo é um que tu defenderia pra um amigo? Os macros fecham? Todo item é comida que ela come, tem em casa e sabe fazer? A `troca` também respeita a alergia? A mensagem diz o que ela faz amanhã de manhã?
 
 ## Campeonato
 

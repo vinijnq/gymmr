@@ -192,3 +192,16 @@ test("seguranca.md é o mesmo nas três skills, e toda referência citada existe
     for (const [, path] of (await read(`${skill}/SKILL.md`)).matchAll(/`(references\/[\w-]+\.md)`/g)) expect(await Bun.file(`${root}/${skill}/${path}`).exists()).toBe(true);
   }
 });
+
+test("as contas de exemplo de montar-dieta passam na conferência", () => {
+  const item = (alimento_id: number, gramas: number) => ({ nome: "x", alimento_id, gramas, medida: "x", valores: null, contem: [] });
+  const state = { hoje: "2027-01-04", weights: [], diary: [], fullDays: [], person: { age: 27, sex: "Male", heightCm: 178, weightKg: 80, mealsPerDay: 4 } } as unknown as State;
+  expect(run(state, "salvar_metas", {
+    fase: "cut", manutencao_kcal: 2750, base: "formula", kcal: 2300, proteina_g: 170, carbo_g: 247, gordura_g: 70, fibra_g: 30, ritmo_kg_semana: -0.41, semanas: 10, revisar_em_dias: 21, porque: "x",
+  })).toStartWith("OK");
+  const meals = [
+    [item(53, 100), item(488, 150), item(272, 4), item(182, 80)], [item(3, 150), item(561, 140), item(410, 180), item(78, 80), item(260, 8)],
+    [item(448, 170), item(7, 30), item(222, 130), item(558, 15)], [item(3, 100), item(561, 140), item(377, 130), item(109, 100), item(272, 4)],
+  ];
+  expect(run(state, "salvar_cardapio", { dias: [{ nome: "Dia 1", refeicoes: meals.map((itens) => ({ nome: "x", horario: "12:00", itens, troca: "x" })) }] })).toStartWith("OK");
+});

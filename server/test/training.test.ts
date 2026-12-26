@@ -8,6 +8,7 @@ import { addDays, type Log, type Month, NOTICE } from "../src/data";
 import { fit } from "../src/fit";
 import { exerciseNumbers, muscleWeek, oneRep } from "../src/numbers";
 import { considering } from "../src/planner";
+import { EXAMPLE_WEEK } from "../src/rules";
 import { Store } from "../src/store";
 import { fresh, MONDAY, start, steps, type Turn, world } from "./world";
 
@@ -101,6 +102,19 @@ test("every muscle counts its sets, half when it only helps, and cardio is no se
 });
 
 // --- Making a month ---
+
+test("the week that the rules show as an example is one that the app takes", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const ana = await start().as("ana");
+  const equipment = Object.fromEntries(CATALOG.flatMap((one) => one.needs).map((one) => [one, "Yes"]));
+  await ana("PUT", "/athlete", athlete({ days: ["Yes", "No", "No", "No", "No", "No", "No"], timesPerWeek: 1, trainingMonths: 24 }, equipment));
+  const example = JSON.parse(EXAMPLE_WEEK);
+  world.turns = [1, 2, 3, 4].map((semana) => [...(semana === 1 ? [HEAD] : []), ["salvar_semana", { ...example, semana }] as [string, unknown]]);
+  await steps(await ana("POST", "/month"));
+  const said = world.asked[1].messages.filter((one: any) => one.role === "tool").map((one: any) => one.content);
+  expect(said.filter((one: string) => one.includes("ERRO") || one.includes("- "))).toEqual([]);
+  expect((await state(ana)).months[0]!.weeks[0]!.workouts[0]!.items.map((one) => one.id)).toEqual(example.treinos[0].exercicios.map((one: any) => one.id));
+});
 
 test("without a gym there is no plan, and neither before seeing a doctor", async () => {
   const ana = await start().as("ana");
