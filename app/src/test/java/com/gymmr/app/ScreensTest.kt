@@ -672,7 +672,7 @@ class ScreensTest {
         openApp()
         tap("Começar")
         tap("Pular login (só no debug)")
-        compose.onNodeWithText("Agnes", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Muse Ember", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Aceito, pode seguir").assertIsDisplayed()
         snap("small-changed-notice")
         tap("Agora não")

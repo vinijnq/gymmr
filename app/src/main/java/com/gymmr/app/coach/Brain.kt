@@ -31,7 +31,7 @@ interface Brain {
      * @param checked what came of the last message, when it needs no interpreting: a tap on a control says it all.
      * @param keep hands over what the AI understood, and gets back what the app made of it. It may be called more than once.
      * @param onSay what the answer reads so far, as it is being written.
-     * @param onSaid the answer to be heard, with how to say it (see [Feeling]). It comes in one or two pieces, the first while the rest is still being written.
+     * @param onSaid the answer to be heard, with how to say it (see [Feeling]). It comes in pieces, each as soon as it is written.
      * @return the whole answer, with how to say it.
      * @throws IOException if there is no answer to be had.
      */
@@ -66,7 +66,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
             if (e !is GarbledAnswer && e.silence != Silence.Busy && (e as? AiRefused)?.why != "upstream") throw e
             val question = now.plainly().also(onSaid)
             // What was heard already cannot be taken back, so it stays on the screen too.
-            aloud.opening?.let { "${Feeling.spoken(it)} $question" } ?: question
+            "${aloud.said} $question".trim()
         }
     }
 

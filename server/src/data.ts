@@ -25,7 +25,7 @@ export type Month = { id: string; number: number; start: string; title: string; 
 const Fact = z.object({ value: z.json(), sure: z.boolean().default(true), by: z.string().max(20).default("Athlete") });
 
 /** Which notice about the AI the app shows now, the same as `NOTICE` in the app's `coach/Ai.kt`. */
-export const NOTICE = 2;
+export const NOTICE = 4;
 
 export const Athlete = z.object({
   /** The last one this person said yes to. Phones from before there was a second one do not say. */

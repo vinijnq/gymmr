@@ -73,19 +73,26 @@ No celular o token do Google só é lido. Quem confere é o servidor.
 
 ## IA
 
-Quem conversa, vê foto e monta plano é o Agnes 3.0 Flash, direto na [Agnes](https://platform.agnes-ai.com). A reserva, a voz e a transcrição passam pelo [OpenRouter](https://openrouter.ai). Tudo no grátis. Cada tarefa tem a sua variável no servidor, então trocar de modelo não mexe no código:
+Quem conversa, vê foto e monta plano é o Muse Ember 1.1, da Meta, que passa pelo [OpenRouter](https://openrouter.ai), como a voz e a transcrição. Ele é pago: US$ 0,07 por milhão de tokens de entrada e US$ 0,35 de saída. Quando não responde, ou quando o crédito acaba, entra o Agnes 3.0 Flash, grátis, direto na [Agnes](https://platform.agnes-ai.com). A voz e a transcrição são grátis. Cada tarefa tem a sua variável no servidor, então trocar de modelo não mexe no código:
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `CHAT_MODEL` | `agnes-3.0-flash` | conversa do cadastro, coach, plano do mês, revisão de domingo e dieta |
-| `VISION_MODEL` | `agnes-3.0-flash` | a mesma coisa, quando vai uma foto |
-| `FALLBACK_MODEL` | `particle-ai/particle-1:free` | responde quando um dos dois de cima não responde, ou quando falta a `AGNES_API_KEY` |
+| `CHAT_MODEL` | `meta/muse-ember-1.1` | conversa do cadastro, coach, plano do mês, revisão de domingo e dieta |
+| `VISION_MODEL` | `meta/muse-ember-1.1` | a mesma coisa, quando vai uma foto |
+| `FALLBACK_MODEL` | `agnes-3.0-flash`, ou `particle-ai/particle-1:free` sem a `AGNES_API_KEY` | responde quando um dos dois de cima não responde |
 | `LISTEN_MODEL` | `fish-audio/transcribe-2-pro:free` | escreve o que a pessoa fala |
 | `SPEECH_MODEL` | `fish-audio/s3-pro:free` | a voz do treinador |
 
-Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o servidor avisa no log quando sobe com um. Nome sem barra é da Agnes.
+Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o servidor avisa no log quando sobe com um. Nome sem barra é da Agnes. Pra voltar pro grátis, põe `agnes-3.0-flash` nas duas primeiras.
 
-**Os prompts** são escritos pra Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. O que ela ensinou:
+**O Muse Ember** pede um cuidado próprio (`isMuse` em `src/ai.ts`), tirado da documentação e **ainda sem teste com ele de verdade**:
+
+- Ele sempre pensa e recusa `effort: "none"`. Onde os outros não pensam, ele vai de `minimal`.
+- De `tool_choice`, só `auto` passou nos testes do OpenRouter. "Tem que chamar" e "só fala" vão escritos no fim da conversa.
+- O limite de saída é 65.536 tokens, porque o OpenRouter pode recusar um pedido que o crédito não cobre até o limite.
+- Vai com `data_collection: "deny"`, que deixa de fora quem guarda os dados.
+
+**Os prompts** foram escritos e medidos com a Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. O que ela ensinou:
 
 - Pensar em silêncio leva de 3 a 10 segundos numa mensagem curta, e vale a pena onde ela decide ou fala: mês, domingo, dieta, coach e a fala do cadastro. Quem pede é o app, com `think: true` em `POST /v1/chat/completions`. Passou de 12 segundos pensando (`THINK_MS` em `server/src/app.ts`), o servidor corta e pede a resposta direta.
 - Anotar o que a pessoa disse não melhora pensando: ficou mais lento e perdeu informação. No cadastro, a ferramenta `anotar` começa por `each`, a mensagem cortada em pedaços, e isso dá conta em meio segundo. Ela preenche os campos em ordem alfabética, então o nome importa.
@@ -100,18 +107,19 @@ O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa cham
 
 | Quem | Guarda? | Treina? |
 |---|---|---|
-| Agnes grátis | sim, "enquanto for necessário" | **sim**, dá pra pedir pra sair em support@agnes-ai.com |
-| Particle-1 grátis (reserva) | sim, sem prazo publicado | **sim** |
+| Muse Ember 1.1, no Google ou na Microsoft | não | não |
+| Agnes grátis (reserva) | sim, "enquanto for necessário" | **sim**, dá pra pedir pra sair em support@agnes-ai.com |
+| Particle-1 grátis (reserva sem a chave da Agnes) | sim, sem prazo publicado | **sim** |
 | Fish Audio (voz e transcrição) | sim, sem prazo publicado | não |
 | Particle-1 pago | não | não |
 
-É o que a [política da Agnes](https://wiki.agnes-ai.com/en/docs/privacy-policy) e o OpenRouter publicavam em 25/12/2026. A Agnes também diz que os planos pagos dela não treinam por padrão, e pede pra não mandar dado pessoal sensível sem autorização da pessoa.
+É o que a [política da Agnes](https://wiki.agnes-ai.com/en/docs/privacy-policy) e o OpenRouter publicavam em 25 e 26/12/2026. A Agnes também diz que os planos pagos dela não treinam por padrão, e pede pra não mandar dado pessoal sensível sem autorização da pessoa.
 
 O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`). Se os dados passarem a ir pra outro lugar, muda o texto e soma 1 no `NOTICE` do app e no de `src/data.ts`: quem já tinha aceitado vê o aviso de novo antes de usar, e até lá o servidor não ajusta a semana dela no domingo. Pra ninguém treinar com os dados, usa `particle-ai/particle-1` nas três variáveis, que é pago.
 
-**Limite do grátis.** Na Agnes, 20 pedidos por minuto na conta inteira, sem limite por dia publicado. No OpenRouter, que faz a voz e a reserva, 20 por minuto e 50 por dia, ou 1.000 por dia pra quem já comprou US$ 10 em créditos. O dia vira às 21h de Brasília. Por isso:
+**Limite do grátis.** Na Agnes, 20 pedidos por minuto na conta inteira, sem limite por dia publicado. Nos grátis do OpenRouter, que fazem a voz, 20 por minuto e 50 por dia, ou 1.000 por dia pra quem já comprou US$ 10 em créditos. O dia vira às 21h de Brasília. Por isso:
 
-- Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. Se a Agnes recusa ou não dá sinal em 20 segundos, a pergunta vai uma vez pra reserva.
+- Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. Se o modelo principal recusa ou não dá sinal em 20 segundos, a pergunta vai uma vez pra reserva.
 - Quando o limite do dia do OpenRouter acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
 - Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 4 a uns 12, e leva de 3 a 7 minutos.
 

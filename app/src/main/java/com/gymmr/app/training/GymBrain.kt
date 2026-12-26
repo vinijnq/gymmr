@@ -56,7 +56,7 @@ interface GymBrain {
     /**
      * Does what [said] asks for and then says what it did.
      *
-     * @param onSaid the answer to be heard, with how to say it. It comes in one or two pieces, the first while the rest is still being written.
+     * @param onSaid the answer to be heard, with how to say it. It comes in pieces, each as soon as it is written.
      * @param onSay what the answer reads so far, as it is being written.
      * @return the whole answer with how to say it (see [Feeling]), or null if the workout was stopped.
      * @throws IOException if there is no answer to be had. What was already changed stays changed.

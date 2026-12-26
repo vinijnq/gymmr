@@ -57,6 +57,8 @@ const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 
 export function start(changes: Record<string, string> = {}, store?: Store) {
   const config = readConfig({
     OPENROUTER_API_KEY: "key", SESSION_SECRET: "x".repeat(32), GOOGLE_WEB_CLIENT_ID: "gymmr", ALLOWED_EMAILS: "ana@example.com,bia@example.com",
+    // Only one model, so that whatever fails is not asked again somewhere else.
+    CHAT_MODEL: "particle-ai/particle-1:free", VISION_MODEL: "particle-ai/particle-1:free",
     OPENROUTER_URL: openrouter.url.origin, DATA_FILE: ":memory:", PUSH_FILE: join(mkdtempSync(join(tmpdir(), "push-")), "phones.json"), ...changes,
   });
   const app = createApp(config, new Sessions(config, keys), store, () => world.clock);

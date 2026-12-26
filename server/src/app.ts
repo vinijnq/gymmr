@@ -78,7 +78,7 @@ export const websocket: Bun.WebSocketHandler<Line> = {
 };
 
 /**
- * Stands between the app and the AI: Agnes thinks, and OpenRouter takes the rest to whoever listens and speaks. Nothing
+ * Stands between the app and the AI, which `Ai` picks, and whoever listens and speaks, by way of OpenRouter. Nothing
  * anybody says is stored or logged here, since what goes through may be about somebody's health. The bank only has our own lines.
  *
  * What is kept is under `/v1/training` and `/v1/food`: what the plans and the diet are made of, for each account.

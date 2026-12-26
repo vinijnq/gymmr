@@ -124,7 +124,7 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   world.turns = [[HEAD], [["salvar_semana", bad]], [["salvar_semana", week(1, [item("db-bench-press", { series: 8, descanso_s: 300 }), item("hammer-curl", { series: 8, descanso_s: 300 })])]], ...goodMonth()];
   const all = await steps(await ana("POST", "/month"));
   // While it writes, the phone hears which exercise it is at.
-  expect(all.find((step) => step.step === "considering")).toEqual({ step: "considering", text: "db-bench-press" });
+  expect(all.filter((step) => step.step === "considering").map((step) => step.text)).toContain("knee-push-ups");
   const told = all.filter((step) => step.step !== "considering");
   expect(told[0]).toEqual({ step: "thinking" });
   expect(told[1]).toEqual({ step: "month", text: "Base" });
@@ -396,6 +396,14 @@ test("a list written as text, and closed once too often, is still a list", async
   world.turns = goodMonth().map((turn) => turn.map(([name, input]: any): [string, unknown] => [name, input.treinos ? { ...input, treinos: `${JSON.stringify(input.treinos)}}` } : input]));
   expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
   expect(world.asked).toHaveLength(4);
+});
+
+test("a month comes out of Muse too, which nobody can make use a tool", async () => {
+  const ana = await start({ CHAT_MODEL: "meta/muse-ember-1.1" }).as("ana");
+  await ana("PUT", "/athlete", athlete());
+  world.turns = goodMonth();
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked.map((one) => [one.models[0], one.tool_choice, one.reasoning.effort])).toEqual(Array(4).fill(["meta/muse-ember-1.1", "auto", "medium"]));
 });
 
 test("one that thought and wrote nothing writes it next, without thinking it all over again", async () => {

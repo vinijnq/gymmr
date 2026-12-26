@@ -11,6 +11,8 @@ import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.toList
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -22,9 +24,15 @@ interface Voice {
     /** Returns once everything was said. Cancelling it cuts the sentence short. */
     suspend fun say(text: String, voice: CoachVoice)
 
-    /** The same, but without a sound until [turn] returns. Getting it ready does not wait. */
-    suspend fun follow(text: String, voice: CoachVoice, turn: suspend () -> Unit) {
-        turn()
+    /**
+     * Says an answer whose [pieces] are still being written, and returns once they are over and heard.
+     *
+     * @param onStart there is something to hear, and it plays when this returns.
+     */
+    suspend fun tell(pieces: ReceiveChannel<String>, voice: CoachVoice, onStart: suspend () -> Unit) {
+        val text = pieces.toList().joinToString(" ")
+        if (text.isBlank()) return
+        onStart()
         say(text, voice)
     }
 
@@ -53,7 +61,7 @@ interface Voice {
     fun forget()
 }
 
-/** Fish Audio, both ways. */
+/** The voice and the ears, by way of our server. */
 class CoachSenses(private val ai: AiApi, private val speech: Speech?) : Voice {
     @Volatile
     private var recording: AtomicBoolean? = null
@@ -64,8 +72,8 @@ class CoachSenses(private val ai: AiApi, private val speech: Speech?) : Voice {
         speech?.say(text, voice)
     }
 
-    override suspend fun follow(text: String, voice: CoachVoice, turn: suspend () -> Unit) {
-        speech?.say(text, voice, turn)
+    override suspend fun tell(pieces: ReceiveChannel<String>, voice: CoachVoice, onStart: suspend () -> Unit) {
+        speech?.tell(pieces, voice, onStart)
     }
 
     override suspend fun cue(moment: String, voice: CoachVoice, ready: Boolean) {

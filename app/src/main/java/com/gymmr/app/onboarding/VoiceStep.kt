@@ -83,8 +83,11 @@ internal fun VoiceStep(store: AthleteStore, voice: Voice?, onBack: () -> Unit, d
                         .padding(20.dp, 12.dp, 12.dp, 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(option.label, Modifier.weight(1f), Type.Title.copy(color = if (on) Colors.Black else Colors.White))
-                    IconButton(Icons.Sound, "Ouvir a voz ${option.label.lowercase()}", { hear(option) }, color = Colors.Black)
+                    Column(Modifier.weight(1f)) {
+                        Text(option.label, style = Type.Title.copy(color = if (on) Colors.Black else Colors.White))
+                        Text(option.about, style = Type.Small.copy(color = if (on) Colors.Black else Colors.Gray))
+                    }
+                    IconButton(Icons.Sound, "Ouvir a voz ${option.label}", { hear(option) }, color = Colors.Black)
                 }
             }
         }

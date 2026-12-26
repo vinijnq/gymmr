@@ -6,13 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.gymmr.app.athlete.AthleteStore
 import java.io.IOException
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the microphone is up to: taking in what is said, or waiting for it in words. */
 enum class Ear { Open, Writing }
@@ -47,8 +49,8 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
     private var speech: Job? = null
     private var listening: Job? = null
 
-    /** Waits for the first piece of an answer. */
-    private var waiting: Job? = null
+    /** An answer on its way, from before there is any sound of it. */
+    private var telling: Job? = null
 
     /** Whether what is being said is an answer, which nothing but another answer may cut short. */
     private var answering = false
@@ -56,26 +58,30 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
     /** @param text with how to say it, see [Feeling]. */
     fun say(text: String) = speak(answer = true) { it.say(text, store.voice) }
 
-    /** Says an answer while it is still being written. What is being said now goes on until the first piece is here. */
+    /** Says an answer while it is still being written. What is being said now goes on until there is a sound of it. */
     fun tell(): Telling {
         val pieces = Channel<String>(Channel.UNLIMITED)
-        waiting?.cancel()
-        waiting = scope.launch {
-            val first = pieces.receiveCatching().getOrNull() ?: return@launch
-            waiting = null
-            speak(answer = true) { voice -> inTurn(voice, first, pieces) }
+        telling?.cancel()
+        val voice = voice?.takeIf { it.speaks && !store.muted } ?: return Telling(pieces)
+        lateinit var job: Job
+        job = scope.launch(start = CoroutineStart.LAZY) {
+            // Where everything else here runs, since the sound comes from another thread.
+            val here = checkNotNull(coroutineContext[ContinuationInterceptor])
+            try {
+                voice.tell(pieces, store.voice) {
+                    withContext(here) {
+                        speech?.cancel()
+                        speech = job
+                        answering = true
+                    }
+                }
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not speak", e)
+            }
         }
+        telling = job
+        job.start()
         return Telling(pieces)
-    }
-
-    /** Each piece is fetched as soon as it is here, so that there is no gap when its turn comes. */
-    private suspend fun inTurn(voice: Voice, first: String, pieces: ReceiveChannel<String>) = coroutineScope {
-        val who = store.voice
-        var before = launch { voice.say(first, who) }
-        for (piece in pieces) {
-            val last = before
-            before = launch { voice.follow(piece, who) { last.join() } }
-        }
     }
 
     /** Fills the silence while the answer is on its way. It only speaks if it can right now, and the answer cuts it short. */
@@ -83,7 +89,7 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
 
     /** Says the server's lines for these [moments], unless there is something better to listen to. */
     fun announce(moments: List<String>) {
-        if (moments.isEmpty() || ear != null || (answering && speech?.isActive == true)) return
+        if (moments.isEmpty() || ear != null || (answering && speech?.isActive == true) || telling?.isActive == true) return
         speak(answer = false) { voice -> moments.forEach { voice.cue(it, store.voice) } }
     }
 
@@ -116,7 +122,7 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
     }
 
     fun quiet() {
-        waiting?.cancel()
+        telling?.cancel()
         speech?.cancel()
     }
 
