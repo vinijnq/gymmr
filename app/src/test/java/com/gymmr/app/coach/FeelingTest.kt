@@ -37,6 +37,22 @@ class FeelingTest {
         assertEquals("Dói quando?", Feeling.written("<b>Dói</b> <|speaker:1|>quando?</soft>"))
     }
 
+    /** Whole sentences go out as they are written, each once, and nothing that is still open. */
+    @Test
+    fun sentencesAreHandedOverAsTheyAreWritten() {
+        val whole = "[calm] Baixei pra 2.5 quilos. Dói <emphasis>antes. Ou</emphasis> depois? [curious] Me conta"
+        val pieces = mutableListOf<String>()
+        val aloud = Aloud { pieces += it }
+        whole.indices.forEach { aloud.write(whole.take(it)) }
+        assertEquals(listOf("[calm] Baixei pra 2.5 quilos.", "Dói <emphasis>antes. Ou</emphasis> depois?"), pieces)
+        aloud.finish(whole)
+        assertEquals("[curious] Me conta", pieces.last())
+        assertEquals(whole, aloud.said)
+    }
+
+    @Test
+    fun codeIsNeverHandedOver() = assertEquals(0, Feeling.settled("Boa. {\"x\": 1}. E aí?"))
+
     @Test
     fun badNewsIsAlwaysCalm() {
         assertEquals("[calm, slow, reassuring] Procura um médico.", Feeling.calm("[excited] Procura <fast>um médico</fast>."))

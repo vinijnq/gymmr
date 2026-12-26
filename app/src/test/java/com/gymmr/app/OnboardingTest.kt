@@ -595,7 +595,7 @@ class OnboardingTest {
         tap("Continuar")
         compose.onNodeWithText("Puxa forte").performScrollTo().performClick()
         tap("Continuar")
-        compose.onNodeWithText("Masculina 2").performScrollTo().performClick()
+        compose.onNodeWithText("Leandro").performScrollTo().performClick()
         snap("large-text-voice")
         tap("Continuar")
         tap("Aceito, bora conversar")
