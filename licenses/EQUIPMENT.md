@@ -7,6 +7,7 @@ Os modelos ficam em `app/src/main/assets/equipment` e as imagens em `app/src/mai
 | Halteres | [Dumbbell Rack](https://vinish-models.pages.dev/gym-equipment/dumbbell-rack.glb) |
 | Barra com anilhas | Barra e uma anilha do [Power Rack](https://vinish-models.pages.dev/gym-equipment/power-rack.glb) |
 | Banco regulável | [Adjustable Bench](https://vinish-models.pages.dev/gym-equipment/adjustable-bench.glb) |
+| Supino reto com barra | Ilustração feita pro gymmr em `art/equipment.py`, só para os cartões de exercício |
 | Rack de agachamento | [Power Rack](https://vinish-models.pages.dev/gym-equipment/power-rack.glb) |
 | Puxada alta | [Lat Pulldown](https://vinish-models.pages.dev/gym-equipment/lat-pulldown.glb) |
 | Crossover | [Cable Crossover](https://vinish-models.pages.dev/gym-equipment/cable-crossover.glb) |

@@ -413,6 +413,29 @@ def from_set(model):
     return build
 
 
+def bench_press():
+    """A flat competition bench with the loaded bar resting on its hooks."""
+    pad((0, -0.23, 0.405), (0.33, 1.32, 0.095))
+    beam((0, -0.79, 0.30), (0, 0.31, 0.30), 0.09, 0.085)
+    beam((0, -0.79, 0.06), (0, -0.79, 0.31), 0.09, 0.085)
+    beam((-0.26, -0.79, 0.055), (0.26, -0.79, 0.055))
+    beam((-0.55, 0.31, 0.30), (0.55, 0.31, 0.30), 0.09, 0.085)
+    rod((-0.68, 0.20, 1.05), (0.68, 0.20, 1.05), 0.019)
+    for s in (-1, 1):
+        x = s * 0.55
+        feet((x, 0.55), (x, -0.16), (s * 0.22, -0.79))
+        beam((x, 0.60, 0.06), (x, -0.21, 0.06), 0.09, 0.075)
+        beam((x, 0.31, 0.06), (x, 0.31, 1.19), 0.085, 0.085)
+        beam((x, -0.16, 0.085), (x, 0.31, 0.48), 0.06, 0.06)
+        box((x, 0.31, 1.19), (0.09, 0.09, 0.025), "rubber")
+        box((x, 0.22, 1.01), (0.09, 0.18, 0.045), "dark")
+        box((x, 0.14, 1.04), (0.09, 0.025, 0.07), "dark")
+        rod((s * 0.65, 0.20, 1.05), (s * 1.1, 0.20, 1.05), 0.025)
+        plate((s * 0.73, 0.20, 1.05), t=0.075, mat="dark")
+        plate((s * 0.81, 0.20, 1.05), t=0.075)
+        rod((s * 0.85, 0.20, 1.05), (s * 0.90, 0.20, 1.05), 0.048, "touch")
+
+
 def barbell():
     """The set only has it on the power rack, so it comes off and goes to the floor with a loose plate."""
     from_set("power-rack")()
@@ -433,6 +456,7 @@ EQUIPMENT = {
     "dumbbells": (from_set("dumbbell-rack"), -30, 14),
     "barbell": (barbell, -40, 18),
     "bench": (from_set("adjustable-bench"), -45, 14),
+    "bench_press": (bench_press, -36, 19),
     "rack": (from_set("power-rack"), -32, 10),
     "pull_up_bar": (pull_up_bar, -30, 6),
     "lat_pulldown": (from_set("lat-pulldown"), -40, 10),
@@ -488,7 +512,9 @@ def render(name, build, around, up):
     M = materials()
     build()
     bpy.context.view_layer.update()
-    export(name)
+    # The exercise card needs only a still. The adjustable bench has its own model in the gym.
+    if name != "bench_press":
+        export(name)
 
     graph = bpy.context.evaluated_depsgraph_get()
     corners = [

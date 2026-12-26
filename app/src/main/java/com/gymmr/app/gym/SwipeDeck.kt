@@ -2,7 +2,6 @@ package com.gymmr.app.gym
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -107,9 +104,8 @@ private fun EquipmentCard(
     val model by animateFloatAsState(if (turning) 1f else 0f, tween(if (turning) 260 else 0), label = "model")
     Column(modifier.fillMaxSize().clip(DeckShape).background(Backdrop).border(1.dp, Colors.Border, DeckShape)) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            Image(
-                painterResource(item.picture), null, Modifier.fillMaxSize().padding(18.dp).graphicsLayer { alpha = 1f - model },
-                contentScale = ContentScale.Fit,
+            EquipmentArt(
+                item.picture, Modifier.fillMaxSize().padding(18.dp).graphicsLayer { alpha = 1f - model },
             )
             if (live) {
                 ModelView(
