@@ -74,11 +74,12 @@ class AiApi(private val door: Door, private val http: OkHttpClient = Http) {
      *
      * @param choice `required` makes it call a tool and `none` keeps it to text.
      * @param parallel whether it may call several tools at once.
+     * @param think whether it thinks first, for what takes some working out. It takes a few seconds more.
      * @param onText everything written so far, and whether that is all of it.
      * @throws AiRefused if somebody said no. Asking again right away would only waste another request.
      */
     suspend fun chat(
-        messages: JsonArray, tools: JsonArray? = null, choice: String = "none", parallel: Boolean = false,
+        messages: JsonArray, tools: JsonArray? = null, choice: String = "none", parallel: Boolean = false, think: Boolean = false,
         onText: (String, Boolean) -> Unit = { _, _ -> },
     ): Reply {
         val body = buildJsonObject {
@@ -86,6 +87,7 @@ class AiApi(private val door: Door, private val http: OkHttpClient = Http) {
             tools?.let { put("tools", it) }
             put("tool_choice", choice)
             put("parallel_tool_calls", parallel)
+            if (think) put("think", true)
         }
         val text = StringBuilder()
         var calls = emptyList<ToolCall>()

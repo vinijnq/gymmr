@@ -85,10 +85,13 @@ Quem conversa, vê foto e monta plano é o Agnes 3.0 Flash, direto na [Agnes](ht
 
 Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o servidor avisa no log quando sobe com um. Nome sem barra é da Agnes.
 
-**Os prompts** são escritos pra Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. Três coisas que ela ensinou:
+**Os prompts** são escritos pra Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. O que ela ensinou:
 
-- Pensar em silêncio leva de 5 a 15 segundos numa mensagem curta. Por isso só pensa no mês, no domingo e na dieta. No cadastro, a ferramenta `anotar` começa por `each`, a mensagem cortada em pedaços, e isso dá conta em meio segundo. Ela preenche os campos em ordem alfabética, então o nome importa.
-- Lista muito grande às vezes vem como texto, com uma chave a mais no fim. `src/fit.ts` arruma.
+- Pensar em silêncio leva de 3 a 10 segundos numa mensagem curta, e vale a pena onde ela decide ou fala: mês, domingo, dieta, coach e a fala do cadastro. Quem pede é o app, com `think: true` em `POST /v1/chat/completions`. Passou de 12 segundos pensando (`THINK_MS` em `server/src/app.ts`), o servidor corta e pede a resposta direta.
+- Anotar o que a pessoa disse não melhora pensando: ficou mais lento e perdeu informação. No cadastro, a ferramenta `anotar` começa por `each`, a mensagem cortada em pedaços, e isso dá conta em meio segundo. Ela preenche os campos em ordem alfabética, então o nome importa.
+- Lista muito grande às vezes vem como texto, com os colchetes errados no fim. `src/fit.ts` arruma.
+- Às vezes ela pensa até acabar e não escreve nada, ou repete a mesma chamada sem parar. `src/ai.ts` corta a repetição e pede pra escrever o que já pensou.
+- Regra sozinha não basta pra carga: ela acerta com a conta passo a passo e exemplos resolvidos (seção CARGA nos dois prompts).
 - Sem exemplo de frase certa e errada, ela inventa palavra e ditado.
 
 O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas pro S3 Pro (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`).
@@ -110,7 +113,7 @@ O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`). Se os dados pas
 
 - Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. Se a Agnes recusa ou não dá sinal em 20 segundos, a pergunta vai uma vez pra reserva.
 - Quando o limite do dia do OpenRouter acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
-- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 1 a 5, e leva uns 2 ou 3 minutos.
+- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 4 a uns 12, e leva de 3 a 7 minutos.
 
 O app só fala com o nosso servidor, configurado no `local.properties`:
 
@@ -154,7 +157,9 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
 
-- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling: `definir_mes` e um `salvar_semana` por semana, de preferência na mesma resposta. O servidor recusa o que não vale e diz por quê, e a IA corrige. No Particle-1 grátis leva de 6 a 10 minutos (ele escreve uns 50 tokens por segundo), e nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício. Se a IA parar no meio, o que já deu certo fica na memória do servidor, e pedir de novo no mesmo dia continua dali.
+- **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling, **uma semana por pedido**: `definir_mes` e a semana 1, depois a 2, a 3 e a 4, cada uma com as anteriores na frente. Num pedido só, ela copiava a semana 1 ou subia a carga em saltos. O servidor recusa o que não vale e diz por quê, e a IA corrige. Nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício. Se a IA parar no meio, o que já deu certo fica na memória do servidor, e pedir de novo no mesmo dia continua dali.
+- **Jeito de treinar**: a pessoa diz se prefere poucas ou muitas séries (`volume`) e carga pesada ou leve (`repStyle`), no cadastro, na conversa ou no perfil. A IA monta séries, repetições e descanso por aí. Dor e pouco tempo de treino valem mais que o gosto.
+- **O que volta pra IA corrigir na semana**: músculo grande com menos de 5 ou mais de 28 séries, e halteres que somados passam muito da barra no mesmo movimento (`Room.uneven` e `Room.mismatched`).
 - **Domingo, às 20h de quem treina** (`server/src/coach.ts`): lê a semana (feito, falta, dor, o que mudou na hora) e ajusta a próxima. Na quarta semana fecha o mês, diz o que cada músculo evoluiu e monta o seguinte. Quem passa 14 dias sem treinar não gasta nada.
 - **Catálogo fechado** (`server/catalog/`): a IA só escolhe por id. O servidor e o app leem os mesmos dois arquivos, e os dois conferem se o exercício existe, se a academia tem o aparelho e se ele respeita dores e movimentos evitados. `server/test/limits.json` garante que as duas versões da regra dão o mesmo resultado.
 - **O treino usa o tempo da pessoa**: de 90 a 100% dele, com a conta em `minutesOf` (`numbers.ts`). Abaixo de 90% ou acima de 110% volta pra IA com quantos minutos faltam ou sobram. A quarta semana, se for de aliviar, vai até 70%. Primeiro vêm as séries que faltam, e o resto vira cardio no fim. Quem odeia cardio fica sem ele.
@@ -227,7 +232,7 @@ Os valores são da **TACO, Tabela Brasileira de Composição de Alimentos, 4ª e
 - `athlete/Field.kt` é a lista de tudo que o app quer saber. Cada campo tem um tipo, e dele saem a validação, o que a IA pode preencher, o controle na tela e o texto do resumo. **Pra perguntar algo novo, basta somar um campo.**
 - `athlete/Profile.kt` guarda as respostas, o que é palpite e o que a pessoa pulou. Um palpite da IA nunca troca o que a pessoa disse.
 - `gym/Gym.kt` é a academia, separada do perfil. "Não sei" conta como não ter.
-- O cadastro são telas curtas (`onboarding/`), e quais aparecem depende das respostas (`Stage.fits`): quem nunca treinou não vê cargas nem exercícios, e peso alvo só aparece pra quem quer mudar o seu e tem pra onde ir com saúde.
+- O cadastro são telas curtas (`onboarding/`), e quais aparecem depende das respostas (`Stage.fits`): quem nunca treinou não vê cargas, exercícios nem o jeito de treinar, e peso alvo só aparece pra quem quer mudar o seu e tem pra onde ir com saúde.
 - `coach/Hunch.kt` acha no perfil o que um bom treinador puxaria: uma dor sem explicação, foco num músculo e ódio do exercício dele, muitos treinos pra quem está começando. **É o código que escolhe o próximo assunto, e a IA que conversa.** Coisas próximas viram uma pergunta só.
 - Tudo fica no celular, separado por conta. Quem monta o treino aceita guardar uma parte no servidor (ver [Dados no servidor](#dados-no-servidor)). "Apagar meus dados" está no menu da conta e vale pros dois.
 - Dor no peito, tontura e parecidos mostram um aviso fixo pra procurar um médico (`Alarm`, em `coach/Conversation.kt`), com ou sem IA. No boneco da dor tem um botão pra isso também, e tocar no peito já liga ele.
@@ -242,7 +247,7 @@ Cada resposta da pessoa passa por um laço (`coach/Brain.kt` e `coach/Coach.kt`)
 2. O app confere cada valor (`Profile.take`) e devolve o que guardou, o que recusou e por quê, e o que perguntar agora. Se algo foi recusado, a IA tem uma chance de corrigir.
 3. Só então ela fala, sabendo o que entrou.
 
-- **Demora e cota:** são dois pedidos, um depois do outro. A anotação pensa em `low` e a fala não pensa, pra primeira palavra sair logo. Botões, "Pular" e um "não" solto não precisam de anotação, então gastam um só.
+- **Demora e cota:** são dois pedidos, um depois do outro. A anotação não pensa e leva um ou dois segundos. A fala pensa antes, e tudo leva uns 10. Botões, "Pular" e um "não" solto não precisam de anotação, então gastam um só.
 - **Se a fala falhar,** a anotação já está guardada, e o app faz a pergunta com as palavras dele em vez de gastar outro pedido.
 - **Fim:** quem decide é o app. A conversa acaba quando `plan` (em `coach/Hunch.kt`) não tem mais nada, ou quando a pessoa pede pra parar. O que faltou aparece no topo do resumo e dá pra completar ali.
 - **Pergunta sem resposta:** volta uma vez, sozinha e com outras palavras. Depois fica pro resumo.

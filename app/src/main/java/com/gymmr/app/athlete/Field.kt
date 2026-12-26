@@ -44,6 +44,20 @@ enum class Split(override val label: String) : Option {
     AB("AB"), ABC("ABC"), ABCD("ABCD"), ABCDE("ABCDE"),
 }
 
+/** How many sets somebody likes to do. The server reads the names, see `server/src/planner.ts`. */
+enum class Volume(override val label: String, val means: String) : Option {
+    Low("Poucas", "Menos séries, todas bem puxadas."),
+    Medium("Na média", "O tanto que a tua meta pedir."),
+    High("Muitas", "Mais séries e mais exercícios."),
+}
+
+/** Whether they would rather lift more or lift it more times. The server reads these names too. */
+enum class RepStyle(override val label: String, val means: String) : Option {
+    Light("Leve", "Carga menor, de 12 a 20 repetições."),
+    Mixed("Média", "Um pouco de cada, de 6 a 12 repetições."),
+    Heavy("Pesada", "Carga lá em cima, de 4 a 6 repetições."),
+}
+
 enum class TimeOfDay(override val label: String) : Option {
     EarlyMorning("Bem cedo"), Morning("De manhã"), Midday("Na hora do almoço"), Afternoon("De tarde"), Night("De noite"), Varies("Varia"),
 }
@@ -131,6 +145,14 @@ object Fields {
     val PastSplit = Field("split", Topic.Experience, "Divisão que já fez", Choice(Split.entries), "Que divisão de treino tu já seguiu?")
     val Worked = Field("worked", Topic.Experience, "O que funcionou", Words("Nada em especial"), "O que já deu certo nos teus treinos?")
     val DidNotWork = Field("didNotWork", Topic.Experience, "O que não funcionou", Words("Nada em especial"), "E o que não deu certo?")
+    val HowMuch = Field(
+        "volume", Topic.Taste, "Séries que prefere", Choice(Volume.entries), "Tu gosta de treino com poucas ou muitas séries?",
+        "Low é pouca série bem puxada, High é bastante série. Disse que tanto faz é Medium.",
+    )
+    val HowHeavy = Field(
+        "repStyle", Topic.Taste, "Carga que prefere", Choice(RepStyle.entries), "Tu prefere carga pesada com poucas repetições, ou leve com muitas?",
+        "Heavy é carga alta e pouca repetição, Light é o contrário. Disse que tanto faz é Mixed. É gosto de agora, não o que já fez.",
+    )
     val Loves = Field("loves", Topic.Taste, "Exercícios que ama", Words("Nenhum em especial"), "Que exercício tu ama fazer?")
     val Hates = Field("hates", Topic.Taste, "Exercícios que odeia", Words("Nenhum"), "E qual tu odeia?")
     val Priority = Field("priorityMuscles", Topic.Taste, "Prioridade", Choices(Muscle.entries, max = 3), "Que músculo tu quer priorizar? Escolhe até três.")
@@ -168,7 +190,7 @@ object Fields {
     val Quick: List<Field<*>> = listOf(Goals, Age, SexField, Weight, Height, Days, TimesPerWeek)
     val Chat: List<Field<*>> = listOf(
         Experience, Paused, Injuries, Avoids, Minutes, Time, CurrentLifts, CoachTone,
-        Clear, Priority, TargetWeight, TargetDate, Surgeries, Loves, Hates, Work, Sleep, Sports,
+        Clear, Priority, TargetWeight, TargetDate, Surgeries, HowMuch, HowHeavy, Loves, Hates, Work, Sleep, Sports,
         Allergies, Meals, WillNotEat, Cooking, FoodBudget, WhyNow, QuitBefore, PastSplit, Worked, DidNotWork,
     )
     val Health: List<Field<*>> = listOf(Pregnant, Conditions, Medicines, EatingField, HealthNote, DietCleared)

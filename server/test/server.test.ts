@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
-import { Ai } from "../src/ai";
+import { Ai, forPhone } from "../src/ai";
 import { createApp } from "../src/app";
 import { type Config, paid, readConfig } from "../src/config";
 import { Quota } from "../src/quota";
@@ -14,6 +14,8 @@ type Chunk = Record<string, unknown>;
 let seen: Seen[] = [];
 /** What OpenRouter says to each request, in order. Then it says "oi" to everything. */
 let answers: (Chunk[] | { status: number; headers?: Record<string, string> })[] = [];
+/** How many milliseconds the next answer takes to start. Only that one. */
+let hold = 0;
 
 const says = (...pieces: string[]): Chunk[] => pieces.map((content) => ({ choices: [{ delta: { content } }] }));
 const calls = (...all: [name: string, input: string][]): Chunk[] => all.map(([name, input], index) => ({
@@ -26,6 +28,9 @@ const openrouter = Bun.serve({
   async fetch(request) {
     const { pathname } = new URL(request.url);
     seen.push({ path: pathname, key: request.headers.get("authorization"), body: await request.json() });
+    const wait = hold;
+    hold = 0;
+    if (wait) await Bun.sleep(wait);
     const answer = answers.shift() ?? says("o", "i");
     if (!Array.isArray(answer)) return new Response("secret details", answer);
     if (pathname.endsWith("/transcriptions")) return Response.json(answer[0]);
@@ -223,6 +228,28 @@ test("a call comes whole, put right where it can be, and without the thinking", 
   expect(got).toHaveLength(2);
   expect(JSON.parse(got[0]!).choices[0].delta.tool_calls).toEqual([{ index: 0, id: "x", type: "function", function: { name: "anotar", arguments: '{"idade":28,"dores":["Joelho"]}' } }]);
   expect(seen).toHaveLength(1);
+});
+
+test("a call made over and over counts once, and the rest is not waited for", async () => {
+  const again = (index: number) => ({ choices: [{ delta: { tool_calls: [{ index, id: `c${index}`, function: { name: "anotar", arguments: '{"idade":28,"dores":[]}' } }] } }] });
+  answers = [Array.from({ length: 200 }, (_, index) => again(index))];
+  const got = await lines(await ask({ ...notes, parallel_tool_calls: true }));
+  expect(JSON.parse(got[0]!).choices[0].delta.tool_calls).toHaveLength(1);
+});
+
+test("the coach thinks first when it is asked to, but not for longer than somebody can wait", async () => {
+  await ask({ ...chat, think: true });
+  expect(seen[0]!.body.reasoning).toEqual({ effort: "medium" });
+
+  // The first one is still thinking when its time is up.
+  seen = [];
+  hold = 300;
+  const said: string[] = [];
+  answers = [says("na hora"), says("tarde demais")];
+  const done = await forPhone(new Ai(readConfig(env)), [{ role: "user", content: "oi" }], [], { effort: "medium", choice: "none", signal: AbortSignal.timeout(5_000), patience: 50 });
+  await done((text) => said.push(text));
+  expect(said.join("")).toBe("na hora");
+  expect(seen.map((one) => one.body.reasoning.effort)).toEqual(["medium", "none"]);
 });
 
 test("a call that does not fit goes back once, saying what is wrong, and never twice", async () => {

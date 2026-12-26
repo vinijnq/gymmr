@@ -77,7 +77,7 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         val most = maxOf(block.kg * 1.25, block.kg + 5, block.planned.kg)
         when {
             exercise.load == Load.Body -> session.no("${exercise.name} é com o peso do corpo, não tem carga pra mudar. Muda as repetições ou troca.")
-            kg < 0 || kg > most -> session.no("${kilos(kg)} é demais de uma vez. O máximo agora é ${kilos(most)}.")
+            kg < 0 || kg > most -> session.no("${kilos(kg)} é demais de uma vez, e nem ${kilos(most)} é pra qualquer um. Sobe um ou dois passos, pelo que ela fez na última série.")
             kg == block.kg -> session.no("${exercise.name} já está com ${kilos(kg)}.")
             else -> did(session.load(block, kg, "${exercise.name}: ${kilos(block.kg)} → ${kilos(kg)}"))
         }

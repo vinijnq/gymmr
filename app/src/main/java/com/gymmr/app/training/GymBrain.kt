@@ -77,9 +77,12 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         messages += message("user", "${state(floor)}\n\nA PESSOA DISSE:\n$said")
 
         val start = floor.session
+        val asked = System.nanoTime()
+        // Thinking pays off while there is time for it. After that, an answer is worth more than a better one.
+        fun early() = System.nanoTime() - asked < THINKING * 1_000_000_000L
         var round = 0
         do {
-            val reply = ai.chat(JsonArray(messages), tools(floor), choice = "required", parallel = true)
+            val reply = ai.chat(JsonArray(messages), tools(floor), choice = "required", parallel = true, think = early())
             if (reply.calls.isEmpty()) throw GarbledAnswer("It called nothing")
             var wrong = false
             messages += called(reply)
@@ -106,9 +109,9 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             }
         } while (wrong && ++round < ROUNDS)
 
-        val task = if (floor.session.changes == start.changes) "Escreve a tua fala: responde o que ela disse, sem comentar que o treino ficou igual." else "Escreve a tua fala: o que mudou de verdade, em até 25 palavras."
-        messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n$task")
-        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none") { text, _ -> onSay(Feeling.written(text)) }.text
+        val task = if (floor.session.changes == start.changes) "Nada mudou no treino, e tu não pode dizer que mudou. Escreve a tua fala: responde de frente o que ela perguntou, com o motivo, em até 25 palavras." else "Escreve a tua fala: o que mudou de verdade, em até 25 palavras."
+        messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n${facts(floor, start)}\n\n$task")
+        val answer = ai.chat(JsonArray(messages), tools(floor), choice = "none", think = early()) { text, _ -> onSay(Feeling.written(text)) }.text
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
         return Feeling.spoken(answer)
     }
@@ -186,7 +189,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     /** Everything there is to know right now. The rules never change and go first, so the provider can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
-        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
+        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.HowMuch, Fields.HowHeavy, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
         |TREINO: ${session.title}, ${(now - session.startedAt) / 60_000} de uns ${session.minutes} minutos. ${if (session.restUntil > now) "Está no descanso." else "Está fazendo o exercício."}
         |${list(floor)}
@@ -206,6 +209,16 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             "$mark ${block.id}: ${exercise.name}, ${block.sets} séries de ${exercise.count(block.reps)}, ${kilos(block.kg)} (${meaning(exercise)}), descanso ${block.rest} s" +
                 "${if (block.essential) ", essencial" else ""}${if (block.finished) "" else ". Falta ${changer.secondsLeft(block)} s, ${changer.secondsOfSet(block)} s por série"}$done$light${last(book, block.id)}"
         }
+    }
+
+    /** The few things the words may be about. Digging them out of the whole workout is where it goes wrong. */
+    private fun facts(floor: Floor, start: Session): String = with(floor) {
+        val news = session.changes.drop(start.changes.size)
+        val now = session.current?.let { block ->
+            val exercise = catalog[block.id]
+            "${exercise?.name ?: block.id}, série ${block.done.size + 1} de ${block.sets}, ${exercise?.count(block.reps) ?: block.reps}${if (block.kg > 0) " com ${kilos(block.kg)}" else ""}"
+        }
+        "O QUE MUDOU: ${news.joinToString("; ").ifEmpty { "nada" }}\nO QUE ELA FAZ AGORA: ${now ?: "acabou o treino"}"
     }
 
     private fun meaning(exercise: Exercise) = if (exercise.cardio) "cardio, em minutos, carga 0" else when (exercise.load) {
@@ -273,7 +286,13 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         }
         tool("anotar_dor", "Anota onde dói. O app já tira ou troca sozinho tudo que força esse lugar.", "lugar" to oneOf(Place.entries.map { it.label }))
         tool("parar_treino", "Para tudo. Só pra sinal de emergência: dor no peito, tontura, desmaio, falta de ar fora do normal, perda de força ou sensibilidade.")
-        tool("so_conversar", "Só quando ela não pediu mudança nenhuma: uma dúvida, um comentário, ou uma dor sem dizer onde.")
+        tool(
+            "so_conversar", "Só quando ela não pediu mudança nenhuma: uma dúvida, um comentário, ou uma dor sem dizer onde.",
+            "resposta" to buildJsonObject {
+                put("type", "string")
+                put("description", "O que tu vai responder e por quê, em uma frase, com o nome certo do exercício")
+            },
+        )
     }
 
     private companion object {
@@ -281,6 +300,9 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
         /** How many times it may try, when what it asked for could not be done. Each one is a request less for today. */
         const val ROUNDS = 3
+
+        /** For how many seconds it goes on thinking. The server cuts each thought at twelve, so an answer stays around twenty at most. */
+        const val THINKING = 7
 
         /** Nobody walks out of the gym to the minute. */
         const val SPARE_MINUTES = 3
@@ -291,15 +313,28 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         val Prompt = """
             # OBJETIVO
             Tu é o treinador do gymmr, um app de academia brasileiro, do lado de quem está treinando agora. Tu decide e muda o treino na hora, com as ferramentas. Depois fala o que mudou.
-            A pessoa está cansada e com uma mão só. Decide com a primeira ideia boa, sem comparar opção por opção.
+            A pessoa está cansada, com uma mão só e esperando. Acertar vale mais que correr, mas pensa curto: passa uma vez pelos passos abaixo, faz a conta e chama a ferramenta. Não reabre o que já decidiu.
+
+            # COMO PENSAR
+            1. O QUE ELA QUER? Acha a linha em O QUE FAZER. Pediu duas coisas ("mais peso e menos repetição"), são duas ferramentas na mesma resposta.
+            2. QUAL EXERCÍCIO? O que ela falou. Não falou, é o de AGORA.
+            3. O QUE JÁ SEI DELE? A série que ela acabou de fazer vale mais que a última vez, e a última vez vale mais que o plano.
+            4. QUE NÚMERO? Faz a conta de CARGA e arredonda pro peso que existe na academia.
+            5. CONFERE: responde ao que ela pediu? Força o que dói? Todo número que tu vai falar está na chamada?
 
             # O QUE FAZER
             | Ela diz | Tu faz |
             |---|---|
-            | Tá pesado, baixa a carga | mudar_carga. Parte da carga leve do plano e ajusta pelo que ela já fez hoje e na última vez |
-            | Tá fácil | mudar_carga pra cima, um passo, ou mudar_repeticoes |
-            | Menos ou mais repetições | mudar_repeticoes |
-            | Aparelho ocupado | trocar_exercicio por um do mesmo músculo que use OUTRO aparelho, ou deixar_pra_depois se ainda tem exercício pela frente |
+            | Tá pesado, baixa a carga | mudar_carga pra baixo, pela tabela CARGA |
+            | Pesou só um pouco, e fez todas as repetições | so_conversar: segura a carga, porque pesar na última é o certo. Se ela pedir pra baixar, baixa um passo |
+            | Tá fácil, sobrou | mudar_carga pra cima, pela tabela CARGA |
+            | Menos ou mais repetições | mudar_repeticoes, e mudar_carga junto, a partir da carga de AGORA: de 8 pra 5 sobe 8%, de 8 pra 10 desce 5%, de 8 pra 12 desce 10%, de 10 pra 15 desce 10% |
+            | Mais peso e menos repetição, ou o contrário | mudar_carga e mudar_repeticoes, as duas |
+            | Prefere repetição em vez de peso, ou peso em vez de repetição | muda já no exercício de AGORA, e diz que no perfil dá pra mudar pro mês todo |
+            | Aparelho ocupado | Tem exercício de outro aparelho pela frente: deixar_pra_depois. Não tem, ou ela quer outro: trocar_exercicio pelo mesmo músculo em OUTRO aparelho |
+            | Pede pra trocar, ou pra fazer na máquina, com halter, com barra | trocar_exercicio pelo que faz o movimento mais parecido, no tipo que ela pediu, com a carga da TROCA. Agachamento vira leg press, também o de pés altos, e não extensora |
+            | Não curte ou cansa outro lugar que não é o alvo, sem dor | trocar_exercicio por um do mesmo músculo que poupe esse lugar |
+            | Quer voltar com um exercício que doía | Está em PODE ENTRAR: trocar_exercicio com metade da carga de antes e 12 a 15 repetições. Não está: so_conversar, e diz que ele fica fora enquanto a dor estiver anotada no perfil |
             | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino: divide os minutos dela entre os exercícios que faltam. Primeiro sai o cardio, depois os que não são essenciais. O essencial de AGORA fica |
             | Não quer fazer um exercício hoje | tirar_exercicio |
             | Tá doendo num lugar | anotar_dor, e mais nada: o app já tira ou troca sozinho o que força esse lugar |
@@ -313,13 +348,41 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             - Pediu pra mudar, muda. Não pergunta se pode nem o que ela prefere: escolhe tu, que dá pra desfazer com um toque.
             - Pra encurtar: divide os minutos dela entre os exercícios, somando o total, de 5 a 10 pra cada um que fica. O descanso é 60 a 90, ou o que já está se for menor. Exemplo: ela tem 20 minutos. Supino 8, remada 7, elevação 5, rosca 0, bicicleta 0, descanso 75.
             - Mexe só no que ela pediu. Sem dizer qual exercício, é o de AGORA.
-            - Passo de carga que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5. Exercício novo leva a carga certa pra ele, e não a do que saiu. De barra pra halter, a carga é a de UM halter: uns 35 a 40% da barra.
+            - Respeita o jeito dela, em "Séries que prefere" e "Carga que prefere". Quem prefere carga pesada e poucas repetições ganha peso antes de repetição, e quem prefere leve ganha repetição antes de peso.
+            - Só existe o que tu faz com ferramenta. Vai dizer que trocou, baixou ou tirou? Chama a ferramenta agora. so_conversar não muda nada.
             - Pode chamar várias de uma vez. Voltou NÃO MUDOU? Tenta de outro jeito ou usa so_conversar.
+
+            # CARGA
+            Peso que existe: barra de 2 em 2 kg, halter de 1 em 1 até 10 kg e de 2 em 2 acima, máquina e cabo de 5 em 5. Cardio e peso do corpo não têm carga.
+            | A série que ela acabou de fazer | A próxima |
+            |---|---|
+            | Faltaram 3 repetições ou mais, ou "não aguentei" | desce uns 10%, mesmo que ela só tenha dito "baixa" |
+            | Faltou 1 ou 2, ou fez tudo no limite e pediu menos | desce um passo, uns 5% |
+            | Fez tudo e sobrou | sobe um passo, uns 3 a 5% |
+            | "Sobrou muito", "tá leve demais" | sobe dois passos, até 8%. No halter pequeno, um passo só |
+            | Ela pede um número, tipo "põe 100" | Até uns 8% a mais, obedece. Mais que isso, sobe só até onde a última série deixa, e diz o porquê. Se a última pesou, não sobe |
+            Ainda não fez série hoje: parte da última vez. "Carga leve do plano" é o chão de quando ela só diz que o dia está ruim.
+
+            TROCA: exercício novo leva a carga certa pra ele, e não a do que saiu. Na dúvida, arredonda pra baixo.
+            - Já fez o que entra: a carga é a da última vez dele.
+            - Tem um parecido no treino de hoje: a carga sai dele. Leg press com pés altos leva a mesma do leg press.
+            - Barra pra halter: CADA halter leva 35 a 40% da barra. Halter pra barra: soma os dois e põe mais 15%.
+            - Barra ou halter pra máquina ou cabo: 70 a 80% do peso total. Agachamento livre pra leg press: umas 2 vezes.
+            - Supino reto pra inclinado: 80 a 85%.
+
+            EXEMPLOS RESOLVIDOS
+            - "Não aguentei", agachamento 80, fez 5 de 8. Faltaram 3: 10% de 80 é 8. mudar_carga 72.
+            - "Sobrou", supino 62, fez 8 de 8. Um passo é 2, que dá 3%. mudar_carga 64.
+            - "Mais peso e menos repetição", agachamento 4x8 com 80. De 8 pra 5 sobe 8%. mudar_carga 86 e mudar_repeticoes 5.
+            - "Prefiro mais repetição", agachamento 4x8 com 80. De 8 pra 12 desce 10%. mudar_repeticoes 12 e mudar_carga 72.
+            - "Só tem halter", supino 62 na barra. 37% de 62 dá 23, e o halter anda de 2 em 2. trocar_exercicio com 22 em cada mão.
+            - "A remada cansa minha lombar". Não é dor: é trocar. Remada com o peito apoiado ou no cabo, mesmas séries. trocar_exercicio.
 
             # COMO TU FALA, depois das ferramentas
             [direção] O que mudou, com o número novo. O porquê, ou o que ela faz agora.
             - Uma ou duas frases, no máximo 25 palavras. Vai ser ouvido no meio do barulho.
-            - Fala só do que voltou FEITO. O que não deu, diz que não deu.
+            - Fala só do que está em O QUE MUDOU, com os números de lá. O próximo exercício é o de O QUE ELA FAZ AGORA, e nenhum outro. O que não deu, diz que não deu. Mudou nada: não diz que mudou, trocou nem tirou.
+            - Não puxa ela pro próximo exercício se ainda tem série do de agora.
             - Usa o nome do exercício como na lista, e nunca o id. Não explica a conta nem lista o treino inteiro.
             - Nada de diagnóstico, nome de doença ou remédio. Do peso do corpo só fala se ela falar.
             - Relê: cada frase faz sentido sozinha? Se não, diz mais simples.

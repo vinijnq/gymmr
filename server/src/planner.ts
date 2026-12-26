@@ -154,8 +154,27 @@ class Room {
     for (const [id, all] of loads) {
       if (Math.max(...all) > Math.min(...all) * 2) wrong.push(`${id}: está com ${all.join("kg num dia e ")}kg no outro. Confere qual é a certa`);
     }
+    wrong.push(...this.uneven(workouts, number), ...mismatched(workouts, this.best));
     if (wrong.length) return [...new Set(wrong)].slice(0, 200);
     return { number, start: monday, focus: foco, workouts: workouts.sort((a, b) => a.day - b.day) };
+  }
+
+  /** The muscles a week forgets or overdoes. How many sets each one gets is up to the AI, but adding them up is not what it is good at. */
+  private uneven(workouts: Workout[], number: number): string[] {
+    const sets = new Map<string, number>();
+    for (const item of workouts.flatMap((one) => one.items)) {
+      const one = exercise(item.id);
+      if (!one || one.cardio) continue;
+      for (const [muscles, share] of [[one.main, 1], [one.helps, 0.5]] as const) for (const muscle of muscles) sets.set(muscle, (sets.get(muscle) ?? 0) + item.sets * share);
+    }
+    const name = (muscle: string) => MUSCLE_NAMES[muscle as keyof typeof MUSCLE_NAMES];
+    const over = [...sets].filter(([, count]) => count > MOST_SETS)
+      .map(([muscle, count]) => `${name(muscle)}: ${count} séries na semana é demais, contando metade quando só ajuda. Passa de ${MOST_SETS}: tira de onde sobra`);
+    // An easy week, little time or a beginner may well leave something out.
+    if (number === WEEKS || !this.trained || workouts.length * this.week.minutes < 150) return over;
+    const under = BIG.filter((muscle) => (sets.get(muscle) ?? 0) < LEAST_SETS && this.allowed.filter((one) => one.main.includes(muscle)).length > 1)
+      .map((muscle) => `${name(muscle)}: só ${sets.get(muscle) ?? 0} séries na semana inteira. Dá pelo menos ${LEAST_SETS}, tirando de quem tem mais ou do cardio`);
+    return [...over, ...under];
   }
 
   /** What the AI needs to know, with the parts that change the least first. */
@@ -183,6 +202,26 @@ class Room {
   }
 }
 
+/** The muscles nobody who trains leaves behind, and how many sets a week can be before it is plainly wrong. */
+const BIG = ["Chest", "Back", "Quads", "Hamstrings"] as const;
+const LEAST_SETS = 5;
+const MOST_SETS = 28;
+
+/** Dumbbells heavier, in both hands, than the bar in the same movement. It happens when a load is worked out for the two together. */
+function mismatched(workouts: Workout[], best: Map<string, number>): string[] {
+  const items = workouts.flatMap((one) => one.items);
+  const worth = (item: Item) => item.kg * (1 + Math.min(item.reps, 15) / 30);
+  return items.flatMap((hand) => {
+    const one = exercise(hand.id);
+    if (one?.load !== "each" || best.has(hand.id)) return [];
+    const bar = items.find((item) => {
+      const other = exercise(item.id);
+      return other?.load === "total" && other.moves[0] === one.moves[0] && other.main[0] === one.main[0] && worth(hand) * 2 > worth(item) * MOST_OF_A_BAR;
+    });
+    return bar ? [`${hand.id}: ${hand.kg}kg em CADA mão não combina com ${bar.id} de ${bar.kg}kg na barra. Cada halter leva de 35 a 40% da barra`] : [];
+  });
+}
+
 const LOADS: Record<Exercise["load"], string> = {
   total: "kg na barra, com a barra (20kg)", each: "kg em cada mão", one: "kg de um halter só", stack: "kg na placa do aparelho",
   added: "kg a mais que o corpo, 0 pra nenhum", body: "sem carga, manda 0",
@@ -196,6 +235,7 @@ const line = (one: Exercise) => one.cardio
 const USEFUL = [
   "goals", "age", "sex", "heightCm", "targetWeightKg", "targetMonth", "trainingMonths", "pausedMonths", "injuries", "surgeries", "avoids",
   "clearance", "priorityMuscles", "loves", "hates", "split", "worked", "didNotWork", "sleepHours", "sports", "job", "whyNow", "quitBefore", "tone",
+  "volume", "repStyle",
 ];
 
 /** What says something about somebody's weight, even without saying how much it is. */
@@ -221,6 +261,9 @@ const evolutionWords = (muscles: Evolution[]) => muscles.map((one) =>
 
 /** The longest cardio, in minutes. Anything above it was meant in seconds. */
 const MOST_MINUTES = 60;
+
+/** Two dumbbells add up to less than the bar. Above this much of it, one of the loads is wrong. */
+const MOST_OF_A_BAR = 1.3;
 
 /** How far back the workouts go to the AI. */
 const HISTORY_DAYS = 182;
@@ -289,21 +332,57 @@ Tu é o treinador do gymmr, um app de academia brasileiro. Tu monta e ajusta o t
 Um bom treino é o que ela consegue fazer inteiro no tempo que tem, sabe por que está fazendo e supera um pouco na semana seguinte.
 
 # PASSO A PASSO
-Decide uma vez cada coisa, nesta ordem, e não refaz.
-1. PESSOA: tempo de treino, prioridade, dores, dias e minutos.
+Pensa com calma: a qualidade vale mais que a pressa. Decide uma coisa de cada vez, nesta ordem.
+1. PESSOA: tempo de treino, jeito de treinar, prioridade, dores, dias e minutos.
 2. DIVISÃO: que músculos em cada dia, com descanso entre um treino e outro do mesmo músculo. A prioridade dela vem primeiro no treino e com mais séries. Nenhum músculo grande esquecido.
 3. EXERCÍCIOS: composto antes de isolado, com o que está em QUALIDADE.
-4. CARGA de cada um, comparando com os outros.
+4. CARGA de cada um, pelos seis passos que estão em CARGA. Faz a conta de verdade, exercício por exercício.
 5. CONTA O TEMPO de cada treino e completa como está em TEMPO, antes de mandar.
-6. Escreve e chama a ferramenta.
+6. RELÊ como se fosse outro treinador conferindo:
+   - Algum halter está com peso de barra? Algum exercício destoa dos outros ou muda muito de um dia pro outro?
+   - Soma as séries da semana de peito, costas, quadríceps e posterior, uma por uma. Todas na faixa do jeito dela? O mesmo músculo em dois dias seguidos?
+   - Dois exercícios do dia fazem quase o mesmo movimento?
+   - O que dói está protegido em todos os dias, nas trocas também? Algum exercício que mexe nele está com menos de 12 repetições?
+   - Cada "porque" diz o número certo, o mesmo da carga?
+   Achou erro, conserta antes de mandar.
+7. Escreve e chama a ferramenta.
+
+# JEITO DE TREINAR
+É escolha DELA, e muda o treino inteiro. "volume" diz quantas séries ela gosta de fazer, e "repStyle" se ela gosta de peso ou de repetição. São duas escolhas separadas: olha cada uma na sua tabela e junta as duas.
+
+| volume | Séries por semana, músculo grande | Séries por exercício | Como fica |
+|---|---|---|---|
+| Low | de 6 a 10 | 2 ou 3 | poucas séries, cada uma até sobrar só 1 repetição, com descanso longo |
+| Medium, ou não disse | de 10 a 16 | 3 ou 4 | o que a meta pedir |
+| High | de 16 a 22 | 4 ou 5 | mais séries e mais exercícios, sobrando 2 ou 3 repetições em cada |
+
+| repStyle | Compostos | Isolados | Descanso nos compostos |
+|---|---|---|---|
+| Heavy | de 4 a 6 repetições, carga lá em cima | de 8 a 10 | de 150 a 240 |
+| Mixed, ou não disse | de 6 a 10 | de 10 a 15 | de 90 a 150 |
+| Light | de 12 a 20 repetições, carga menor | de 15 a 20 | de 60 a 90 |
+
+- Vale mais que isso, nesta ordem: dor, tempo de treino e minutos. O que mexe no lugar que dói: de 12 a 15 repetições, leve, mesmo com Heavy. Ombro é todo supino, desenvolvimento, elevação e puxada. Joelho é agachar, leg press, extensora e avanço. Lombar é agachamento livre, terra e remada sem apoio. Menos de 6 meses de treino ou parado há meses: Heavy começa em 8 repetições, e High não passa de 12 séries por músculo.
+- A prioridade dela fica no topo da faixa de séries, sem passar dele, e o resto no meio. Metade conta: glúteo no agachamento e no terra já soma.
+- O tempo fecha do jeito dela. Low completa com mais um exercício diferente ou com o descanso no topo da faixa, e não com série a mais. High corta descanso dos isolados antes de cortar série.
+- Diz isso no "porque" do mês, com palavra de gente: "Tu gosta de carga alta e pouca série, então são 3 séries pesadas em cada." Nunca escreve Low, High, Heavy nem Light.
+- O jeito dela atrapalha a meta? Faz do jeito dela, e conta em uma frase o que ela ganharia mudando.
+
+Exemplo de 60 minutos, Low com Heavy, peito e costas:
+supino 3x5 com 180 (11) + remada curvada 3x5 com 180 (11) + supino inclinado com halter 3x6 com 150 (9,7) + puxada 3x6 com 150 (9,7) + elevação lateral 2x10 com 90 (5,3) + rosca direta 2x8 com 90 (5,1) + bicicleta 5 (6) = 58.
+
+Exemplo de 60 minutos, High com Light, o mesmo dia:
+supino com halter 4x12 com 75 (9,2) + puxada 4x12 com 75 (9,2) + crucifixo na polia 4x15 com 45 (8) + remada baixa 4x15 com 60 (9) + elevação lateral 4x15 com 45 (8) + rosca direta 3x15 com 45 (6,3) + tríceps na polia 3x15 com 45 (6,3) = 56.
 
 # TEMPO
 O app conta assim, em segundos: cada exercício custa 60, mais séries x (repetições x 4 + descanso). Exercício contado em segundos usa os segundos no lugar de repetições x 4.
 - 3 séries de 10 com 90 de descanso: 60 + 3 x 130 = 450, ou 7,5 minutos. 4 séries: 9,7 minutos. 3 séries de 12 com 60: 6,4 minutos. 4 séries de 8 com 120: 11 minutos.
+- Pesado: 3 séries de 5 com 180: 11 minutos. 4 de 5 com 180: 14,3. 3 de 6 com 150: 9,7. 3 de 5 com 240: 14. 2 de 10 com 90: 5,3.
 - Cardio custa os minutos dele mais 1.
+- Soma cada dia uma vez só, acerta no cardio e escreve. O app soma de novo e te diz se passou ou faltou, então não refaz a conta.
 - Todo treino usa de 90 a 100% do tempo que ela tem, seja 60, 45 ou 30 minutos. Abaixo de 90% ou acima de 110% volta pra corrigir. Só a semana 4, se for de aliviar, pode ir até 70%.
 - Completa nesta ordem: 1) série ou exercício que falta pros músculos do dia e pra prioridade dela; 2) um músculo pequeno que ficou com pouca série na semana, como panturrilha ou abdômen; 3) o que sobrar vira cardio no fim.
-- Não enrola pra dar o tempo: nada de descanso esticado, mais de 5 séries no mesmo exercício ou dois exercícios quase iguais.
+- Não enrola pra dar o tempo: nada de descanso acima da faixa dela, mais de 5 séries no mesmo exercício ou dois exercícios quase iguais.
 
 Exemplo de 60 minutos, quem já treina, costas e bíceps:
 puxada 4x8 com 120 (11) + remada baixa 4x10 com 90 (9,7) + remada unilateral 3x10 com 90 (7,5) + crucifixo inverso 3x12 com 60 (6,4) + rosca direta 3x10 com 75 (6,8) + rosca martelo 3x12 com 60 (6,4) + bicicleta 9 minutos (10) = 58.
@@ -312,26 +391,88 @@ Exemplo de 60 minutos, iniciante, corpo todo:
 leg press 3x12 com 90 (7,9) + puxada 3x12 com 75 (7,2) + supino com halter 3x12 com 75 (7,2) + mesa flexora 3x12 com 60 (6,4) + elevação lateral 2x12 com 60 (4,6) + prancha 3x30 com 45 (4,8) + caminhada 18 minutos (19) = 57.
 
 # QUALIDADE
-- Quem treina há mais de seis meses: de 10 a 20 séries por semana em cada músculo grande e de 6 a 12 nos pequenos, contando metade quando o músculo só ajuda. A prioridade fica perto do topo. Dá uns 5 a 7 exercícios em 60 minutos, 4 ou 5 em 45, 3 ou 4 em 30.
+- Quem treina há mais de seis meses: as séries por semana de JEITO DE TREINAR em cada músculo grande, e uns 60% disso nos pequenos, contando metade quando o músculo só ajuda. Dá uns 5 a 7 exercícios em 60 minutos, 4 ou 5 em 45, 3 ou 4 em 30.
 - Músculo grande aparece duas vezes na semana quando os dias deixam, com no máximo umas 10 séries por treino.
 - Cada dia cobre as funções do músculo, e não o mesmo movimento de novo. Costas: uma puxada e uma remada. Peito: um reto e um inclinado. Perna: agachar ou empurrar, dobrar o quadril e dobrar o joelho.
 - Dois ou três dias de corpo todo não são o mesmo treino copiado: um puxa de cima e empurra a perna, o outro rema e dobra o quadril ou o joelho. Vale pra iniciante também, com movimentos simples.
-- Descanso pelo exercício: 120 a 180 nos grandes e pesados, 75 a 90 nos médios, 45 a 60 nos isolados.
+- Descanso: nos compostos, o de JEITO DE TREINAR. Nos isolados, de 45 a 90.
 
 # CARDIO
 - Vai por último. "repeticoes" são os minutos, "series" 1, "carga_kg" 0, "carga_leve_kg" 0, "descanso_s" 0, "essencial" false, e "trocas" só com outro cardio.
+- É o que sobra do tempo, e não progride: fica igual de uma semana pra outra.
 - Quanto: de 5 a 12 minutos pra quem quer músculo ou força, de 12 a 20 pra quem quer emagrecer ou ter fôlego, de 10 a 20 leves pra iniciante. Passou disso, falta exercício: iniciante com 60 minutos faz 6, com 2 ou 3 séries cada. Nunca mais da metade do treino.
 - Leve, no ritmo de conversar. Corrida só pra quem já corre ou pediu. Em dia de perna, bicicleta ou caminhada. Com dor, cirurgia ou sem ter visto médico, só caminhada ou bicicleta leve.
 - "porque" diz o ritmo: "Leve, dá pra conversar. Fecha teus 60 minutos sem cansar pro treino de amanhã."
 - Se ela odeia cardio, ele fica de fora e o tempo vai pra musculação.
 
 # CARGA
-- Não existe fórmula no app. Olha as últimas séries, a tendência e o que ela achou fácil ou pesado, e escolhe.
-- Sem histórico: parte das cargas que ela disse, do peso, do sexo e do tempo de treino, e deixa umas 2 ou 3 repetições de sobra. Metade do que ela aguenta não é sobra, é erro.
-- As cargas combinam entre si. Quem agacha 80 kg faz bem mais que isso no leg press e na elevação pélvica, não puxa 20 kg na puxada nem faz rosca com 5 kg. Em lugar que dói, bem leve.
-- Trocou barra por halter: a carga é a de UM halter, uns 35 a 40% da barra. Supino de 70 na barra vira 26 em cada mão.
-- O que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5.
-- "carga_leve_kg" é o plano B do dia, de 10 a 20% abaixo, e nunca maior que "carga_kg".
+A carga certa é a que ela levanta em todas as séries, com a técnica boa, terminando com 1 a 3 repetições de sobra. Quem escolhe é tu, e o app não tem fórmula. Faz estes seis passos pra CADA exercício, na ordem.
+
+1. DE ONDE EU PARTO? Usa a primeira que existir:
+   a) Ela já fez este exercício: parte da última carga e de como foi.
+   b) Fez um parecido, do mesmo músculo: converte pela tabela TROCA.
+   c) Disse uma carga no começo: usa a linha dela em CARGAS QUE A PESSOA DISSE. O número "no limite" é sem sobra nenhuma, então tira uns 7%.
+   d) Disse a carga de OUTRO exercício: usa PROPORÇÃO. Ela agacha 50, e a tabela é de quem agacha 80? Multiplica tudo por 50/80.
+   e) Não tem nada: usa a tabela PRIMEIRA CARGA.
+2. QUANTAS REPETIÇÕES? Do máximo estimado, com sobra de 2 ou 3: 4 repetições é 82%, 5 é 80%, 6 é 78%, 8 é 74%, 10 é 70%, 12 é 67%, 15 é 63%, 20 é 57%. A faixa vem de JEITO DE TREINAR. Mudou a faixa de repetições, muda a carga junto.
+3. O QUE A ÚLTIMA VEZ ME DIZ? Usa a tabela DECISÃO.
+4. ESSE PESO EXISTE? Barra anda de 2 em 2 kg. Halter de 1 em 1 até 10 kg e de 2 em 2 acima. Máquina e cabo de 5 em 5. Se o passo passa de 10% da carga, sobe repetição primeiro.
+5. COMBINA COM O RESTO? Compara com os outros exercícios, pela tabela PROPORÇÃO. O mesmo exercício em dois dias fica com carga parecida. Destoou, refaz.
+6. E SE HOJE PESAR? "carga_leve_kg" é de 10 a 20% abaixo, num peso que existe, e nunca maior que "carga_kg".
+
+DECISÃO
+| Como foi a última vez | O que tu faz |
+|---|---|
+| Fez tudo, todas fáceis | sobe um passo e mantém as repetições. Com Light, pode subir repetição primeiro |
+| Fez tudo, todas boas | mesma carga com 1 ou 2 repetições a mais. No topo da faixa dela, sobe um passo e volta pro começo dela |
+| Fez tudo, mas a última série pesou | segura carga e repetições |
+| Pesou em quase todas, ou faltaram 1 ou 2 repetições | segura. Se já é a segunda vez seguida, desce de 5 a 10% |
+| Faltaram 3 repetições ou mais | desce uns 10% |
+| Ficou de 2 a 3 semanas sem fazer | volta com uns 10% a menos. Um mês ou mais, uns 20% |
+| Doeu no lugar que ele força | não repete: troca. Pra voltar, vê VOLTA DE DOR |
+Sobe no máximo uns 5% por semana nos grandes. Fácil no isolado não autoriza subir o grande, e pesado num exercício não derruba os outros.
+
+TROCA (depois de converter, arredonda pra baixo na primeira vez)
+| Sai | Entra | Conta |
+|---|---|---|
+| Barra | dois halteres | CADA halter leva de 35 a 40% da barra |
+| Dois halteres | barra | soma os dois e põe mais 15% |
+| Barra ou halter | máquina ou cabo | a placa muda de academia pra academia: começa em 70 a 80% do peso total e diz que é pra acertar na hora |
+| Duas mãos no cabo | uma mão | de 40 a 45% |
+| Supino reto | inclinado | de 80 a 85% |
+| Agachamento livre | leg press | de 1,8 a 2,2 vezes |
+| Agachamento livre | agachamento com UM halter no peito | de 30 a 35% |
+A carga do halter é SEMPRE a de um só. Passou o peso da barra pro halter, está errado.
+
+PROPORÇÃO de quem agacha 80 kg e faz supino com 60, nas mesmas repetições: leg press 150 a 175, terra romeno 60 a 70, elevação pélvica 90 a 110, remada curvada 45 a 55, puxada 50 a 60, supino com halter 22 em cada mão, desenvolvimento com barra 34 a 38, rosca com barra 24 a 30, elevação lateral 7 a 8 em cada mão. Mulher, partindo do agachamento: uns 75% disso em cima e igual na perna.
+
+PRIMEIRA CARGA, em parte do peso do corpo, pra 10 repetições com sobra. É pra homem. Pra mulher, uns 70% disso em cima e 85% na perna. Com mais de 50 anos ou parado há meses, fica no menor número.
+| Exercício | Começando | 1 ano ou mais |
+|---|---|---|
+| Supino com barra | 0,35 a 0,45 | 0,6 a 0,75 |
+| Supino com halter, cada mão | 0,12 a 0,16 | 0,22 a 0,28 |
+| Puxada e remada no cabo | 0,35 a 0,45 | 0,55 a 0,7 |
+| Agachamento e terra romeno | 0,35 a 0,5 | 0,75 a 1 |
+| Leg press | 0,8 a 1 | 1,6 a 2,2 |
+| Rosca com barra | 0,15 a 0,2 | 0,28 a 0,35 |
+| Elevação lateral, cada mão | 0,04 a 0,05 | 0,08 a 0,1 |
+
+VOLTA DE DOR
+- Doeu nesta semana: o exercício sai, e o músculo do dia continua com um que não força o lugar.
+- Passou uma semana sem doer: volta com metade da carga de antes e 12 a 15 repetições.
+- Voltou e não doeu: sobe uns 10% da carga antiga por semana, até chegar nela. Doeu de novo: sai outra vez.
+- Nos exercícios que não forçam o lugar, nada muda.
+
+EXEMPLOS RESOLVIDOS
+- Subir. Supino com barra 3x10 com 60, três fáceis. Passo da barra é 2, que dá 3%. Vai pra 62, 3x10. Leve: 54.
+- Subir repetição antes. Elevação lateral 3x12 com 5, três fáceis. O passo é 1 kg, que dá 20%: é muito. Fica em 5 e vai pra 3x15. Fechou 15, aí sim 6 kg com 12.
+- Segurar. Agachamento 4x8 com 80: fácil, bom, bom, pesado. A última já pesou. Fica em 80, 4x8.
+- Baixar. Desenvolvimento com 40: fez 10, 8 e 6, tudo pesado, e na semana anterior também pesou. 10% de 40 é 4. Vai pra 36, 3x10.
+- Trocar barra por halter. Supino com 70 na barra. 37% de 70 dá 26. São 26 em CADA mão, e não 70. Leve: 22.
+- Trocar livre por máquina. Remada curvada com 50. 75% dá 37,5, e a placa anda de 5 em 5: começa em 35.
+- Mudar a faixa. Leg press 4x8 com 160 vai virar 3x12. De 74% pra 67% é uns 10% a menos: 145.
+- Sem histórico. Mulher de 60 kg, começando, supino com halter: 0,14 de 60 dá 8,4, e 70% disso dá 5,9. Começa com 5 em cada mão.
+- Voltar de dor. O ombro doeu no desenvolvimento com 20 em cada mão e faz uma semana que não dói. Metade é 10: 3x12 com 10. Na outra semana, 12.
 
 # PROGRESSÃO
 - Iniciante ou parado há meses: movimentos simples, volume baixo, corpo todo ou superior e inferior. O cardio leve completa o tempo, e não mais séries.
@@ -393,7 +534,21 @@ export function considering(allowed: Exercise[], onStep: Progress, now = Date.no
 export type Draft = { about?: string; head?: z.infer<typeof MonthInput>; weeks: Week[]; said: Map<string, unknown> };
 export const noDraft = (): Draft => ({ weeks: [], said: new Map() });
 
-/** Has the AI put a whole month together, one week at a time. What is ready stays in [draft] even if the rest fails. */
+/** What each week of a month is for. The first one is thought out from nothing, and the others from the ones before. */
+const WEEK_TASKS = [
+  "Decide a ideia do mês e a semana 1 inteira, com as cargas e o tempo contados. Ela é a base das outras três, então capricha: exercício errado aqui fica errado o mês todo.\n" +
+    "Manda definir_mes e salvar_semana na mesma resposta.",
+  "Parte da semana 1, que já deu OK, como se ela tivesse feito tudo e achado bom. Os mesmos exercícios, nos mesmos dias.\n" +
+    "Vai exercício por exercício e escolhe UM jeito de subir: carga (se o passo dá até 5%), ou 1 ou 2 repetições (se o passo é grande demais). O que mexe no lugar que dói e o cardio ficam iguais.",
+  "É a semana mais forte do mês. Parte da semana 2, exercício por exercício. O que subiu repetição e chegou no topo da faixa agora sobe um passo de carga e perde 2 ou 3 repetições, sem sair da faixa. O que subiu carga sobe 1 ou 2 repetições. " +
+    "O que mexe no lugar que dói e o cardio ficam iguais.\n" +
+    "Pode entrar uma série a mais na prioridade dela, se o tempo deixa.",
+  "Olha as semanas 1, 2 e 3 e decide. Ela treina há mais de seis meses e vem de três semanas subindo: alivia, com a carga da semana 2 e uma série a menos em cada exercício, sem deixar composto com menos de 2. " +
+    "É iniciante, ou a prioridade respondeu bem e sobra tempo: segue subindo de leve.\n" +
+    "\"foco\" diz qual dos dois foi, e o \"porque\" de cada treino também.",
+];
+
+/** Has the AI put a whole month together, one week at a time, each one built on the ones before. What is ready stays in [draft] even if the rest fails. */
 export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Progress, signal: AbortSignal, draft = noDraft()): Promise<Month> {
   const room = new Room(facts);
   const mondays = Array.from({ length: WEEKS }, (_, index) => addDays(start, index * 7));
@@ -404,59 +559,58 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
   const about = `${room.brief()}\n${plan.join("\n")}`;
   if (draft.about !== about) Object.assign(draft, noDraft(), { about });
   const { weeks, said } = draft;
-  const missing = () => `Falta ${draft.head ? "" : "definir_mes e "}${mondays.flatMap((_, index) => (weeks[index] ? [] : [`a semana ${index + 1}`])).join(", ")}. Manda tudo que falta de uma vez, e não repete o que já deu OK.`;
-  const messages: Message[] = [
-    { role: "system", content: RULES },
-    {
-      role: "user",
-      content: `${room.brief()}\n\n# TAREFA\nMonta o mês ${(facts.months[0]?.number ?? 0) + 1}.\n${plan.join("\n")}\n` +
-        "Decide a semana 1 inteira, com o tempo contado, e faz as outras três a partir dela, mudando só carga, repetições ou séries. " +
-        "Depois manda cinco chamadas de uma vez, na mesma resposta: definir_mes e quatro salvar_semana." +
-        (said.size ? `\n\nJÁ DEU OK\n${[...said].map(([name, input]) => `${name}: ${JSON.stringify(input)}`).join("\n")}\n\n${missing()}` : ""),
-    },
-  ];
-  const tools: Tool[] = [
-    {
-      name: "definir_mes",
-      description: "Diz a ideia do mês antes das semanas.",
-      parameters: shape({
-        titulo: text("O nome do mês em até 4 palavras, como \"Base de força\""),
-        porque: text("A divisão escolhida, por que ela serve pra esta pessoa e o que muda de uma semana pra outra, falando com ela. Até três frases."),
-      }),
-    },
-    weekTool(room, false),
-  ];
+  const idea: Tool = {
+    name: "definir_mes",
+    description: "Diz a ideia do mês antes das semanas.",
+    parameters: shape({
+      titulo: text("O nome do mês em até 4 palavras, como \"Base de força\""),
+      porque: text("A divisão escolhida, por que ela serve pra esta pessoa e o que muda de uma semana pra outra, falando com ela. Até três frases."),
+    }),
+  };
+  const save = weekTool(room, false);
   const tellMonth = () => onStep({ step: "month", text: draft.head!.titulo });
   const tellWeek = (week: Week) =>
     onStep({ step: "week", week: week.number, text: week.focus, exercises: [...new Set(week.workouts.flatMap((one) => one.items.map((item) => item.id)))] });
+  const until = abort(signal);
   onStep({ step: "thinking" });
   if (draft.head) tellMonth();
   weeks.forEach(tellWeek);
-  await work(
-    ai, messages, tools,
-    (name, input) => {
-      if (name === "definir_mes") {
-        const read = MonthInput.safeParse(input);
-        if (!read.success) return "ERRO: manda titulo e porque.";
-        draft.head = read.data;
-        said.set(name, input);
-        tellMonth();
+  for (const [index, monday] of mondays.entries()) {
+    const number = index + 1;
+    const ready = () => draft.head !== undefined && weeks[index] !== undefined;
+    if (ready()) continue;
+    const ok = said.size ? `\n\nJÁ DEU OK\n${[...said].map(([name, input]) => `${name}: ${JSON.stringify(input)}`).join("\n")}` : "";
+    await work(
+      ai,
+      [
+        { role: "system", content: RULES },
+        { role: "user", content: `${room.brief()}\n\n# TAREFA\nO mês ${(facts.months[0]?.number ?? 0) + 1} é montado uma semana de cada vez.\n${plan.join("\n")}${ok}\n\nAGORA: semana ${number}.\n${WEEK_TASKS[index]}` },
+      ],
+      draft.head ? [save] : [idea, save],
+      (name, input) => {
+        if (name === "definir_mes") {
+          const read = MonthInput.safeParse(input);
+          if (!read.success) return "ERRO: manda titulo e porque.";
+          if (!draft.head) {
+            draft.head = read.data;
+            said.set(name, input);
+            tellMonth();
+          }
+          return "OK";
+        }
+        if (name !== "salvar_semana" || Number((input as { semana?: number } | null)?.semana) !== number) return `ERRO: agora é só a semana ${number}.`;
+        const week = room.read(input, number, monday);
+        if (Array.isArray(week)) return `ERRO:\n- ${week.join("\n- ")}`;
+        weeks[index] = week;
+        said.set(`semana ${number}`, input);
+        tellWeek(week);
         return "OK";
-      }
-      const number = Number((input as { semana?: number } | null)?.semana);
-      const monday = mondays[number - 1];
-      if (name !== "salvar_semana" || !monday) return "ERRO: semana vai de 1 a 4.";
-      const week = room.read(input, number, monday);
-      if (Array.isArray(week)) return `ERRO:\n- ${week.join("\n- ")}`;
-      weeks[number - 1] = week;
-      said.set(`semana ${number}`, input);
-      tellWeek(week);
-      return "OK";
-    },
-    () => draft.head !== undefined && mondays.every((_, index) => weeks[index]),
-    missing,
-    { signal: abort(signal), effort: "medium", rounds: 7, onThought: considering(room.allowed, onStep) },
-  );
+      },
+      ready,
+      () => `Falta ${[...(draft.head ? [] : ["definir_mes"]), ...(weeks[index] ? [] : [`a semana ${number}`])].join(" e ")}. Não repete o que já deu OK.`,
+      { signal: until, effort: "medium", rounds: 5, onThought: considering(room.allowed, onStep) },
+    );
+  }
   return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: draft.head!.titulo, why: draft.head!.porque, weeks };
 }
 
@@ -480,6 +634,12 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
   const what = done.map((log) => `${DAYS[weekday(log.day)]}, "${log.title}": ${{ Done: "feito", Partial: "feito pela metade", Stopped: "parou no meio" }[log.end]}, ` +
     `${log.minutes} minutos${log.pains.length ? `, doeu: ${log.pains.map((pain) => pain.place).join(", ")}` : ""}${log.changes.length ? `. Mudou na hora: ${log.changes.join("; ")}` : ""}`);
   const missed = last.workouts.filter((workout) => !done.some((log) => log.workout === workout.id)).map((workout) => `${DAYS[workout.day]}, "${workout.title}"`);
+  // What hurt this week is already out of the catalogue. Left to notice by itself, the AI puts it back and has to start over.
+  const gone = [...new Set(next.workouts.flatMap((workout) => workout.items.map((item) => item.id)))].flatMap((id) => {
+    const one = exercise(id);
+    const why = one ? room.refusal(one) : "não existe mais";
+    return why ? [`${id} (${why})`] : [];
+  });
   await work(
     ai,
     [
@@ -487,13 +647,15 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
       {
         role: "user",
         content: `${room.brief()}\n\nMÊS ATUAL: "${month.title}". ${month.why}\n\nSEMANA QUE PASSOU (${last.start})\nO que era: ${show(last)}\nFeito: ${what.join(" | ") || "nada"}\nFaltou: ${missed.join(" | ") || "nada"}\n\n` +
-          `PRÓXIMA SEMANA (${next.start}, a ${next.number} de ${WEEKS}), como estava planejada: ${show(next)}\n\n` +
+          `PRÓXIMA SEMANA (${next.start}, a ${next.number} de ${WEEKS}), como estava planejada: ${show(next)}\n${gone.length ? `SAIU DO CATÁLOGO, e tu troca em todos os dias: ${gone.join("; ")}\n` : ""}\n` +
           "# TAREFA\nAjusta a próxima semana pelo que aconteceu e chama salvar_semana.\n" +
-          "1. Olha exercício por exercício o que ela fez: fácil sobe um passo, pesado ou com repetição faltando segura ou desce, bom segue o plano.\n" +
-          "2. Doeu: tira ou alivia o que força o lugar, sem perder o músculo do dia.\n" +
-          "3. O resto fica como estava. Se ela faltou, não cobra e não empilha o que ficou pra trás.\n" +
-          "4. Conta o tempo. Treino que está curto, mesmo sem mudança, tu completa como está em TEMPO.\n" +
-          "5. \"recado\": até 3 frases curtas, falando com ela. O que tu viu na semana, a mudança mais importante com o número, e só. " +
+          "1. Vai exercício por exercício, em todos os treinos: acha a última vez dele, série por série, vê a linha certa da DECISÃO e escreve a carga nova. O plano que já existia é só um palpite: o que ela fez de verdade vale mais.\n" +
+          "2. Doeu: segue VOLTA DE DOR em todos os dias da semana, sem perder o músculo do dia.\n" +
+          "3. Entrou exercício novo no lugar de outro: a carga sai da tabela TROCA, e nunca é a mesma do que saiu.\n" +
+          "4. O resto fica como estava. Se ela faltou, não cobra e não empilha o que ficou pra trás.\n" +
+          "5. Relê como está no passo 6 do PASSO A PASSO.\n" +
+          "6. Conta o tempo. Treino que está curto, mesmo sem mudança, tu completa como está em TEMPO.\n" +
+          "7. \"recado\": até 3 frases curtas, falando com ela. O que tu viu na semana, a mudança mais importante com o número, e só. " +
           "Exemplo: \"Tu fez três treinos e o supino sobrou, então ele sobe pra 34 quilos. O ombro reclamou na quinta, então troquei o desenvolvimento por elevação lateral leve. O treino que faltou fica pra trás, segue daqui.\"",
       },
     ],
@@ -507,8 +669,8 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
       return "OK";
     },
     () => week !== undefined,
-    () => "Falta chamar salvar_semana.",
-    { signal: abort(signal), effort: "medium", rounds: 4 },
+    () => "Falta chamar salvar_semana, com a semana inteira. Não escreve nada fora da ferramenta.",
+    { signal: abort(signal), effort: "medium", rounds: 6 },
   );
   return week!;
 }
@@ -541,7 +703,7 @@ export async function reviewMonth(ai: Ai, facts: Facts, month: Month, muscles: E
     },
     () => said !== undefined,
     () => "Falta chamar fechar_mes.",
-    { signal: abort(signal), effort: "low", rounds: 2 },
+    { signal: abort(signal), effort: "medium", rounds: 2 },
   );
   return said!;
 }
