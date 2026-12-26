@@ -116,7 +116,7 @@ data class Session(
     fun load(block: Block, kg: Double, words: String) = changed(words, block.copy(kg = kg))
     fun reps(block: Block, reps: Int, words: String) = changed(words, block.copy(reps = reps))
     fun sets(block: Block, sets: Int, words: String) = changed(words, block.copy(sets = sets.coerceAtLeast(block.done.size))).trimmed()
-    fun rest(seconds: Int, words: String) = changed(words, blocks.map { if (it.finished) it else it.copy(rest = seconds) })
+    fun rest(seconds: Int, words: String) = changed(words, blocks.map { if (it.finished || it.rest == 0) it else it.copy(rest = seconds) })
 
     /** Puts something else in its place for the sets that are left. The ones done stay with what they were. */
     fun swap(block: Block, id: String, sets: Int, reps: Int, kg: Double, words: String): Session {

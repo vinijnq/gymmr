@@ -20,8 +20,8 @@ import { VOICE_NAMES } from "./voices";
 
 /** OpenRouter takes up to 25 MB, and the recording grows by a third on the way there. */
 const MAX_LISTEN_SECONDS = 570;
-/** Longer than any answer should take, with somebody waiting for it. */
-const PATIENCE_MS = 600_000;
+/** Longer than any answer should take, with somebody waiting for it. Now and then the AI writes and never stops. */
+const PATIENCE_MS = 90_000;
 /** Under a minute, which is when phones and proxies give up on a silent connection. */
 const HEARTBEAT_MS = 15_000;
 

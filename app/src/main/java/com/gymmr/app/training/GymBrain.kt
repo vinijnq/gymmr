@@ -11,6 +11,7 @@ import com.gymmr.app.coach.ToolCall
 import com.gymmr.app.home.formatted
 import com.gymmr.app.home.kilos
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -131,10 +132,10 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             "trocar_exercicio" -> changer.swap(session, text("sai"), text("entra"), whole("series"), whole("repeticoes"), number("carga_kg"))
             "deixar_pra_depois" -> changer.postpone(session, text("exercicio"))
             "tirar_exercicio" -> changer.drop(session, text("exercicio"))
-            "encurtar_treino" -> changer.shorten(
+            "encurtar_treino" -> changer.fit(
                 session,
                 (given["exercicios"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().associate { one ->
-                    (one["id"] as? JsonPrimitive)?.contentOrNull.orEmpty() to ((one["series"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: Int.MAX_VALUE)
+                    (one["id"] as? JsonPrimitive)?.contentOrNull.orEmpty() to ((one["minutos"] as? JsonPrimitive)?.doubleOrNull?.roundToInt() ?: 0)
                 },
                 whole("descanso_s"),
             )
@@ -152,11 +153,13 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         val time = (Json.parseToJsonElement(call.arguments).jsonObject["cabe_em_minutos"] as? JsonPrimitive)?.doubleOrNull ?: return outcome
         val left = changer.minutesLeft(outcome.session)
         val wrong = when {
-            left > time + SPARE_MINUTES -> "Corta mais"
-            left < time * FULL && left < changer.minutesLeft(session) * FULL -> "Cortou demais: deixa mais séries ou devolve um essencial"
+            changer.minutesLeft(session) <= time -> return Outcome(session, false, "Não precisa cortar nada: faltam uns ${changer.minutesLeft(session)} minutos, e ela tem ${time.formatted()}. Usa so_conversar e diz que cabe.")
+            left > time + SPARE_MINUTES -> "Tira uns ${(left - time).roundToInt()} minutos"
+            left < time * FULL && left < changer.minutesLeft(session) * FULL -> "Cortou demais: dá os outros ${(time - left).roundToInt()} minutos pra mais um exercício"
             else -> return outcome
         }
-        return Outcome(session, false, "Assim dá $left minutos, e ela tem ${time.formatted()}. $wrong, e chama encurtar_treino de novo com todos os exercícios.")
+        val sum = outcome.session.blocks.filter { !it.finished }.joinToString { "${it.id}${if (catalog[it.id]?.cardio == true) "" else " com ${it.sets - it.done.size} séries"} dá ${(changer.secondsLeft(it) / 60.0).roundToInt()} min" }
+        return Outcome(session, false, "Assim dá $left minutos, e ela tem ${time.formatted()} ($sum, com ${outcome.session.current?.rest ?: 0} s de descanso). $wrong, e chama encurtar_treino de novo com todos os exercícios.")
     }
 
     private fun called(reply: Reply) = buildJsonObject {
@@ -254,14 +257,14 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
                 "cabe_em_minutos" to type("integer"), "descanso_s" to type("integer"),
                 "exercicios" to buildJsonObject {
                     put("type", "array")
-                    put("description", "Todos os que faltam, com as séries que ficam, contando as já feitas. No cardio, os minutos que ficam. 0 tira o exercício.")
+                    put("description", "Todos os que faltam, o mais importante primeiro, com os minutos de cada um. Somam cabe_em_minutos. 0 tira o exercício. O app transforma os minutos em séries.")
                     putJsonObject("items") {
                         put("type", "object")
                         putJsonObject("properties") {
                             put("id", oneOf(left))
-                            put("series", type("integer"))
+                            put("minutos", type("integer"))
                         }
-                        putJsonArray("required") { listOf("id", "series").forEach { add(it) } }
+                        putJsonArray("required") { listOf("id", "minutos").forEach { add(it) } }
                         put("additionalProperties", false)
                     }
                 },
@@ -277,13 +280,13 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         const val MEMORY = 200
 
         /** How many times it may try, when what it asked for could not be done. Each one is a request less for today. */
-        const val ROUNDS = 2
+        const val ROUNDS = 3
 
         /** Nobody walks out of the gym to the minute. */
         const val SPARE_MINUTES = 3
 
         /** Less than this much of the time is a workout thrown away. */
-        const val FULL = 0.7
+        const val FULL = 0.85
 
         val Prompt = """
             # OBJETIVO
@@ -297,7 +300,8 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             | Tá fácil | mudar_carga pra cima, um passo, ou mudar_repeticoes |
             | Menos ou mais repetições | mudar_repeticoes |
             | Aparelho ocupado | trocar_exercicio por um do mesmo músculo que use OUTRO aparelho, ou deixar_pra_depois se ainda tem exercício pela frente |
-            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino, com todos os exercícios que faltam. Usa o tempo todo que ela tem. Primeiro sai ou encurta o cardio, depois os que não são essenciais, depois séries e descanso dos outros. O essencial de AGORA fica |
+            | Pouco tempo: "só tenho 20 minutos", "tô com pressa" | encurtar_treino: divide os minutos dela entre os exercícios que faltam. Primeiro sai o cardio, depois os que não são essenciais. O essencial de AGORA fica |
+            | Não quer fazer um exercício hoje | tirar_exercicio |
             | Tá doendo num lugar | anotar_dor, e mais nada: o app já tira ou troca sozinho o que força esse lugar |
             | Dói, sem dizer onde | so_conversar, e pergunta onde |
             | Só queima ou cansa no fim da série | so_conversar: é normal |
@@ -307,9 +311,9 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
             # REGRAS
             - Pediu pra mudar, muda. Não pergunta se pode nem o que ela prefere: escolhe tu, que dá pra desfazer com um toque.
-            - Pra encurtar: os segundos que cada exercício e cada série levam já vêm na lista. Exemplo: faltam 40 minutos e ela tem 25. Rosca 0 séries, supino 3, remada 3, descanso 75.
+            - Pra encurtar: divide os minutos dela entre os exercícios, somando o total, de 5 a 10 pra cada um que fica. O descanso é 60 a 90, ou o que já está se for menor. Exemplo: ela tem 20 minutos. Supino 8, remada 7, elevação 5, rosca 0, bicicleta 0, descanso 75.
             - Mexe só no que ela pediu. Sem dizer qual exercício, é o de AGORA.
-            - Passo de carga que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5. Exercício novo leva a carga certa pra ele, e não a do que saiu.
+            - Passo de carga que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5. Exercício novo leva a carga certa pra ele, e não a do que saiu. De barra pra halter, a carga é a de UM halter: uns 35 a 40% da barra.
             - Pode chamar várias de uma vez. Voltou NÃO MUDOU? Tenta de outro jeito ou usa so_conversar.
 
             # COMO TU FALA, depois das ferramentas

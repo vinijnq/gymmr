@@ -39,6 +39,8 @@ const MOST_TIME = 1.1;
 const LEAST_TIME = 0.9;
 /** The last week of a month, which may be one to recover in. */
 const LEAST_EASY = 0.7;
+/** The most somebody lifts once with one dumbbell, as a share of what they weigh. Generous: it is only there to catch a mistake. */
+const MOST_IN_A_HAND = 0.75;
 /** More of a workout than this is not lifting any more. */
 const MOST_CARDIO = 0.5;
 
@@ -96,6 +98,10 @@ class Room {
     const taken = treinos.map((one) => DAYS.indexOf(one.dia));
     if (new Set(taken).size !== taken.length) wrong.push("tem dois treinos no mesmo dia");
     for (const day of taken) if (!days.includes(day)) wrong.push(`${DAYS[day]} não dá pra treinar. Dias que dá: ${days.map((one) => DAYS[one]).join(", ")}`);
+    const body = bodyOn(this.facts.athlete, this.facts.weights)(this.facts.today);
+    /** Whether nobody of this weight would lift it, for what has never been lifted here. It happens when the weight of a bar goes to each hand. */
+    const tooHeavy = (one: Exercise, kg: number, reps: number) =>
+      (one.load === "each" || one.load === "one") && kg * (1 + Math.min(reps, 15) / 30) > body * MOST_IN_A_HAND;
     const workouts = treinos.map((one): Workout => {
       const items = one.exercicios.map((given): Item => {
         const found = exercise(given.id);
@@ -110,12 +116,14 @@ class Room {
           const asked = given.carga_kg * (1 + Math.min(given.repeticoes, 15) / 30);
           if (asked > best * 1.25) wrong.push(`${given.id}: ${given.carga_kg}kg x ${given.repeticoes} passa longe do máximo estimado, que é ${round(best)}kg. Confere a conta`);
         }
+        if (found && !best && !found.timed && tooHeavy(found, given.carga_kg, given.repeticoes)) wrong.push(`${given.id}: ${given.carga_kg}kg num halter só é demais pra ela. A carga é a de UM halter, e não a da barra`);
         if (found?.cardio && given.repeticoes > MOST_MINUTES) wrong.push(`${given.id}: cardio é em minutos, até ${MOST_MINUTES}, e veio ${given.repeticoes}`);
         if (found && !found.cardio && given.repeticoes > 300) wrong.push(`${given.id}: ${given.repeticoes} repetições ou segundos é demais, vai até 300`);
         if (found && !found.cardio && given.descanso_s < 20) wrong.push(`${given.id}: descanso_s vai de 20 a 300`);
         for (const swap of given.trocas) {
           const other = exercise(swap.id);
-          const reason = !other ? "não existe no catálogo" : !!other.cardio !== !!found?.cardio ? "cardio só troca com cardio" : this.refusal(other);
+          const heavy = other && !this.best.has(swap.id) && !other.timed && tooHeavy(other, swap.carga_kg, given.repeticoes);
+          const reason = !other ? "não existe no catálogo" : heavy ? `${swap.carga_kg}kg num halter só é demais pra ela. A carga é a de UM halter` : !!other.cardio !== !!found?.cardio ? "cardio só troca com cardio" : this.refusal(other);
           if (reason) wrong.push(`troca ${swap.id}: ${reason}`);
         }
         return {
@@ -141,6 +149,11 @@ class Room {
       if (items.some((item, at) => cardio.includes(item) && item.reps > 5 && items.slice(at).some((after) => !cardio.includes(after)))) wrong.push(`${one.titulo}: cardio vai no fim`);
       return { id: randomUUID(), day: DAYS.indexOf(one.dia), title: one.titulo, why: one.porque, minutes, items };
     });
+    const loads = new Map<string, number[]>();
+    for (const item of workouts.flatMap((one) => one.items)) if (item.kg > 0) loads.set(item.id, [...(loads.get(item.id) ?? []), item.kg]);
+    for (const [id, all] of loads) {
+      if (Math.max(...all) > Math.min(...all) * 2) wrong.push(`${id}: está com ${all.join("kg num dia e ")}kg no outro. Confere qual é a certa`);
+    }
     if (wrong.length) return [...new Set(wrong)].slice(0, 200);
     return { number, start: monday, focus: foco, workouts: workouts.sort((a, b) => a.day - b.day) };
   }
@@ -302,11 +315,12 @@ leg press 3x12 com 90 (7,9) + puxada 3x12 com 75 (7,2) + supino com halter 3x12 
 - Quem treina há mais de seis meses: de 10 a 20 séries por semana em cada músculo grande e de 6 a 12 nos pequenos, contando metade quando o músculo só ajuda. A prioridade fica perto do topo. Dá uns 5 a 7 exercícios em 60 minutos, 4 ou 5 em 45, 3 ou 4 em 30.
 - Músculo grande aparece duas vezes na semana quando os dias deixam, com no máximo umas 10 séries por treino.
 - Cada dia cobre as funções do músculo, e não o mesmo movimento de novo. Costas: uma puxada e uma remada. Peito: um reto e um inclinado. Perna: agachar ou empurrar, dobrar o quadril e dobrar o joelho.
+- Dois ou três dias de corpo todo não são o mesmo treino copiado: um puxa de cima e empurra a perna, o outro rema e dobra o quadril ou o joelho. Vale pra iniciante também, com movimentos simples.
 - Descanso pelo exercício: 120 a 180 nos grandes e pesados, 75 a 90 nos médios, 45 a 60 nos isolados.
 
 # CARDIO
 - Vai por último. "repeticoes" são os minutos, "series" 1, "carga_kg" 0, "carga_leve_kg" 0, "descanso_s" 0, "essencial" false, e "trocas" só com outro cardio.
-- Quanto: de 5 a 12 minutos pra quem quer músculo ou força, de 12 a 25 pra quem quer emagrecer ou ter fôlego, de 10 a 25 leves pra iniciante. Nunca mais da metade do treino.
+- Quanto: de 5 a 12 minutos pra quem quer músculo ou força, de 12 a 20 pra quem quer emagrecer ou ter fôlego, de 10 a 20 leves pra iniciante. Passou disso, falta exercício: iniciante com 60 minutos faz 6, com 2 ou 3 séries cada. Nunca mais da metade do treino.
 - Leve, no ritmo de conversar. Corrida só pra quem já corre ou pediu. Em dia de perna, bicicleta ou caminhada. Com dor, cirurgia ou sem ter visto médico, só caminhada ou bicicleta leve.
 - "porque" diz o ritmo: "Leve, dá pra conversar. Fecha teus 60 minutos sem cansar pro treino de amanhã."
 - Se ela odeia cardio, ele fica de fora e o tempo vai pra musculação.
@@ -315,11 +329,12 @@ leg press 3x12 com 90 (7,9) + puxada 3x12 com 75 (7,2) + supino com halter 3x12 
 - Não existe fórmula no app. Olha as últimas séries, a tendência e o que ela achou fácil ou pesado, e escolhe.
 - Sem histórico: parte das cargas que ela disse, do peso, do sexo e do tempo de treino, e deixa umas 2 ou 3 repetições de sobra. Metade do que ela aguenta não é sobra, é erro.
 - As cargas combinam entre si. Quem agacha 80 kg faz bem mais que isso no leg press e na elevação pélvica, não puxa 20 kg na puxada nem faz rosca com 5 kg. Em lugar que dói, bem leve.
+- Trocou barra por halter: a carga é a de UM halter, uns 35 a 40% da barra. Supino de 70 na barra vira 26 em cada mão.
 - O que existe na academia: barra de 2 em 2 kg, halter de 1 em 1 ou 2 em 2, máquina de 5 em 5.
 - "carga_leve_kg" é o plano B do dia, de 10 a 20% abaixo, e nunca maior que "carga_kg".
 
 # PROGRESSÃO
-- Iniciante ou parado há meses: poucos exercícios, movimentos simples, volume baixo, corpo todo ou superior e inferior. O cardio leve completa o tempo, e não mais séries.
+- Iniciante ou parado há meses: movimentos simples, volume baixo, corpo todo ou superior e inferior. O cardio leve completa o tempo, e não mais séries.
 - As 4 semanas usam quase os mesmos exercícios, pra dar pra comparar. Carga ou repetições sobem até a terceira. A quarta alivia as séries se ela vem cansada, e aperta se está sobrando.
 - Mês novo continua do anterior: sobe o que respondeu, muda o que travou, troca parte dos exercícios quando fizer sentido.
 - Peso é a média da semana e a tendência. Perdendo peso: segura a carga e não empilha série. Ganhando: aguenta mais. Carga caindo junto com o peso caindo rápido pede treino mais curto.

@@ -133,6 +133,11 @@ class SessionTest {
         assertEquals(5, changer.shorten(ride, mapOf("stationary-bike" to 5), 90).session.current!!.reps)
         assertEquals("One is the set it has", 9, changer.shorten(ride, mapOf("stationary-bike" to 1, "barbell-curl" to 0), 90).session.current!!.reps)
         assertNull(changer.shorten(ride, mapOf("stationary-bike" to 0), 90).session.find("stationary-bike"))
+        val cut = changer.fit(pull, mapOf("lat-pulldown" to 10, "barbell-row" to 6, "stationary-bike" to 4, "barbell-curl" to 0), 60).session
+        assertEquals(listOf(4, 4, 1), cut.blocks.map { it.sets })
+        assertEquals("Minutes of cardio come with the one it takes to get on", 3, cut.blocks.last().reps)
+        assertTrue(changer.minutesLeft(cut) in 18..21)
+        assertEquals("What one cannot use goes to the others", listOf(4, 4), changer.fit(pull, mapOf("barbell-row" to 2, "lat-pulldown" to 18, "barbell-curl" to 0, "stationary-bike" to 0), 90).session.blocks.map { it.sets })
         assertEquals("It is the first thing to go", listOf("lat-pulldown", "barbell-row"), changer.hurry(pull).session.blocks.map { it.id })
     }
 
@@ -174,6 +179,8 @@ class SessionTest {
         no(changer.sets(legs, "squat", 40))
         no(changer.rest(legs, 5))
         val poor = Changer(catalog, Sample.Gym.with(Equipment.LegExtension, Has.No), Sample.Athlete, emptyList())
+        assertFalse("The weight of a bar does not go to each hand", changer.swap(push, "bench-press", "db-bench-press", 3, 10, 62.0).changed)
+        assertTrue(changer.swap(push, "bench-press", "db-bench-press", 3, 10, 24.0).changed)
         no(poor.swap(legs, "squat", "leg-extension", 3, 10, 20.0))
         assertTrue(changer.swap(legs, "squat", "leg-extension", 3, 10, 20.0).changed)
     }

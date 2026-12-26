@@ -299,14 +299,14 @@ class GymBrainTest {
     @Test
     fun aWorkoutCutToTheTimeThereIsHasToFillIt() = runBlocking {
         val floor = TestFloor(Sample.session())
-        fun cut(squat: Int, press: Int, curl: Int, rest: Int) = """{"cabe_em_minutos":20,"descanso_s":$rest,"exercicios":[{"id":"squat","series":$squat},""" +
-            """{"id":"leg-press","series":$press},{"id":"leg-curl","series":$curl},{"id":"dumbbell-calf-raise","series":0}]}"""
-        calls("encurtar_treino" to cut(2, 0, 0, 60))
-        calls("encurtar_treino" to cut(3, 3, 2, 75))
+        fun cut(squat: Int, press: Int, curl: Int, rest: Int) = """{"cabe_em_minutos":20,"descanso_s":$rest,"exercicios":[{"id":"squat","minutos":$squat},""" +
+            """{"id":"leg-press","minutos":$press},{"id":"leg-curl","minutos":$curl},{"id":"dumbbell-calf-raise","minutos":0}]}"""
+        calls("encurtar_treino" to cut(6, 0, 0, 60))
+        calls("encurtar_treino" to cut(7, 8, 5, 75))
         words("Cortei a panturrilha.")
         brain.turn(floor, "só tenho 20 minutos", emptyList()) {}
-        assertEquals(listOf(3, 3, 2), floor.session.blocks.map { it.sets })
-        assertTrue(floor.changer.minutesLeft(floor.session) in 14..23)
+        assertEquals(listOf(3, 4, 2), floor.session.blocks.map { it.sets })
+        assertTrue(floor.changer.minutesLeft(floor.session) in 17..23)
         assertTrue("TEMPO QUE AINDA FALTA" in sent().said().last()["content"]!!.jsonPrimitive.content)
         assertTrue("Cortou demais" in sent().said().last()["content"]!!.jsonPrimitive.content)
     }
@@ -315,7 +315,7 @@ class GymBrainTest {
     fun cutShortArgumentsDoNotBreakTheWorkout() = runBlocking {
         val floor = TestFloor(Sample.session())
         val before = floor.session
-        repeat(2) { calls("mudar_carga" to """{"exercicio":"squ""") }
+        repeat(3) { calls("mudar_carga" to """{"exercicio":"squ""") }
         words("Não deu agora.")
         brain.turn(floor, "baixa", emptyList()) {}
         assertEquals(before, floor.session)

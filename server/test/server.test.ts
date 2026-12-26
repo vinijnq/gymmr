@@ -237,6 +237,11 @@ test("a call that does not fit goes back once, saying what is wrong, and never t
   answers = [says("Anotei!"), calls(["anotar", '{"idade":'])];
   expect(await lines(await ask(notes))).toEqual(['{"error":"upstream"}']);
   expect(seen).toHaveLength(4);
+
+  // Agnes refuses a question that has a call cut in half in it, so it does not go back like that.
+  answers = [calls(["anotar", '{"idade":']), calls(["anotar", '{"idade":30,"dores":[]}'])];
+  expect((await lines(await ask(notes)))[0]).toContain('{\\"idade\\":30');
+  expect(seen.at(-1)!.body.messages.at(-3).tool_calls[0].function.arguments).toBe("{}");
 });
 
 const inHours = (hours: number) => ({ "x-ratelimit-reset": String(Date.now() + hours * 3_600_000) });

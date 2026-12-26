@@ -183,6 +183,10 @@ test("a workout takes the time there is, and cardio only what lifting leaves of 
   expect(await answers([...lifts, cardio(600)])).toContain("cardio é em minutos, até 60, e veio 600");
   expect(await answers([...lifts, { ...cardio(27), trocas: [{ id: "push-up", carga_kg: 0 }] }])).toContain("cardio só troca com cardio");
   expect(await answers([...lifts, cardio(27, "stationary-bike")])).toContain("a academia não tem o aparelho (ExerciseBike)");
+  // The weight of a bar does not go to each hand of somebody of 80 kg.
+  expect(await answers([item("db-bench-press", { carga_kg: 76 }), ...full().slice(1)])).toContain("76kg num halter só é demais");
+  expect(await answers([item("db-bench-press", { trocas: [{ id: "dumbbell-floor-press", carga_kg: 60 }] }), ...full().slice(1)])).toContain("troca dumbbell-floor-press: 60kg num halter só é demais");
+  expect(await answers([item("db-bench-press", { carga_kg: 30 }), ...full().slice(1)])).toBe("OK");
   expect(await answers([item("db-bench-press", { descanso_s: 0 }), ...full().slice(1)])).toContain("descanso_s vai de 20 a 300");
 });
 

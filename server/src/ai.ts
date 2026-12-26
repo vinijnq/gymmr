@@ -211,11 +211,20 @@ async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<string>
 }
 
 /** What the model did, for the next question to carry along: without its thinking it loses track of what it was doing. */
+/** Agnes refuses the whole question when a call from before was cut in half. */
+const whole = (json: string) => {
+  try {
+    JSON.parse(json);
+    return json;
+  } catch {
+    return "{}";
+  }
+};
 const said = ({ text, thought, calls }: Answer): Message => ({
   role: "assistant",
   content: text,
   ...(thought && { reasoning: thought }),
-  ...(calls.length && { tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })) }),
+  ...(calls.length && { tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: whole(call.arguments) } })) }),
 });
 const result = (call: Call, content: string): Message => ({ role: "tool", tool_call_id: call.id, name: call.name, content });
 

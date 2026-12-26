@@ -110,6 +110,10 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
             session.blocks.any { it.id == to } -> session.no("${new.name} já está no treino.")
             refusal != null -> session.no("${new.name} não pode: $refusal.")
             sets !in 1..8 || reps !in 1..most(new) || kg !in 0.0..500.0 -> session.no("$sets séries de $reps com ${kilos(kg)} não faz sentido.")
+            // The weight of a bar does not go to each hand, unless this person has already lifted that much.
+            new.load == Load.Each && old.load in listOf(Load.Total, Load.Stack) && kg * 2 > maxOf(block.kg, block.planned.kg) * 1.25 &&
+                logs.none { log -> log.entries.any { it.id == to && it.sets.any { set -> set.kg >= kg } } } ->
+                session.no("${kilos(kg)} em cada mão é demais pra quem estava com ${kilos(block.kg)} no total. A carga é a de UM halter.")
             else -> {
                 val load = if (new.load == Load.Body) 0.0 else kg
                 did(session.swap(block, to, sets, reps, load, "${old.name} → ${new.name}, ${new.say(sets, reps, load)}"))
@@ -151,6 +155,39 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         if (rest < current.rest) take(rest(now, rest))
         val said = now.changes.drop(session.changes.size)
         return if (said.isEmpty()) session.no("Assim o treino fica do mesmo tamanho.") else Outcome(now, true, said.joinToString(". "))
+    }
+
+    /**
+     * [shorten], for whoever thinks in minutes: turns them into the sets that fit. What one exercise has left over goes
+     * to the next, and in the end to the first that can still use it.
+     *
+     * @param minutes how long each exercise gets, the most important first. None takes it out.
+     */
+    fun fit(session: Session, minutes: Map<String, Int>, rest: Int): Outcome {
+        fun Block.ofSet() = secondsOfSet(if (rest in 15..<this.rest) copy(rest = rest) else this)
+        var spare = 0
+        val keep = minutes.mapValues { (id, given) ->
+            val block = session.find(id)
+            if (block == null || given <= 0) return@mapValues 0
+            val time = given * 60 + spare - 60
+            if (catalog[id]?.cardio == true) {
+                val most = (time / 60).coerceIn(minOf(3, block.reps), block.reps)
+                spare = time - most * 60
+                most
+            } else {
+                val sets = (time.toDouble() / block.ofSet()).roundToInt().coerceIn(1, block.sets - block.done.size)
+                spare = time - sets * block.ofSet()
+                block.done.size + sets
+            }
+        }.toMutableMap()
+        while (true) {
+            val more = keep.keys.mapNotNull(session::find).firstOrNull { block ->
+                catalog[block.id]?.cardio != true && keep.getValue(block.id) in 1..<block.sets && block.ofSet() <= spare
+            } ?: break
+            keep[more.id] = keep.getValue(more.id) + 1
+            spare -= more.ofSet()
+        }
+        return shorten(session, keep, rest)
     }
 
     /** How long one set of it takes, and the rest after it. The same sum as `minutesOf` in `server/src/numbers.ts`. */
