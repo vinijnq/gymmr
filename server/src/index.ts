@@ -6,7 +6,7 @@ const config = readConfig(process.env);
 if (config.ALLOWED_EMAILS.size) {
   if (config.DEV_LOGIN) console.warn("DEV_LOGIN is ignored because ALLOWED_EMAILS is set.");
 } else if (config.DEV_LOGIN) {
-  console.warn("DEV_LOGIN is on: anybody who finds this server can spend your OpenRouter credits and requests.");
+  console.warn("DEV_LOGIN is on: anybody who finds this server can spend your credits and requests.");
 } else {
   console.warn("ALLOWED_EMAILS is empty: nobody can sign in.");
 }
@@ -24,4 +24,5 @@ setInterval(async () => {
 }, 5 * 60_000);
 console.log(`gymmr server on ${server.url}`);
 
+if (!config.AGNES_API_KEY) console.warn(`AGNES_API_KEY is empty: ${config.FALLBACK_MODEL} does everything.`);
 if (paid(config).length) console.warn(`These models cost money: ${paid(config).join(", ")}`);

@@ -13,13 +13,13 @@ import com.gymmr.app.athlete.Eating
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Pregnancy
 import com.gymmr.app.athlete.Profile
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.coach.Silence
 import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.OldServer
 import com.gymmr.app.training.Refused
 import java.io.IOException
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -134,7 +134,7 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
         val server = server ?: return
         line.withLock {
             if (store.erasing || !store.pantry.agreed) return
-            val athlete = Athlete(store.profile, store.gym, ZoneId.systemDefault().id)
+            val athlete = store.athlete()
             val text = Json.encodeToString(Athlete.serializer(), athlete)
             if (text != store.book.told) {
                 server.tell(athlete)
@@ -171,6 +171,7 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
 
     /** The person said yes to [Pantry.agreed]. */
     fun agree() {
+        store.noticed = NOTICE
         store.pantry = store.pantry.copy(agreed = true)
         refresh()
     }

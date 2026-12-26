@@ -28,6 +28,7 @@ import com.gymmr.app.auth.GoogleAuth
 import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Door
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
 import com.gymmr.app.food.FoodCard
@@ -294,7 +295,7 @@ class ScreensTest {
         openHome()
         store.pantry = Pantry()
         tap("Dieta")
-        compose.onNodeWithText("a Particle pode treinar", substring = true).assertExists()
+        compose.onNodeWithText("podem guardar tudo e treinar com isso", substring = true).assertExists()
         snap("food-start")
     }
 
@@ -628,6 +629,7 @@ class ScreensTest {
             it.profile = Sample.Athlete
             it.gym = Sample.Gym
             it.book = book
+            it.noticed = NOTICE
         }
         openApp()
         tap("Começar")
@@ -639,6 +641,55 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Voltar pro início, o treino fica salvo").performClick()
         compose.onNodeWithText("Continuar treino").assertExists()
         assertEquals(1, AthleteStore(compose.activity, "teste@gymmr.app").going.session!!.doneSets)
+    }
+
+    /** Whoever said yes when the data went somewhere else is told before anything else, and loses nothing by saying no. */
+    @Test
+    @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
+    fun whoSaidYesToTheOldNoticeSeesTheNewOne() {
+        fun kept() = AthleteStore(compose.activity, "teste@gymmr.app")
+        val book = Sample.book(LocalDate.now().with(DayOfWeek.MONDAY)).copy(told = "{}")
+        kept().let {
+            it.stage = Stage.Done
+            it.profile = Sample.Athlete
+            it.gym = Sample.Gym
+            it.book = book
+            it.conversation = it.conversation.copy(accepted = true)
+        }
+        openApp()
+        tap("Começar")
+        tap("Pular login (só no debug)")
+        compose.onNodeWithText("Agnes", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Aceito, pode seguir").assertIsDisplayed()
+        snap("small-changed-notice")
+        tap("Agora não")
+        compose.onNodeWithText("Troquei de IA").assertDoesNotExist()
+        kept().let {
+            assertEquals(book.copy(agreed = false), it.book)
+            assertEquals(false, it.conversation.accepted)
+            assertEquals(0, it.noticed)
+            it.eraseEverything()
+            assertTrue("The server still has it", it.erasing)
+        }
+    }
+
+    @Test
+    fun aYesToTheNewNoticeIsAskedOnlyOnce() {
+        AthleteStore(compose.activity, "teste@gymmr.app").let {
+            it.stage = Stage.Done
+            it.profile = Sample.Athlete
+            it.book = Sample.book()
+        }
+        openApp()
+        tap("Começar")
+        tap("Pular login (só no debug)")
+        tap("Aceito, pode seguir")
+        compose.onNodeWithText("Troquei de IA").assertDoesNotExist()
+        AthleteStore(compose.activity, "teste@gymmr.app").let {
+            assertTrue(it.book.agreed)
+            assertEquals(false, it.outdated)
+            assertEquals(NOTICE, it.athlete().notice)
+        }
     }
 
     @Test

@@ -9,12 +9,15 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.Book
 import com.gymmr.app.training.Going
 import java.security.MessageDigest
+import java.time.ZoneId
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import kotlinx.serialization.KSerializer
@@ -51,9 +54,26 @@ class AthleteStore(context: Context, email: String) {
     /** The server still has to forget this account. Nothing else goes there until it has. */
     var erasing by Saved("erasing", Boolean.serializer()) { false }
 
+    /** The last [NOTICE] the person said yes to. */
+    var noticed by Saved("noticed", Int.serializer()) { 0 }
+
+    /** They said yes to the AI, but the data goes somewhere else now. */
+    val outdated get() = noticed < NOTICE && (conversation.accepted || book.agreed || pantry.agreed)
+
+    /** What the server gets to know about this person. */
+    fun athlete() = Athlete(profile, gym, ZoneId.systemDefault().id, noticed)
+
+    /** Takes back every yes, and keeps all there is. Each part of the app asks again when it is opened. */
+    fun withoutAi() {
+        conversation = conversation.copy(accepted = false)
+        book = book.copy(agreed = false)
+        pantry = pantry.copy(agreed = false)
+        if (stage == Stage.Chat) stage = Stage.Notice
+    }
+
     /** Leaves nothing here. What is on the server goes as soon as it can be reached. */
     fun eraseEverything() {
-        val alsoThere = book.agreed || pantry.agreed || erasing
+        val alsoThere = book.agreed || pantry.agreed || book.told.isNotEmpty() || erasing
         prefs.edit(commit = true) { clear() }
         shelf.edit(commit = true) { clear() }
         all.forEach { it.reset() }

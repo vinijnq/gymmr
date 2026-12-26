@@ -111,7 +111,7 @@ test("the AI writes down a meal, and the phone hears it happen", async () => {
   expect(meal).toMatchObject({ id: "r1", day: MONDAY, name: "Almoço", total: { kcal: 367, protein: 50.5 } });
   expect(meal.items.map((one: any) => one.kcal)).toEqual([128, 239]);
   const [first, , last] = world.asked;
-  expect(first).toMatchObject({ reasoning: { effort: "low" }, tool_choice: "auto", stream: true, models: ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"] });
+  expect(first).toMatchObject({ reasoning: { effort: "low" }, tool_choice: "auto", stream: true, models: ["particle-ai/particle-1:free"] });
   expect(first.response_format).toBeUndefined();
   expect(first.tools.every((tool: any) => tool.function.strict)).toBe(true);
   expect(first.messages[0].content).toStartWith("# Contar calorias");

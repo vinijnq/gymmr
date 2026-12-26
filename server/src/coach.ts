@@ -1,5 +1,5 @@
 import { type Ai, AiError, nameOf, troubleOf } from "./ai";
-import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, weekday } from "./data";
+import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, NOTICE, weekday } from "./data";
 import { off } from "./health";
 import { Job } from "./job";
 import { evolution, muscleWeek } from "./numbers";
@@ -133,6 +133,8 @@ export class Coach {
     for (const { person, planned } of this.store.people()) {
       const athlete = this.store.athlete(person);
       if (!athlete || !planned || this.jobs.has(person) || this.missing(person)) continue;
+      // Nobody is here to ask, so it only goes on for whoever said yes to where the data goes now.
+      if (athlete.notice < NOTICE) continue;
       const { day, hour } = localTime(this.now(), athlete.zone);
       // The Monday of the week that should be ready by now.
       const due = weekday(day) === 6 && hour >= SUNDAY_HOUR ? addDays(day, 1) : mondayOf(day);

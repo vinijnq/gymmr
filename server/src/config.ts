@@ -17,17 +17,20 @@ const serviceAccount = z
   .pipe(z.object({ project_id: z.string(), client_email: z.string(), private_key: z.string(), token_uri: z.url() }));
 
 const Env = z.object({
-  // Everything the AI does goes through https://openrouter.ai.
+  // The model that does most of it: https://platform.agnes-ai.com. Without the key the fallback does everything.
+  AGNES_API_KEY: z.string().default(""),
+  AGNES_URL: z.url().default("https://apihub.agnes-ai.com"),
+  // The voice, the ears and the fallback: https://openrouter.ai.
   OPENROUTER_API_KEY: z.string().min(1),
   OPENROUTER_URL: z.url().default("https://openrouter.ai"),
-  // One for each thing to do, so that any of them can change without touching the code. Without ":free" at
-  // the end a model costs money, and then it is on whoever set it.
+  // One for each thing to do, so that any of them can change without touching the code. A name with a slash is
+  // from OpenRouter, where only the ones that end in ":free" are free. One without is from Agnes.
   // Talks, makes the plans, reads the week and works on the diet.
-  CHAT_MODEL: z.string().default("particle-ai/particle-1:free"),
+  CHAT_MODEL: z.string().default("agnes-3.0-flash"),
   // Looks at pictures of food.
-  VISION_MODEL: z.string().default("particle-ai/particle-1:free"),
+  VISION_MODEL: z.string().default("agnes-3.0-flash"),
   // Answers whenever one of those two does not.
-  FALLBACK_MODEL: z.string().default("google/gemma-4-31b-it:free"),
+  FALLBACK_MODEL: z.string().default("particle-ai/particle-1:free"),
   // Writes down what people say.
   LISTEN_MODEL: z.string().default("fish-audio/transcribe-2-pro:free"),
   // The coach's voice.
@@ -68,9 +71,9 @@ const Env = z.object({
 
 export type Config = z.infer<typeof Env>;
 
-/** The models set up here that cost money each time they are used. */
+/** The models from OpenRouter set up here that cost money each time they are used. */
 export const paid = (config: Config) =>
-  [...new Set([config.CHAT_MODEL, config.VISION_MODEL, config.FALLBACK_MODEL, config.LISTEN_MODEL, config.SPEECH_MODEL])].filter((model) => !model.endsWith(":free"));
+  [...new Set([config.CHAT_MODEL, config.VISION_MODEL, config.FALLBACK_MODEL, config.LISTEN_MODEL, config.SPEECH_MODEL])].filter((model) => model.includes("/") && !model.endsWith(":free"));
 
 export function readConfig(env: Record<string, string | undefined>): Config {
   // Compose passes variables left blank in .env as empty strings.

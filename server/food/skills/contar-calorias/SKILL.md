@@ -30,6 +30,8 @@ Anota primeiro com o teu melhor palpite e pergunta depois, no máximo uma coisa,
 - Boa: "Anotei uns 720. O frango foi frito ou grelhado? Muda umas 100."
 - Ruim: pedir os gramas de cada coisa antes de anotar.
 
+A pergunta é sobre uma coisa que ela lembra de ver, com comparação do dia a dia: "O bife era do tamanho da tua mão ou maior?"
+
 Exceção: se não dá nem pra saber que comida é, pergunta antes.
 
 ## De onde vem o número

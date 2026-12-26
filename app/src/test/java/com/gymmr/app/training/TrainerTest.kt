@@ -190,11 +190,12 @@ class TrainerTest {
     @Test
     fun aNewPhonePicksUpWhereTheOldOneWas() = runBlocking {
         store.eraseEverything()
-        kept = Kept(Athlete(Sample.Athlete, Sample.Gym, "UTC"), Sample.book().months, Sample.book().logs)
+        kept = Kept(Athlete(Sample.Athlete, Sample.Gym, "UTC", notice = 1), Sample.book().months, Sample.book().logs)
         trainer.sync()
         assertEquals(Stage.Done, store.stage)
         assertEquals(78.0, store.profile[Fields.Weight])
         assertEquals(Sample.book().logs.size, store.book.logs.size)
+        assertTrue("That yes was to another notice", store.outdated)
     }
 
     @Test

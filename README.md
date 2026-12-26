@@ -73,17 +73,23 @@ No celular o token do Google só é lido. Quem confere é o servidor.
 
 ## IA
 
-Tudo passa pelo [OpenRouter](https://openrouter.ai), só com modelos grátis. Cada tarefa tem a sua variável no servidor, então trocar de modelo não mexe no código:
+Quem conversa, vê foto e monta plano é o Agnes 3.0 Flash, direto na [Agnes](https://platform.agnes-ai.com). A reserva, a voz e a transcrição passam pelo [OpenRouter](https://openrouter.ai). Tudo no grátis. Cada tarefa tem a sua variável no servidor, então trocar de modelo não mexe no código:
 
 | Variável | Padrão | O que faz |
 |---|---|---|
-| `CHAT_MODEL` | `particle-ai/particle-1:free` | conversa do cadastro, coach, plano do mês, revisão de domingo e dieta |
-| `VISION_MODEL` | `particle-ai/particle-1:free` | a mesma coisa, quando vai uma foto |
-| `FALLBACK_MODEL` | `google/gemma-4-31b-it:free` | responde quando um dos dois de cima não responde |
+| `CHAT_MODEL` | `agnes-3.0-flash` | conversa do cadastro, coach, plano do mês, revisão de domingo e dieta |
+| `VISION_MODEL` | `agnes-3.0-flash` | a mesma coisa, quando vai uma foto |
+| `FALLBACK_MODEL` | `particle-ai/particle-1:free` | responde quando um dos dois de cima não responde, ou quando falta a `AGNES_API_KEY` |
 | `LISTEN_MODEL` | `fish-audio/transcribe-2-pro:free` | escreve o que a pessoa fala |
 | `SPEECH_MODEL` | `fish-audio/s3-pro:free` | a voz do treinador |
 
-Modelo sem `:free` no nome é pago, e o servidor avisa no log quando sobe com um.
+Nome com barra é do OpenRouter, e lá o que não termina em `:free` é pago: o servidor avisa no log quando sobe com um. Nome sem barra é da Agnes.
+
+**Os prompts** são escritos pra Agnes, em português do Brasil, e ficam em `coach/Briefing.kt` (cadastro) e `training/GymBrain.kt` (no meio do treino) no app, e em `src/planner.ts` (mês e domingo), `src/diet.ts` e `food/skills` (comida) no servidor. O jeito de falar é um só pra cada lado: `Briefing.language` e `src/words.ts`. Três coisas que ela ensinou:
+
+- Pensar em silêncio leva de 5 a 15 segundos numa mensagem curta. Por isso só pensa no mês, no domingo e na dieta. No cadastro, a ferramenta `anotar` começa por `each`, a mensagem cortada em pedaços, e isso dá conta em meio segundo. Ela preenche os campos em ordem alfabética, então o nome importa.
+- Lista muito grande às vezes vem como texto, com uma chave a mais no fim. `src/fit.ts` arruma.
+- Sem exemplo de frase certa e errada, ela inventa palavra e ditado.
 
 O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa chamada da ferramenta `anotar`. A fala traz marcas pro S3 Pro (`[calm, warm]`, `<emphasis>mais uma</emphasis>`), que o app tira do texto da tela e confere antes de mandar (`coach/Feeling.kt`).
 
@@ -91,18 +97,20 @@ O texto da conversa vem em streaming, e o que a IA entendeu vem antes, numa cham
 
 | Quem | Guarda? | Treina? |
 |---|---|---|
-| Particle-1 grátis | sim, sem prazo publicado | **sim** |
-| Gemma 4 grátis (Google AI Studio) | 55 dias | não |
+| Agnes grátis | sim, "enquanto for necessário" | **sim**, dá pra pedir pra sair em support@agnes-ai.com |
+| Particle-1 grátis (reserva) | sim, sem prazo publicado | **sim** |
 | Fish Audio (voz e transcrição) | sim, sem prazo publicado | não |
 | Particle-1 pago | não | não |
 
-É o que o OpenRouter publicava de cada um em 25/12/2026. O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`): se os modelos mudarem, o texto precisa mudar junto. Pra ninguém treinar com os dados, usa `CHAT_MODEL=particle-ai/particle-1` e o mesmo no `VISION_MODEL`, que é pago.
+É o que a [política da Agnes](https://wiki.agnes-ai.com/en/docs/privacy-policy) e o OpenRouter publicavam em 25/12/2026. A Agnes também diz que os planos pagos dela não treinam por padrão, e pede pra não mandar dado pessoal sensível sem autorização da pessoa.
 
-**Limite do grátis.** 20 pedidos por minuto e 50 por dia na conta inteira, ou 1.000 por dia pra quem já comprou US$ 10 em créditos. O dia vira às 21h de Brasília. Por isso:
+O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`). Se os dados passarem a ir pra outro lugar, muda o texto e soma 1 no `NOTICE` do app e no de `src/data.ts`: quem já tinha aceitado vê o aviso de novo antes de usar, e até lá o servidor não ajusta a semana dela no domingo. Pra ninguém treinar com os dados, usa `particle-ai/particle-1` nas três variáveis, que é pago.
 
-- Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. A reserva entra dentro do mesmo pedido, pelo próprio OpenRouter.
-- Quando o limite do dia acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
-- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta uns 5.
+**Limite do grátis.** Na Agnes, 20 pedidos por minuto na conta inteira, sem limite por dia publicado. No OpenRouter, que faz a voz e a reserva, 20 por minuto e 50 por dia, ou 1.000 por dia pra quem já comprou US$ 10 em créditos. O dia vira às 21h de Brasília. Por isso:
+
+- Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. Se a Agnes recusa ou não dá sinal em 20 segundos, a pergunta vai uma vez pra reserva.
+- Quando o limite do dia do OpenRouter acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
+- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 1 a 5, e leva uns 2 ou 3 minutos.
 
 O app só fala com o nosso servidor, configurado no `local.properties`:
 
@@ -118,7 +126,7 @@ Hono e Bun, em `server/`. Guarda as chaves, confere o login do Google, escolhe o
 
 ```
 cd server
-cp .env.example .env    # preenche a chave do OpenRouter, o segredo da sessão e os e-mails liberados
+cp .env.example .env    # preenche as chaves da Agnes e do OpenRouter, o segredo da sessão e os e-mails liberados
 docker compose up
 ```
 
@@ -275,6 +283,6 @@ Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ra
 cd server && bun test
 ```
 
-Com `GYMMR_SERVER` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `OPENROUTER_API_KEY`. Os dois gastam da cota do dia.
+Com `GYMMR_SERVER` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `AGNES_API_KEY` ou `OPENROUTER_API_KEY`. Os dois gastam da cota da conta.
 
 Os prints usam um boneco desenhado no próprio teste (`training/Sample.kt`), nunca a arte do RepDB.

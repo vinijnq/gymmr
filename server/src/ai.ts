@@ -1,8 +1,12 @@
 import type { Config } from "./config";
 import { fit } from "./fit";
 
-/** All the model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
+/** All a model can write. A tight limit cuts the answer in half whenever it thinks for longer. */
 export const MAX_REPLY_TOKENS = 256_000;
+/** The most Agnes takes, which counts its thinking too. */
+export const AGNES_REPLY_TOKENS = 65_536;
+/** Nobody waits longer than this for the first sign of an answer when there is somebody else to ask. */
+const FIRST_SIGN_MS = 20_000;
 /** The limit by the minute is back before this. Whatever takes longer is the limit by the day. */
 const A_MINUTE_OR_SO = 2 * 60_000;
 
@@ -31,7 +35,7 @@ export const troubleOf = (error: unknown): Trouble => (error instanceof AiError 
 /** Something to log about [error] that has nothing of what the AI or the person said. */
 export const nameOf = (error: unknown) => (error instanceof AiError ? error.message : (error as Error)?.name);
 
-/** Tells apart the reasons OpenRouter has to refuse. Only its own limits say when they are over. */
+/** Tells apart the reasons there are to refuse. Only the limits of OpenRouter say when they are over. */
 export function refusal(status: number, headers: Headers, now = Date.now()): AiError {
   const until = Number(headers.get("x-ratelimit-reset")) || undefined;
   if (status === 402) return new AiError("ai_quota", status);
@@ -55,54 +59,82 @@ export type Asking = {
   onCall?: (call: Call) => void;
 };
 
+/** OpenRouter names a model by who made it, a slash and the model. Agnes only has its own. */
+export const isAgnes = (model: string) => !model.includes("/");
 const isFree = (model: string) => model.endsWith(":free");
+/** What to tell the person when nobody answered: whatever is over the soonest. */
+const SOONEST: Trouble[] = ["ai_busy", "upstream", "ai_quota"];
 
-/** The language model, through OpenRouter: one that answers, and another for when it does not. */
+/** The language model: one that answers, and another for when it does not. */
 export class Ai {
   /** Until when the free models refuse everything. Asking before that is a wasted trip. */
   private closed: AiError | undefined;
 
   constructor(private readonly config: Config, private readonly now: () => number = Date.now) {}
 
-  private models(picture: boolean): string[] {
-    const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL } = this.config;
-    const all = [...new Set([picture ? VISION_MODEL : CHAT_MODEL, FALLBACK_MODEL])];
+  /** Who to ask, in order. OpenRouter goes through its own models by itself, inside one request. */
+  private models(picture: boolean): string[][] {
+    const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, AGNES_API_KEY } = this.config;
+    const all = [...new Set([picture ? VISION_MODEL : CHAT_MODEL, FALLBACK_MODEL])].filter((model) => AGNES_API_KEY || !isAgnes(model));
     if (this.closed && this.closed.until! <= this.now()) this.closed = undefined;
     // The limit is of the account and only for free models, so one that is paid for goes on.
     const open = this.closed ? all.filter((model) => !isFree(model)) : all;
-    if (!open.length) throw this.closed;
-    return open;
+    if (!open.length) throw this.closed ?? new AiError("upstream", "has no key");
+    return open.reduce<string[][]>((groups, model) => {
+      const last = groups.at(-1);
+      if (last && !isAgnes(model) && !isAgnes(last[0]!)) last.push(model);
+      else groups.push([model]);
+      return groups;
+    }, []);
   }
 
   /**
-   * Asks once. The rest of the answer is read by the function it returns, so that whoever is waiting can be
-   * told right away when there is none.
-   *
-   * OpenRouter tries the second model by itself, inside this one request. Nothing is ever asked again here.
+   * Asks once, and once more somewhere else if there was no answer. The rest of the answer is read by the
+   * function it returns, so that whoever is waiting can be told right away when there is none.
    */
   async open(messages: Message[], tools: Tool[], asking: Asking): Promise<() => Promise<Answer>> {
-    const { effort, choice, signal, picture = false, parallel = true } = asking;
+    const errors: AiError[] = [];
+    const groups = this.models(asking.picture ?? false);
+    for (const [index, models] of groups.entries()) {
+      try {
+        return await this.knock(models, messages, tools, asking, index < groups.length - 1);
+      } catch (error) {
+        asking.signal.throwIfAborted();
+        errors.push(error instanceof AiError ? error : new AiError("upstream", nameOf(error) ?? "failed"));
+        if (index < groups.length - 1) console.warn(`${models[0]} did not answer: ${errors.at(-1)!.message}`);
+      }
+    }
+    throw errors.sort((one, other) => SOONEST.indexOf(one.trouble) - SOONEST.indexOf(other.trouble))[0]!;
+  }
+
+  private async knock(models: string[], messages: Message[], tools: Tool[], asking: Asking, hurry: boolean): Promise<() => Promise<Answer>> {
+    const { effort, choice, signal, parallel = true } = asking;
     const start = performance.now();
-    const answer = await fetch(`${this.config.OPENROUTER_URL}/api/v1/chat/completions`, {
+    const agnes = isAgnes(models[0]!);
+    const late = new AbortController();
+    const timer = hurry ? setTimeout(() => late.abort(new AiError("upstream", "took too long")), FIRST_SIGN_MS) : undefined;
+    const { AGNES_URL, AGNES_API_KEY, OPENROUTER_URL, OPENROUTER_API_KEY } = this.config;
+    const answer = await fetch(agnes ? `${AGNES_URL}/v1/chat/completions` : `${OPENROUTER_URL}/api/v1/chat/completions`, {
       method: "POST",
-      headers: { authorization: `Bearer ${this.config.OPENROUTER_API_KEY}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${agnes ? AGNES_API_KEY : OPENROUTER_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
-        models: this.models(picture),
-        reasoning: { effort },
-        max_tokens: MAX_REPLY_TOKENS,
+        ...(agnes
+          // It either thinks or it does not. A short thing takes it 5 to 15 seconds of thinking and half a second without.
+          ? { model: models[0], max_tokens: AGNES_REPLY_TOKENS, stream_options: { include_usage: true }, chat_template_kwargs: { enable_thinking: effort === "medium" || effort === "high" } }
+          : { models, max_tokens: MAX_REPLY_TOKENS, reasoning: { effort } }),
         stream: true,
-        messages,
+        messages: agnes ? messages.map(({ reasoning, ...message }) => (reasoning ? { ...message, reasoning_content: reasoning } : message)) : messages,
         ...(tools.length && {
           tools: tools.map((tool) => ({ type: "function", function: { ...tool, strict: true } })),
           tool_choice: choice,
           parallel_tool_calls: parallel,
         }),
       }),
-      signal,
-    });
+      signal: AbortSignal.any([signal, late.signal]),
+    }).finally(() => clearTimeout(timer));
     if (!answer.ok || !answer.body) {
       const error = refusal(answer.status, answer.headers, this.now());
-      if (error.until) this.closed = error;
+      if (error.until && !agnes) this.closed = error;
       await answer.body?.cancel();
       throw error;
     }
@@ -137,13 +169,17 @@ async function read(body: ReadableStream<Uint8Array>, { onThought, onText, onCal
     model = event.model ?? model;
     usage = event.usage ?? usage;
     const delta = event.choices?.[0]?.delta;
-    if (typeof delta?.reasoning === "string" && delta.reasoning) {
-      thought += delta.reasoning;
-      onThought?.(delta.reasoning);
+    // OpenRouter has one name for it and Agnes another.
+    const thinking = delta?.reasoning ?? delta?.reasoning_content;
+    if (typeof thinking === "string" && thinking) {
+      thought += thinking;
+      onThought?.(thinking);
     }
-    if (typeof delta?.content === "string" && delta.content) {
-      text += delta.content;
-      onText?.(delta.content);
+    // Agnes leaves empty lines between its thinking and what it says.
+    const said = typeof delta?.content !== "string" ? "" : text ? delta.content : delta.content.trimStart();
+    if (said) {
+      text += said;
+      onText?.(said);
     }
     for (const part of delta?.tool_calls ?? []) {
       const index = part.index ?? 0;
@@ -202,7 +238,9 @@ type Use = (name: string, input: unknown) => string;
 /** Runs a call. The tools here check everything themselves, and explain it better than a schema does. */
 function run(call: Call, tools: Tool[], use: Use): string {
   const { input, wrong } = given(call, tools);
-  return input === undefined ? `ERRO: ${wrong.join("; ")}.` : use(call.name, input);
+  if (input === undefined) return `ERRO: ${wrong.join("; ")}.`;
+  const said = use(call.name, input);
+  return said.startsWith("ERRO") && wrong.length ? `${said}\n- ${wrong.join("\n- ")}` : said;
 }
 
 /**

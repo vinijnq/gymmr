@@ -135,7 +135,7 @@ private enum class Sheet { None, List, Pain }
 fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, online: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val catalog = Catalog.of(LocalContext.current)
-    val coach = remember(store, ai) { SessionCoach(store, catalog, ai.trainer, ai.voice, scope) }
+    val coach = remember(store, ai) { SessionCoach(store, catalog, ai.trainer?.takeIf { store.book.agreed }, ai.voice, scope) }
     val session = store.going.session ?: return
     var ending by rememberSaveable { mutableStateOf(false) }
     LifecycleStartEffect(coach) { onStopOrDispose { coach.hush() } }

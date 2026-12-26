@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
+import { Ai } from "../src/ai";
 import { createApp } from "../src/app";
 import { type Config, paid, readConfig } from "../src/config";
 import { Quota } from "../src/quota";
@@ -134,8 +135,8 @@ test("dev login does not get past the list", async () => {
   expect((await post(`${url}/v1/chat/completions`, chat, token)).status).toBe(401);
 });
 
+const AGNES = "agnes-3.0-flash";
 const PARTICLE = "particle-ai/particle-1:free";
-const GEMMA = "google/gemma-4-31b-it:free";
 /** Everything the phone gets, line by line. */
 const lines = async (answer: Response) => (await answer.text()).split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(6));
 const ask = (body: object, session = token, url = api) => post(`${url}/v1/chat/completions`, body, session);
@@ -151,11 +152,13 @@ test("the server picks the models, not the phone, and none of them is paid for",
   const answer = await ask({ ...chat, model: "openai/gpt-7", models: ["openai/gpt-7"], max_tokens: 1e6, reasoning: { effort: "max" }, provider: {} });
   expect(await lines(answer)).toEqual(['{"choices":[{"delta":{"content":"o"}}]}', '{"choices":[{"delta":{"content":"i"}}]}', "[DONE]"]);
   expect(seen).toEqual([{ path: "/api/v1/chat/completions", key: "Bearer secret-key", body: {
-    models: [PARTICLE, GEMMA], reasoning: { effort: "low" }, max_tokens: 256_000, stream: true, messages: chat.messages,
+    models: [PARTICLE], reasoning: { effort: "low" }, max_tokens: 256_000, stream: true, messages: chat.messages,
     tools: [{ type: "function", function: { ...chat.tools[0]!.function, strict: true } }], tool_choice: "auto", parallel_tool_calls: false,
   } }]);
   const { CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL } = readConfig(env);
-  for (const model of [CHAT_MODEL, VISION_MODEL, FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL]) expect(model).toEndWith(":free");
+  expect([CHAT_MODEL, VISION_MODEL]).toEqual([AGNES, AGNES]);
+  for (const model of [FALLBACK_MODEL, LISTEN_MODEL, SPEECH_MODEL]) expect(model).toEndWith(":free");
+  expect(paid(readConfig(env))).toEqual([]);
   expect(paid(readConfig({ ...env, CHAT_MODEL: "particle-ai/particle-1" }))).toEqual(["particle-ai/particle-1"]);
 });
 
@@ -165,6 +168,39 @@ test("another model is a matter of configuration", async () => {
   expect(seen[0]!.body.models).toEqual(["a/b"]);
 });
 
+test("with its key Agnes answers, and only thinks at length when it is told to", async () => {
+  const url = start({ AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
+  await ask(chat, await devToken(url), url);
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatchObject({ path: "/v1/chat/completions", key: "Bearer agnes-key", body: { model: AGNES, max_tokens: 65_536, chat_template_kwargs: { enable_thinking: false }, stream: true, tool_choice: "auto" } });
+  for (const key of ["models", "reasoning"]) expect(seen[0]!.body).not.toHaveProperty(key);
+
+  // What it thought goes back under the name it knows, and the empty lines before what it says stay behind.
+  seen = [];
+  answers = [[{ choices: [{ delta: { reasoning_content: "hm" } }] }, ...says("\n\n", "Boa")]];
+  const ai = new Ai(readConfig({ ...env, AGNES_API_KEY: "k", AGNES_URL: env.OPENROUTER_URL }));
+  const signal = AbortSignal.timeout(5_000);
+  const said = await ai.ask([{ role: "assistant", content: "a", reasoning: "antes" }], [], { effort: "medium", choice: "none", signal });
+  expect(said).toMatchObject({ text: "Boa", thought: "hm" });
+  expect(seen[0]!.body).toMatchObject({ chat_template_kwargs: { enable_thinking: true }, messages: [{ role: "assistant", content: "a", reasoning_content: "antes" }] });
+});
+
+test("the free Particle answers when Agnes does not, once each", async () => {
+  const url = start({ AGNES_API_KEY: "agnes-key", AGNES_URL: env.OPENROUTER_URL });
+  const session = await devToken(url);
+  answers = [{ status: 429 }, says("oi")];
+  expect(await lines(await ask(chat, session, url))).toContain("[DONE]");
+  expect(seen.map((one) => one.body.model ?? one.body.models[0])).toEqual([AGNES, PARTICLE]);
+  expect(seen.map((one) => one.key)).toEqual(["Bearer agnes-key", "Bearer secret-key"]);
+
+  // Agnes is back in a minute and Particle only tomorrow, so the person is told to try again soon.
+  answers = [{ status: 429 }, { status: 429, headers: inHours(5) }, says("oi")];
+  expect(await (await ask(chat, session, url)).json()).toEqual({ error: "ai_busy" });
+  // With the free requests of OpenRouter gone, Agnes goes on by itself.
+  expect((await ask(chat, session, url)).status).toBe(200);
+  expect(seen).toHaveLength(5);
+});
+
 test("only our own functions go through, and words alone need no thinking", async () => {
   expect((await ask({ ...chat, tools: [{ type: "web_search" }] })).status).toBe(400);
   expect((await ask({ messages: chat.messages })).status).toBe(400);
@@ -172,7 +208,7 @@ test("only our own functions go through, and words alone need no thinking", asyn
   const messages = [...chat.messages, { role: "assistant", content: "", tool_calls: [call] }, { role: "tool", tool_call_id: "a", name: "anotar", content: "ok" }];
   await ask({ messages, tool_choice: "none" });
   expect(seen).toHaveLength(1);
-  expect(seen[0]!.body).toEqual({ models: [PARTICLE, GEMMA], reasoning: { effort: "none" }, max_tokens: 256_000, stream: true, messages });
+  expect(seen[0]!.body).toEqual({ models: [PARTICLE], reasoning: { effort: "none" }, max_tokens: 256_000, stream: true, messages });
 });
 
 test("a call comes whole, put right where it can be, and without the thinking", async () => {

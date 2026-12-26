@@ -15,11 +15,15 @@ function mend(value: unknown, type: string): unknown {
     if ((type === "number" || type === "integer") && /^-?\d+([.,]\d+)?$/.test(value.trim())) return Number(value.trim().replace(",", "."));
     if (type === "boolean" && /^(true|false)$/i.test(value.trim())) return value.trim().toLowerCase() === "true";
     if ((type === "object" && value.trim().startsWith("{")) || (type === "array" && value.trim().startsWith("["))) {
-      try {
-        return JSON.parse(value);
-      } catch {
-        return value;
+      // Agnes writes a long list as text at times, and closes it once too often.
+      for (const text of [value.trim(), value.trim().replace(/[}\]]$/, "")]) {
+        try {
+          return JSON.parse(text);
+        } catch {
+          // The next one may do, and if none does it is said to be wrong.
+        }
       }
+      return value;
     }
   }
   if (type === "string" && typeof value === "number") return String(value);
@@ -67,11 +71,16 @@ export function fit(schema: Schema, value: unknown, at = ""): Fit {
     return { value: all.map((one) => one.value), wrong: all.flatMap((one) => one.wrong) };
   }
   if (isObject(value) && schema.properties) {
-    const result: Record<string, unknown> = schema.additionalProperties === false ? {} : { ...value };
+    // One name missing and one that nobody asked for are the same thing: "text" for "texto".
+    const given: Record<string, unknown> = { ...value };
+    const [lost, ...others] = (schema.required ?? []).filter((key) => given[key] === undefined);
+    const [extra, ...more] = Object.keys(given).filter((key) => !(key in schema.properties!));
+    if (lost !== undefined && extra !== undefined && !others.length && !more.length && !fit(schema.properties[lost] ?? {}, given[extra]).wrong.length) given[lost] = given[extra];
+    const result: Record<string, unknown> = schema.additionalProperties === false ? {} : { ...given };
     const wrong: string[] = [];
     for (const [key, one] of Object.entries(schema.properties)) {
-      if (value[key] === undefined && !schema.required?.includes(key)) continue;
-      const read = fit(one, value[key], at ? `${at}.${key}` : key);
+      if (given[key] === undefined && !schema.required?.includes(key)) continue;
+      const read = fit(one, given[key], at ? `${at}.${key}` : key);
       if (read.value !== undefined) result[key] = read.value;
       wrong.push(...read.wrong);
     }

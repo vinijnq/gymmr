@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import rigs from "../art/rigs.json";
 import { CATALOG, exercise, limitsOf, MUSCLES, refusal } from "../src/catalog";
-import { addDays, type Log, type Month } from "../src/data";
+import { addDays, type Log, type Month, NOTICE } from "../src/data";
 import { muscleWeek, oneRep } from "../src/numbers";
 import { considering } from "../src/planner";
 import { Store } from "../src/store";
@@ -18,7 +18,7 @@ const facts = (changes: Record<string, unknown> = {}) =>
     lifts: [{ exercise: "BenchPress", kg: 60, reps: 8 }], allergies: ["amendoim"], ...changes,
   }).map(([id, value]) => [id, { value }]));
 const athlete = (changes: Record<string, unknown> = {}, gym: Record<string, string> = { Dumbbells: "Yes", Bench: "Yes", CableCrossover: "Unsure" }) => ({
-  profile: { id: "p1", facts: facts(changes) }, gym: { id: "g1", equipment: gym, saved: true }, zone: "America/Sao_Paulo",
+  profile: { id: "p1", facts: facts(changes) }, gym: { id: "g1", equipment: gym, saved: true }, zone: "America/Sao_Paulo", notice: NOTICE,
 });
 
 const item = (id: string, changes = {}) => ({
@@ -120,7 +120,7 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
 
   // It thinks, keeps its train of thought, and can only name what is allowed.
   const first = world.asked[0];
-  expect(first).toMatchObject({ models: ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
+  expect(first).toMatchObject({ models: ["particle-ai/particle-1:free"], reasoning: { effort: "medium" }, stream: true, tool_choice: "required" });
   expect(world.asked[1].messages.at(-1).content).toStartWith("Falta a semana 1, a semana 2, a semana 3, a semana 4.");
   expect(world.asked[1].messages.at(-3).reasoning).toBe("pensando");
   const ids = JSON.stringify(first.tools[1]);
@@ -290,6 +290,29 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   expect(after.weeks[1]).toMatchObject({ number: 2, start: addDays(MONDAY, 7), note: "Tu fez um de três e sobrou. Subi o supino." });
   expect(after.weeks[1]!.workouts[0]!.items[0]!.kg).toBe(16);
   expect(after.weeks[2]!.workouts[0]!.items[0]!.kg).toBe(14);
+});
+
+test("on Sundays nothing goes to the AI of somebody who has not said yes to where the data goes now", async () => {
+  const { ana, coach } = await withMonth();
+  await ana("POST", "/logs", { logs: [log("a", MONDAY, MONDAY, 14)] });
+  const { notice: _, ...before } = athlete();
+  await ana("PUT", "/athlete", before);
+  world.clock = new Date("2027-01-10T23:30:00Z");
+  await coach.tick();
+  expect(world.asked).toHaveLength(0);
+  await ana("PUT", "/athlete", athlete());
+  world.turns = [[["salvar_semana", { recado: "Oi", ...adjusted }]]];
+  await coach.tick();
+  expect((await state(ana)).months[0]!.weeks[1]!.note).toBe("Oi");
+});
+
+test("a list written as text, and closed once too often, is still a list", async () => {
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  const [head, weeks] = goodMonth();
+  world.turns = [[...head!, ...weeks!.map(([name, input]: any): [string, unknown] => [name, { ...input, treinos: `${JSON.stringify(input.treinos)}}` }])] as any];
+  expect((await steps(await ana("POST", "/month"))).at(-1)).toEqual({ step: "done" });
+  expect(world.asked).toHaveLength(1);
 });
 
 test("with the requests of the day gone, Sunday waits for them to be back", async () => {

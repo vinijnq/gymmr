@@ -31,6 +31,7 @@ import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.auth.SignInResult
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.entry.EntryScreen
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
@@ -54,6 +55,7 @@ import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.Notices
 import com.gymmr.app.notify.Push
 import com.gymmr.app.notify.Reminders
+import com.gymmr.app.onboarding.ChangedNotice
 import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
 import com.gymmr.app.onboarding.ProfileScreen
@@ -113,7 +115,9 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
             Unit
         }
         CompositionLocalProvider(LocalSprites provides trainer.sprites) {
-            if (store.stage == Stage.Done) {
+            if (store.outdated) {
+                ChangedNotice(onAccept = { store.noticed = NOTICE }, onDecline = store::withoutAi)
+            } else if (store.stage == Stage.Done) {
                 val connected by online.collectAsState(true)
                 SignedIn(store, trainer, kitchen, account, ai, connected, signOut)
             } else {
@@ -255,7 +259,10 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
             NoticeStep(
                 store.profile,
                 onBack = home,
-                onAccept = { store.conversation = store.conversation.copy(accepted = true, offline = false) },
+                onAccept = {
+                    store.noticed = NOTICE
+                    store.conversation = store.conversation.copy(accepted = true, offline = false)
+                },
                 onSkip = home,
             )
         }

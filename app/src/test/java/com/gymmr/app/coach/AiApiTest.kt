@@ -70,7 +70,7 @@ class AiApiTest {
         }
     }.toString()
 
-    private fun notes(learned: String = "") = """{"learned":[$learned],"replaces":[],"unknown":[],"urgent":false,"stop":false}"""
+    private fun notes(learned: String = "") = """{"each":["treino há 2 anos > trainingMonths 24"],"learned":[$learned],"replaces":[],"unknown":[],"urgent":false,"stop":false}"""
     private val months = """{"field":"trainingMonths","value":24,"sure":true}"""
     private fun sent() = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
     private val JsonObject.choice get() = getValue("tool_choice").jsonPrimitive.content

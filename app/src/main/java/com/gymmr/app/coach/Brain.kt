@@ -191,7 +191,8 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
                         put("name", "anotar")
                         put("description", "Guarda o que a pessoa contou. O app confere e devolve o que entrou, o que foi recusado e o que perguntar agora.")
                         put("strict", true)
-                        put("parameters", shape("learned" to list(fact), "replaces" to ids, "unknown" to ids, "urgent" to type("boolean"), "stop" to type("boolean")))
+                        // Agnes fills these in by alphabet. Going over the message in "each" before the rest is what lets it skip the long thinking.
+                        put("parameters", shape("each" to list(type("string")), "learned" to list(fact), "replaces" to ids, "unknown" to ids, "urgent" to type("boolean"), "stop" to type("boolean")))
                     }
                 }
             }

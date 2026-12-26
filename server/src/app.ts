@@ -59,7 +59,7 @@ const Chat = z.object({
 const Speech = z.object({ input: z.string().min(1).max(4_000), voice: z.enum(VOICE_NAMES) });
 
 /**
- * Stands between the app and the AI: OpenRouter takes everything to whoever thinks, listens and speaks. Nothing
+ * Stands between the app and the AI: Agnes thinks, and OpenRouter takes the rest to whoever listens and speaks. Nothing
  * anybody says is stored or logged here, since what goes through may be about somebody's health. The bank only has our own lines.
  *
  * What is kept is under `/v1/training` and `/v1/food`: what the plans and the diet are made of, for each account.
@@ -151,7 +151,7 @@ export function createApp(
     const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(PATIENCE_MS)]);
     let answer: Awaited<ReturnType<typeof forPhone>>;
     try {
-      // Notes take a little thought. Putting the next line in words takes none, and somebody is waiting to hear it.
+      // Notes go over the message piece by piece, which is little thought. Putting the next line in words takes none, and somebody is waiting to hear it.
       answer = await forPhone(ai, messages, tools.map((tool) => tool.function), { effort: choice === "none" ? "none" : "low", choice, parallel, signal });
     } catch (error) {
       return refuse("chat", error);

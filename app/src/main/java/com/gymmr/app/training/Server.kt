@@ -10,9 +10,14 @@ import com.gymmr.app.gym.Gym
 import kotlinx.serialization.Serializable
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Everything the server needs to know to make a plan by itself. Names and e-mails are not part of it. */
+/**
+ * Everything the server needs to know to make a plan by itself. Names and e-mails are not part of it.
+ *
+ * @param notice the last notice about the AI they said yes to. On Sundays the server only goes on by itself for
+ * whoever knows where their data is going now.
+ */
 @Serializable
-data class Athlete(val profile: Profile, val gym: Gym, val zone: String)
+data class Athlete(val profile: Profile, val gym: Gym, val zone: String, val notice: Int = 0)
 
 /** What the server keeps about one account. */
 @Serializable

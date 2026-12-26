@@ -17,6 +17,10 @@ test("the same thing in another shape is put right", () => {
   expect(fit({ type: "number" }, "22,5").value).toBe(22.5);
   expect(fit({ type: "boolean" }, "True").value).toBe(true);
   expect(fit({ type: "array", items: { type: "integer" } }, "[1, 2]").value).toEqual([1, 2]);
+  expect(fit({ type: "array", items: { type: "integer" } }, "[1, 2]}").value).toEqual([1, 2]);
+  const one = { type: "object", properties: { texto: { type: "string" } }, required: ["texto"], additionalProperties: false };
+  expect(fit(one, { text: "Oi" })).toEqual({ value: { texto: "Oi" }, wrong: [] });
+  expect(fit(one, { text: 3, more: "a" }).wrong).toEqual(["texto: faltou"]);
 });
 
 test("what is left is told by where it is, and nothing is made up for what is missing", () => {
