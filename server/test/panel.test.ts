@@ -310,7 +310,9 @@ test("a gym sees the days somebody trains only while they want it to, and nothin
   await ana("PUT", `/mine/presence/${atlas}`, { shares: true });
   // Only this month, up to today, and a day with two workouts is one day.
   expect(await seen()).toEqual({ id: student(atlas, "ana").id, email: "ana@example.com", joined: expect.any(String), presence: { days: 2, last: MONDAY } });
-  const all = await (await dona("GET", `/gyms/${atlas}`)).text();
+  // The ids are drawn and the moment is now, so either may have any two digits in it.
+  const all = (await (await dona("GET", `/gyms/${atlas}`)).text()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\d{4}-\d\d-\d\dT[\d:.]+Z/g, "");
+  expect(all).toContain('"last":"2027-01-04"');
   for (const secret of ["Marca", "db-bench-press", "71", "google:", "shares"]) expect(all).not.toContain(secret);
   await ana("PUT", `/mine/presence/${atlas}`, { shares: false });
   expect((await seen()).presence).toBeNull();
