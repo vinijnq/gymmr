@@ -48,7 +48,7 @@ internal fun TargetStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -
     val accent = Stage.Target.scene.accent
     val change by animateFloatAsState(((target - aim.from) / (aim.range.endInclusive - aim.range.start)).toFloat(), tween(300), label = "change")
     Step(
-        Stage.Target, store.profile, "Onde tu quer chegar?",
+        Stage.Target, store.profile, "Qual é a meta?",
         "Num ritmo saudável, uns ${months(months)}.", onBack,
         ready = true,
         onNext = {
@@ -87,7 +87,7 @@ internal fun TargetStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -
                 Text("${kilos(target)}, ${deadline.say(deadline.inMonths(months)).replaceFirstChar(Char::lowercase)}", style = Type.Small.copy(color = accent))
             }
             Spacer(Modifier.height(16.dp))
-            Ruler("Peso que quer", kind, target, accent, { target = it })
+            Ruler("Peso desejado", kind, target, accent, { target = it })
             TextButton("Não tenho um peso em mente", {
                 store.profile = store.profile.without(Fields.TargetWeight).without(Fields.TargetDate).skip(Fields.TargetWeight)
                 onNext()

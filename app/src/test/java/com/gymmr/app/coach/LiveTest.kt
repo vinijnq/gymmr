@@ -37,7 +37,7 @@ class LiveTest {
 
     @Test
     fun oneAnswerFillsInSeveralFields() = runBlocking {
-        val lines = listOf(Line(Speaker.Coach, "Há quanto tempo tu treina?"), Line(Speaker.Athlete, "Treino há 2 anos mas parei por causa do ombro"))
+        val lines = listOf(Line(Speaker.Coach, "Há quanto tempo você treina?"), Line(Speaker.Athlete, "Treino há 2 anos mas parei por causa do ombro"))
         var profile = Profile()
         val said = ChatBrain(ai).turn(
             profile, Conversation(lines, asking = listOf("trainingMonths")), checked = null,

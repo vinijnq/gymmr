@@ -13,7 +13,7 @@ class HunchTest {
     @Test
     fun anUnexplainedPainComesFirst() {
         val hurt = Profile().with(Fields.Injuries, listOf("Joelho direito, dói no treino")).with(Fields.Paused, 6.0)
-        assertEquals("Tu marcou joelho direito. Em que movimento dói mais?", plan(hurt).first().opener)
+        assertEquals("Você marcou joelho direito. Em que movimento dói mais?", plan(hurt).first().opener)
 
         val explained = hurt.with(Fields.Injuries, listOf("Joelho direito, dói no treino", "Joelho direito, dói descendo escada"))
         assertEquals(listOf(Fields.QuitBefore, Fields.WhyNow), plan(explained).first().fields)

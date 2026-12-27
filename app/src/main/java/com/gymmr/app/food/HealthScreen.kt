@@ -57,7 +57,7 @@ fun HealthScreen(store: AthleteStore, onBack: () -> Unit, onDone: () -> Unit) {
     val scene = Scene.Valley
     SceneScreen(
         scene, Actor.Dog, sun = 0.3f, title = "Antes da dieta",
-        subtitle = "Isso muda o que é seguro pra ti. Fica no teu perfil e dá pra corrigir quando quiser.", id = "health",
+        subtitle = "As respostas ajudam a definir metas seguras. Você pode editá-las no perfil.", id = "health",
         bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {
             Button(
@@ -82,17 +82,17 @@ fun HealthScreen(store: AthleteStore, onBack: () -> Unit, onDone: () -> Unit) {
             Ask(Fields.EatingField, draft, scene.accent) { draft = it }
             Column {
                 Question(Fields.HealthNote.question)
-                TextInput(note, { note = it.take(5_000) }, "Se tiver, escreve aqui", Modifier.fillMaxWidth(), singleLine = false)
+                TextInput(note, { note = it.take(5_000) }, "Outras informações de saúde", Modifier.fillMaxWidth(), singleLine = false)
                 store.pantry.noted.other.takeIf(String::isNotEmpty)?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text("Da nossa conversa eu guardei: $it. Tocando em Pronto vale só o que tá aqui.", style = Type.Small)
+                    Text("Na conversa anterior, você informou $it. Ao confirmar, as respostas desta tela substituem as anteriores.", style = Type.Small)
                 }
             }
             if (cares) {
                 Column {
                     Ask(Fields.DietCleared, draft, scene.accent) { draft = it }
                     Spacer(Modifier.height(8.dp))
-                    Text("Sem liberação eu não monto meta nova: ajudo com comida, e a conta fica com quem te acompanha.", style = Type.Small)
+                    Text("Sem liberação médica, só posso sugerir refeições. Defina as metas com o profissional que acompanha o caso.", style = Type.Small)
                 }
             }
         }

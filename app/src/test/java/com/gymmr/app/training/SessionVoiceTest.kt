@@ -141,7 +141,7 @@ class SessionVoiceTest {
 
     @Test
     fun anotherWorkoutStartsWithNothing() {
-        brain.answer.complete("Bora.")
+        brain.answer.complete("Hora de voltar.")
         coach.hear("oi")
         store.going = Going(Sample.session())
         coach.hear("oi de novo")

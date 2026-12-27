@@ -50,8 +50,8 @@ internal fun FocusStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () ->
     val accent = Stage.Focus.scene.accent
     Step(
         Stage.Focus, store.profile,
-        "Qual teu foco?",
-        if (picked.isEmpty()) "Toca em até cinco músculos." else "O primeiro manda mais.", onBack,
+        "Foco do treino",
+        if (picked.isEmpty()) "Escolha até cinco músculos." else "O primeiro tem prioridade.", onBack,
         ready = true,
         onNext = {
             store.profile = if (picked.isEmpty()) store.profile.without(Fields.Priority).skip(Fields.Priority) else store.profile.with(Fields.Priority, picked)

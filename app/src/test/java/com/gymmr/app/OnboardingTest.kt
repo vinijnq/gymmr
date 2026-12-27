@@ -184,7 +184,7 @@ class OnboardingTest {
         }
         shot("you")
         tap("Continuar")
-        compose.onNodeWithContentDescription("Peso que quer").performSemanticsAction(SemanticsActions.SetProgress) { it(88f) }
+        compose.onNodeWithContentDescription("Peso desejado").performSemanticsAction(SemanticsActions.SetProgress) { it(88f) }
         shot("target")
         tap("Continuar")
         compose.onNodeWithText("Treinar tudo igual").assertIsDisplayed()
@@ -212,7 +212,7 @@ class OnboardingTest {
         tap("Pular")
         compose.onNodeWithContentDescription("Séries").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         compose.onNodeWithContentDescription("Carga").performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
-        compose.onNodeWithText("Carga lá em cima, de 4 a 6 repetições.").assertIsDisplayed()
+        compose.onNodeWithText("Carga maior, de 4 a 6 repetições.").assertIsDisplayed()
         shot("style")
         tap("Continuar")
         compose.onNodeWithText("Nada dói").assertIsDisplayed()
@@ -281,13 +281,13 @@ class OnboardingTest {
         store.stage = Stage.You
         open()
         tap("Continuar")
-        compose.onNodeWithText("Qual teu foco?").assertIsDisplayed()
+        compose.onNodeWithText("Foco do treino").assertIsDisplayed()
         tap("Treinar tudo igual")
         compose.onNodeWithContentDescription("Tempo de treino").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         tap("Continuar")
         compose.onNodeWithText("Onde dói?").assertIsDisplayed()
         tapLabel("Voltar")
-        compose.onNodeWithText("Quanto tu já treinou?").assertIsDisplayed()
+        compose.onNodeWithText("Há quanto tempo treina?").assertIsDisplayed()
     }
 
     @Test
@@ -310,9 +310,9 @@ class OnboardingTest {
             listOf(fact("trainingMonths", "24"), fact("injuries", """["Ombro direito, desde agosto"]""")),
         )
         open()
-        tap("Aceito, bora conversar")
+        tap("Aceitar e conversar")
         // It leads with what the answers gave away, before any AI is involved.
-        compose.onNodeWithText("Tu marcou ombro direito. Em que movimento dói mais?").assertIsDisplayed()
+        compose.onNodeWithText("Você marcou ombro direito. Em que movimento dói mais?").assertIsDisplayed()
         compose.onNodeWithText("No supino").assertIsDisplayed()
         snap("$prefix-start")
         compose.onNode(hasSetTextAction()).performTextInput("Treino há 2 anos mas parei por causa do ombro")
@@ -331,7 +331,7 @@ class OnboardingTest {
         assertEquals(listOf("avoids"), saved.conversation.asking)
 
         // A field with a few answers is picked right there, with no need for the AI to read it.
-        brain.turns += Turn("Anotado. Quanto tempo tu tem por treino?", listOf(fact("avoids", """["Desenvolvimento"]""")))
+        brain.turns += Turn("Anotado. Quanto tempo tem para cada treino?", listOf(fact("avoids", """["Desenvolvimento"]""")))
         brain.turns += Turn("Uma hora rende bem. E o que te trouxe pra cá?")
         tap("Acima da cabeça")
         compose.onNodeWithText("60 minutos").performScrollTo().performClick()
@@ -349,7 +349,7 @@ class OnboardingTest {
         Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Seis horas é pouco pra crescer. O que te trouxe pra cá?", listOf(fact("sleepHours", "6")))
+        brain.turns += Turn("Seis horas é pouco pra crescer. Motivação?", listOf(fact("sleepHours", "6")))
         open()
         compose.mainClock.autoAdvance = false
         tapLabel("Falar")
@@ -358,7 +358,7 @@ class OnboardingTest {
         snap("chat-listening")
         voice.over?.invoke()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("Escrevendo o que tu falou").assertIsDisplayed()
+        compose.onNodeWithText("Transcrevendo áudio").assertIsDisplayed()
         compose.onNodeWithText("Enviar").assertDoesNotExist()
         snap("chat-writing")
         voice.stop()
@@ -397,14 +397,14 @@ class OnboardingTest {
             profile.learn(field, Json.parseToJsonElement(answers[field.id] ?: "[]"), sure = true)!!
         }
         store.stage = Stage.Chat
-        brain.turns += Turn("Fechou. Agora vem o teu resumo.")
+        brain.turns += Turn("Fechou. Agora vem o seu resumo.")
         open()
         compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
         tap("Nenhum")
         compose.onNodeWithText("Tudo respondido").assertIsDisplayed()
         snap("chat-complete")
         tap("Ver meu resumo")
-        compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+        compose.onNodeWithText("Resumo do perfil").assertIsDisplayed()
     }
 
     /** What was left out can also be answered in the summary itself. */
@@ -435,7 +435,7 @@ class OnboardingTest {
     fun warningSignsGetTheSameAdviceWhateverTheAiSays() {
         store.profile = quickAnswers()
         store.stage = Stage.Chat
-        brain.turns += Turn("Entendi. Quanto tempo tu tem por treino?")
+        brain.turns += Turn("Entendi. Quanto tempo tem para cada treino?")
         open()
         compose.onNode(hasSetTextAction()).performTextInput("às vezes sinto uma pressão no peito")
         tapLabel("Enviar")
@@ -468,8 +468,8 @@ class OnboardingTest {
         store.profile = quickAnswers()
         store.stage = Stage.Notice
         open(Ai())
-        compose.onNodeWithText("Teu perfil até aqui").assertIsDisplayed()
-        compose.onNodeWithText("Aceito, bora conversar").assertDoesNotExist()
+        compose.onNodeWithText("Perfil parcial").assertIsDisplayed()
+        compose.onNodeWithText("Aceitar e conversar").assertDoesNotExist()
     }
 
     @Test
@@ -478,9 +478,9 @@ class OnboardingTest {
         store.stage = Stage.Notice
         open()
         tap("Pular a conversa")
-        compose.onNodeWithText("E a tua academia?").assertIsDisplayed()
+        compose.onNodeWithText("Onde você treina?").assertIsDisplayed()
         tapLabel("Voltar")
-        compose.onNodeWithText("Aceito, bora conversar").assertIsDisplayed()
+        compose.onNodeWithText("Aceitar e conversar").assertIsDisplayed()
         assertEquals(emptyList<String?>(), brain.heard)
         assertEquals(emptyList<String>(), voice.said)
     }
@@ -501,7 +501,7 @@ class OnboardingTest {
             .with(Fields.Priority, listOf(Muscle.Chest, Muscle.Glutes)).with(Fields.Minutes, 60.0).learn(Fields.Sleep, Json.parseToJsonElement("6"), sure = false)!!
         store.stage = Stage.Summary
         open()
-        compose.onNodeWithText("Tem um palpite meu. Confere e toca no que quiser mudar.").assertIsDisplayed()
+        compose.onNodeWithText("Uma resposta foi estimada. Confira antes de continuar.").assertIsDisplayed()
         snap(prefix)
         compose.onNodeWithText("palpite", useUnmergedTree = true).performScrollTo()
         snap("$prefix-guess")
@@ -535,7 +535,7 @@ class OnboardingTest {
         tap("Registrar agora")
         snap("$prefix-pick")
         assertNothingScrolls("pick")
-        tap("Me mostra um por um")
+        tap("Ver um por vez")
         snap("$prefix-swipe")
         compose.onNodeWithText("Halteres").performTouchInput { down(center); moveBy(Offset(width * 0.3f, 20f)) }
         snap("$prefix-swiping")
@@ -549,10 +549,10 @@ class OnboardingTest {
         assertNull(saved.gym[Equipment.Bench])
         tapLabel("Não sei")
         repeat(11) { tapLabel("Tem") }
-        compose.onNodeWithText("O que tem na tua academia").assertIsDisplayed()
+        compose.onNodeWithText("Aparelhos disponíveis").assertIsDisplayed()
         snap("$prefix-list")
         tap("Salvar academia")
-        compose.onNodeWithText("Pronto pra montar o treino").assertIsDisplayed()
+        compose.onNodeWithText("Tudo pronto para o treino").assertIsDisplayed()
         snap("$prefix-ready")
     }
 
@@ -561,7 +561,7 @@ class OnboardingTest {
         gym("gym")
         assertEquals(12, saved.gym.available.size)
         compose.onNodeWithText("Começar treino").assertDoesNotExist()
-        compose.onNodeWithText("Tô na academia, bora conferir").performScrollTo().performClick()
+        compose.onNodeWithText("Conferir aparelhos").performScrollTo().performClick()
         compose.onNodeWithText("Banco regulável").assertIsDisplayed()
         compose.onNodeWithText("1 de 1").assertIsDisplayed()
     }
@@ -580,7 +580,7 @@ class OnboardingTest {
         snap("home-no-gym")
         listOf("Começar treino", "Peito e tríceps", "Supino reto").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         tap("Treino")
-        compose.onNodeWithText("Teu treino vai morar aqui").assertIsDisplayed()
+        compose.onNodeWithText("Seu plano de treino").assertIsDisplayed()
         compose.onNodeWithText("Peito e tríceps").assertDoesNotExist()
         snap("training-no-gym")
         compose.onNodeWithText("Registrar academia").performClick()
@@ -600,7 +600,7 @@ class OnboardingTest {
         tapLabel("Conta de Rafa Lima")
         tap("Apagar meus dados")
         tap("Apagar tudo, aqui e no servidor?")
-        compose.onNodeWithText("Rafa, o que tu quer da academia?").assertIsDisplayed()
+        compose.onNodeWithText("Rafa, qual a meta?").assertIsDisplayed()
         assertFalse(saved.profile.has(Fields.Age))
         assertFalse(saved.gym.saved)
     }
@@ -643,7 +643,7 @@ class OnboardingTest {
         compose.onNodeWithText("Leandro").performScrollTo().performClick()
         snap("large-text-voice")
         tap("Continuar")
-        tap("Aceito, bora conversar")
+        tap("Aceitar e conversar")
         snap("large-text-chat")
     }
 }

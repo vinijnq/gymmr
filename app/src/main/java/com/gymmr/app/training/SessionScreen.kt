@@ -298,7 +298,7 @@ private fun TopBar(coach: SessionCoach, session: Session, online: Boolean, muted
         }
         AnimatedVisibility(!online) {
             Text(
-                "Sem internet. Segue o treino, tá tudo salvo aqui.",
+                "Sem internet. O treino continua salvo neste celular.",
                 Modifier.padding(top = 8.dp).background(veil(), CircleShape).padding(14.dp, 7.dp),
                 Type.Small.copy(color = Colors.White),
             )
@@ -348,7 +348,7 @@ private fun Working(session: Session, exercise: Exercise, block: Block, coach: S
         )
     }
     Spacer(Modifier.height(14.dp))
-    Feeling("Fez a série? Toca como foi", session, coach)
+    Feeling("Como foi a série?", session, coach)
 }
 
 /** Minutes on a machine: how many, and then a clock that counts them down. */
@@ -388,7 +388,7 @@ private fun Moving(session: Session, exercise: Exercise, block: Block, coach: Se
         }
     }
     Spacer(Modifier.height(14.dp))
-    Feeling(if (since != null && left > 0) "Parou antes? Toca como foi" else "Terminou? Toca como foi", session, coach)
+    Feeling(if (since != null && left > 0) "Como foi até aqui?" else "Como foi o exercício?", session, coach)
 }
 
 /** Saying how it felt is also what marks it as done. */
@@ -501,13 +501,13 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
     }
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Te aviso quando acabar", Modifier.weight(1f), Type.Small)
+        Text("Aviso no fim do descanso", Modifier.weight(1f), Type.Small)
         SmallUndo("Desfazer série", coach::undoSet)
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button("+30 s", coach::moreRest, Modifier.weight(1f).heightIn(min = 66.dp), outlined = true)
-        Button("Bora, já descansei", coach::skipRest, Modifier.weight(2.2f).heightIn(min = 66.dp))
+        Button("Continuar treino", coach::skipRest, Modifier.weight(2.2f).heightIn(min = 66.dp))
     }
 }
 
@@ -609,7 +609,7 @@ private val SheetShape = RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)
 private fun ListSheet(session: Session, catalog: Catalog, scene: Scene, onPick: (Block) -> Unit, onEnd: () -> Unit) {
     val current = session.current
     Text(session.title, Modifier.semantics { heading() }, Type.Title)
-    Text("Toca num exercício pra fazer ele agora.", style = Type.Small)
+    Text("Selecione um exercício para começar agora.", style = Type.Small)
     Spacer(Modifier.height(12.dp))
     session.blocks.forEach { block ->
         val exercise = catalog[block.id] ?: return@forEach
@@ -639,7 +639,7 @@ private fun ListSheet(session: Session, catalog: Catalog, scene: Scene, onPick: 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PainSheet(exercise: Exercise?, onPlace: (Place) -> Unit, onAlarm: () -> Unit) {
-    Text("Onde tá doendo?", Modifier.semantics { heading() }, Type.Title)
+    Text("Onde sente dor?", Modifier.semantics { heading() }, Type.Title)
     Text("Tiro do treino o que força esse lugar. Ardência no fim da série é normal, dor em junta não.", style = Type.Small)
     Spacer(Modifier.height(16.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -654,8 +654,8 @@ private fun PainSheet(exercise: Exercise?, onPlace: (Place) -> Unit, onAlarm: ()
 @Composable
 private fun Stopped(onEnd: () -> Unit, onSlip: () -> Unit) = SceneScreen(
     scene = Scene.Night, actor = Actor.Dog, sun = 0.4f,
-    title = "Para e senta um pouco",
-    subtitle = "O treino parou aqui. Respira devagar e avisa alguém perto de ti.",
+    title = "Pare e sente-se",
+    subtitle = "Treino interrompido. Respire devagar e avise alguém por perto.",
     id = "stopped", bar = {},
     footer = {
         Button("Encerrar treino", onEnd, Modifier.fillMaxWidth())
@@ -683,7 +683,7 @@ private fun Summary(session: Session, coach: SessionCoach, catalog: Catalog, sce
         }
         if (session.finished && coach.canTalk) {
             val note = coach.note
-            if (coach.thinking) Thinking(scene.accent) else Button("Bora mais um exercício", { coach.hear(ONE_MORE) }, Modifier.fillMaxWidth(), outlined = true)
+            if (coach.thinking) Thinking(scene.accent) else Button("Adicionar exercício", { coach.hear(ONE_MORE) }, Modifier.fillMaxWidth(), outlined = true)
             note?.say?.let { Text(it, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
             Spacer(Modifier.height(14.dp))
         }

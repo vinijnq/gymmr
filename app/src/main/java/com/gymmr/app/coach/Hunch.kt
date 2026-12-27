@@ -65,23 +65,23 @@ fun plan(profile: Profile, asked: Set<String> = emptySet(), aside: Set<String> =
 
 /** Things that take one breath to answer together. A bare "no" has to make sense for both. */
 private val Pairs = listOf(
-    Hunch(listOf(Fields.Experience, Fields.Paused), "Teu tempo de treino", "Há quanto tempo treina somando tudo, e se está treinando agora ou parou.", "Há quanto tempo tu treina, e tá treinando agora?"),
+    Hunch(listOf(Fields.Experience, Fields.Paused), "Experiência", "Há quanto tempo treina somando tudo, e se está treinando agora ou parou.", "Quanto tempo de treino já tem? Está treinando ou fez uma pausa?"),
     Hunch(
         listOf(Fields.Clear, Fields.Surgeries), "Médico e cirurgias", "Se algum médico já viu a dor que ela marcou e liberou o treino, e se já fez alguma cirurgia.",
-        "Algum médico já viu isso? E cirurgia, tu já fez alguma?", listOf("Médico liberou, sem cirurgia", "Nenhum dos dois"),
+        "Já passou por uma avaliação médica ou fez alguma cirurgia?", listOf("Médico liberou, sem cirurgia", "Nenhum dos dois"),
     ),
     Hunch(
-        listOf(Fields.Avoids, Fields.Surgeries), "O que teu corpo não curte", "Se evita algum movimento, por dor ou medo, e se já fez alguma cirurgia.",
-        "Tem algum movimento que tu evita, ou alguma cirurgia que eu precise saber?", listOf("Nenhum dos dois"),
+        listOf(Fields.Avoids, Fields.Surgeries), "Limitações", "Se evita algum movimento, por dor ou medo, e se já fez alguma cirurgia.",
+        "Evita algum movimento ou já passou por uma cirurgia?", listOf("Nenhum dos dois"),
     ),
-    Hunch(listOf(Fields.Minutes, Fields.Time), "Teu horário", "Quanto tempo tem por treino e em que parte do dia treina.", "Que horas tu treina, e quanto tempo tu tem?", listOf("De noite, 1 hora", "Bem cedo, 45 minutos")),
+    Hunch(listOf(Fields.Minutes, Fields.Time), "Horário de treino", "Quanto tempo tem por treino e em que parte do dia treina.", "Em qual horário treina e por quanto tempo?", listOf("De noite, 1 hora", "Bem cedo, 45 minutos")),
     Hunch(
-        listOf(Fields.HowMuch, Fields.HowHeavy), "Teu jeito de treinar", "Se gosta de poucas ou muitas séries, e de carga pesada com poucas repetições ou leve com muitas.",
-        "Tu gosta de poucas séries bem pesadas, ou de bastante série com menos carga?", listOf("Poucas e pesadas", "Bastante, mais leve", "Tanto faz"),
+        listOf(Fields.HowMuch, Fields.HowHeavy), "Preferências de treino", "Se gosta de poucas ou muitas séries, e de carga pesada com poucas repetições ou leve com muitas.",
+        "Prefere poucas séries com mais peso ou mais séries com menos peso?", listOf("Poucas e pesadas", "Bastante, mais leve", "Tanto faz"),
     ),
-    Hunch(listOf(Fields.Loves, Fields.Hates), "O que tu curte treinar", "Que exercício ama e qual odeia.", "Que exercício tu ama fazer, e qual tu odeia?", listOf("Curto todos")),
-    Hunch(listOf(Fields.Allergies, Fields.WillNotEat), "O que tu não come", "Se tem alergia ou restrição, e o que não come por gosto.", "Tem alergia ou alguma comida que tu não come?", listOf("Como de tudo", "Não como carne")),
-    Hunch(listOf(Fields.Meals, Fields.Cooking), "Tua comida", "Quantas vezes come por dia e se cozinha.", "Quantas vezes tu come por dia, e tu cozinha?", listOf("4 vezes, e cozinho", "3 vezes, não cozinho")),
+    Hunch(listOf(Fields.Loves, Fields.Hates), "Exercícios favoritos", "Que exercício ama e qual odeia.", "Qual exercício mais gosta de fazer e qual prefere evitar?", listOf("Curto todos")),
+    Hunch(listOf(Fields.Allergies, Fields.WillNotEat), "Restrições alimentares", "Se tem alergia ou restrição, e o que não come por gosto.", "Tem alguma alergia ou evita algum alimento?", listOf("Como de tudo", "Não como carne")),
+    Hunch(listOf(Fields.Meals, Fields.Cooking), "Alimentação", "Quantas vezes come por dia e se cozinha.", "Quantas refeições faz por dia? Costuma cozinhar?", listOf("4 vezes, e cozinho", "3 vezes, não cozinho")),
 )
 
 /** Likely answers to the questions that have no control. */
@@ -110,7 +110,7 @@ private fun pain(profile: Profile, open: List<Field<*>>): Hunch? {
     return Hunch(
         listOf(Fields.Avoids), "Quando dói: $place",
         "Já sabe da dor ($pain). Falta em que movimento dói. A resposta vai em avoids e também completa injuries.",
-        "Tu marcou $place. Em que movimento dói mais?", whenItHurts(place),
+        "Você marcou $place. Em que movimento dói mais?", whenItHurts(place),
     )
 }
 
@@ -131,7 +131,7 @@ private fun pause(profile: Profile, open: List<Field<*>>): Hunch? {
     return Hunch(
         listOfNotNull(Fields.QuitBefore, Fields.WhyNow.takeIf { both }), "O que te fez parar",
         "Já sabe que parou de treinar faz $time. Falta o que fez parar, pra não acontecer de novo" + if (both) ", e por que quer voltar agora." else ".",
-        "Faz $time que tu parou. O que te fez parar" + if (both) ", e o que te trouxe de volta?" else "?",
+        "A pausa começou há $time. Qual foi o motivo" + if (both) " e por que decidiu voltar?" else "?",
         if (both) listOf("Faltou tempo, volto por saúde", "Enjoei, mas sinto falta") else listOf("Falta de tempo", "Enjoei", "Me machuquei"),
     )
 }
@@ -147,7 +147,7 @@ private fun dislike(profile: Profile, open: List<Field<*>>): Hunch? {
     return Hunch(
         listOf(Fields.Avoids), "$exercise: dor ou chatice?",
         "Já sabe que quer focar em $name e odeia ${exercise.lowercase(Portuguese)}. Falta se é dor, medo ou só chatice. Se for só chatice, avoids é [].",
-        "Tu quer focar em $name, mas odeia ${exercise.lowercase(Portuguese)}. É dor ou é chato mesmo?", listOf("É chato mesmo", "Me dói", "Tenho medo"),
+        "Você quer priorizar $name e evitar ${exercise.lowercase(Portuguese)}. Esse exercício causa dor ou é uma preferência?", listOf("É uma preferência", "Me dói", "Tenho medo"),
     )
 }
 
@@ -169,7 +169,7 @@ private fun eager(profile: Profile, open: List<Field<*>>): Hunch? {
     return Hunch(
         listOf(Fields.QuitBefore), "Manter ${times.toInt()} treinos na semana",
         "Já sabe que está começando e quer ${times.toInt()} treinos por semana, o que muita gente larga. Falta o que já fez desistir de algo assim.",
-        "${times.toInt()} treinos por semana logo no começo é bastante. O que já te fez largar algo assim?",
+        "${times.toInt()} treinos por semana exigem tempo. O que já dificultou manter uma rotina assim?",
         listOf("Falta de tempo", "Perdi a vontade", "Nunca larguei"),
     )
 }
@@ -179,13 +179,13 @@ private fun why(profile: Profile, open: List<Field<*>>): Hunch? {
     val trained = (profile[Fields.Experience] ?: 0.0) > 0
     val both = Fields.QuitBefore in open
     return Hunch(
-        listOfNotNull(Fields.WhyNow, Fields.QuitBefore.takeIf { both }), "O que te trouxe pra cá",
+        listOfNotNull(Fields.WhyNow, Fields.QuitBefore.takeIf { both }), "Motivação",
         "Falta por que quer isso justo agora: o que aconteceu, e não a meta, que já se sabe." + if (both) " E o que já fez largar ${if (trained) "o treino" else "academia ou algo assim"} outras vezes." else "",
         when {
-            both && trained -> "Me conta: o que te trouxe pra cá agora, e o que já te fez largar o treino antes?"
-            both -> "Me conta: o que te fez querer começar agora, e o que já te fez largar algo assim antes?"
-            trained -> "Me conta: o que te trouxe pra cá agora?"
-            else -> "Me conta: o que te fez querer começar agora?"
+            both && trained -> "Por que decidiu treinar agora? O que já atrapalhou a rotina de treinos?"
+            both -> "Por que decidiu começar agora? O que já dificultou manter uma rotina parecida?"
+            trained -> "O que motivou a volta aos treinos?"
+            else -> "Por que decidiu começar agora?"
         },
         if (both) listOf("Saúde, e nunca larguei", "Mudar o corpo, faltava tempo") else Replies.getValue(Fields.WhyNow),
     )
@@ -196,8 +196,8 @@ private fun sleep(profile: Profile, open: List<Field<*>>): Hunch? {
     if (hours > 6 || Fields.Sports !in open) return null
     val time = Fields.Sleep.kind.say(hours)
     return Hunch(
-        listOf(Fields.Sports), "Teu descanso", "Já sabe que dorme só $time. Falta se faz outro esporte, que cansa junto com o treino.",
-        "Tu dorme $time. Além da academia, tu faz algum esporte que também te cansa?", Replies.getValue(Fields.Sports),
+        listOf(Fields.Sports), "Descanso", "Já sabe que dorme só $time. Falta se faz outro esporte, que cansa junto com o treino.",
+        "Com $time de sono, é importante planejar o descanso. Pratica algum esporte além da musculação?", Replies.getValue(Fields.Sports),
     )
 }
 
@@ -207,9 +207,9 @@ private fun stuck(profile: Profile, open: List<Field<*>>): Hunch? {
     val weight = profile[Fields.Weight] ?: return null
     if (Goal.GetStronger !in profile[Fields.Goals].orEmpty() || bench.kg > weight * if (profile[Fields.SexField] == Sex.Female) 0.45 else 0.8) return null
     return Hunch(
-        listOf(Fields.DidNotWork), "O que travou tua carga",
+        listOf(Fields.DidNotWork), "Progressão de carga",
         "Já sabe que treina há bastante tempo, quer ficar mais forte e a carga podia render mais. Falta o que travou. Não julga as cargas.",
-        "Tu já tem estrada e quer mais força. O que travou tua carga até agora?", listOf("Nunca segui um plano", "Falta de constância", "Medo de me machucar"),
+        "O que tem dificultado o aumento das cargas?", listOf("Nunca segui um plano", "Falta de constância", "Medo de me machucar"),
     )
 }
 
@@ -219,7 +219,7 @@ private fun worked(profile: Profile, open: List<Field<*>>): Hunch? {
     val both = Fields.DidNotWork in open
     val since = months?.let { "Com ${Fields.Experience.kind.say(it)} de treino, o" } ?: "O"
     return Hunch(
-        listOfNotNull(Fields.Worked, Fields.DidNotWork.takeIf { both }), "O que já deu certo contigo",
+        listOfNotNull(Fields.Worked, Fields.DidNotWork.takeIf { both }), "O que funcionou",
         "Falta o que mais deu resultado nos treinos dela" + if (both) ", e o que não rendeu." else ".",
         "$since que mais te deu resultado" + if (both) ", e o que não rendeu?" else "?",
         if (both) listOf("Constância sim, treino longo não", "Nada em especial") else Replies.getValue(Fields.Worked),

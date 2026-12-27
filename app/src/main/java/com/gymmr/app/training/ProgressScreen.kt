@@ -72,8 +72,8 @@ private fun List<Progress>.words(): String {
     return when {
         isEmpty() -> "Depois do primeiro treino, cada exercício ganha a linha dele aqui, com a carga mês a mês."
         star != null -> "${star.exercise.name} foi o que mais subiu: ${star.measure.change(star.change!!)} desde ${star.marks.first().day.short()}."
-        all { it.marks.size < 2 } -> "Já guardei tuas primeiras cargas. Na próxima vez de cada exercício eu começo a comparar."
-        else -> "Tá tudo anotado. Quando uma carga subir, aparece aqui."
+        all { it.marks.size < 2 } -> "Cargas iniciais salvas. Repita um exercício para comparar os resultados."
+        else -> "Os aumentos de carga aparecerão aqui."
     }
 }
 
@@ -81,9 +81,9 @@ private fun List<Progress>.words(): String {
 @Composable
 fun ProgressCard(book: Book, catalog: Catalog, onOpen: () -> Unit) {
     val all = remember(book.logs, catalog) { book.progress(catalog) }
-    Card(Modifier.pressable(label = "Abrir tua evolução", shape = CardShape, onClick = onOpen), Color(ProgressScene.front)) {
+    Card(Modifier.pressable(label = "Ver evolução", shape = CardShape, onClick = onOpen), Color(ProgressScene.front)) {
         Column(Modifier.padding(20.dp, 16.dp)) {
-            Text("Tua evolução", style = Type.Title)
+            Text("Evolução", style = Type.Title)
             Text(all.words(), style = Type.Muted)
         }
     }
@@ -99,7 +99,7 @@ fun ProgressScreen(book: Book, catalog: Catalog, today: LocalDate, onBack: () ->
     BackHandler(onBack = back)
     SceneScreen(
         ProgressScene, Actor.Dog, sun = if (one != null) 0.8f else 0.5f,
-        title = one?.exercise?.name ?: "Tua evolução", subtitle = one?.headline() ?: all.words(), id = one?.exercise?.id ?: "all",
+        title = one?.exercise?.name ?: "Evolução", subtitle = one?.headline() ?: all.words(), id = one?.exercise?.id ?: "all",
         bar = { IconButton(Icons.Back, "Voltar", back, color = veil()) },
     ) {
         if (one != null) Closer(one, today) else if (all.isNotEmpty()) Everything(all) { picked = it }
@@ -115,7 +115,7 @@ private fun Progress.headline(): String {
 
 @Composable
 private fun Everything(all: List<Progress>, onPick: (String) -> Unit) {
-    Text("Toca num exercício pra ver mês a mês.", style = Type.Small)
+    Text("Selecione um exercício para ver a evolução mensal.", style = Type.Small)
     Spacer(Modifier.height(12.dp))
     Card {
         all.forEachIndexed { index, one ->

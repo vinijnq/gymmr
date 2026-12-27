@@ -39,8 +39,8 @@ import kotlinx.coroutines.launch
 
 /** Fixed lines, so that trying a voice sends nothing about anybody. */
 internal val Tone.sample get() = when (this) {
-    Tone.Hard -> "Bora! Mais duas. Não me vem dizer que já deu, que eu sei que dá."
-    Tone.Calm -> "Boa. Respira, ajeita a postura e faz mais duas no teu tempo."
+    Tone.Hard -> "Mais duas! Mantenha a postura e controle a descida."
+    Tone.Calm -> "Respire, ajuste a postura e faça mais duas no seu ritmo."
 }
 
 internal val Tone.manner get() = when (this) {
@@ -70,7 +70,7 @@ internal fun ToneStep(store: AthleteStore, voice: Voice?, onBack: (() -> Unit)?,
     }
 
     Step(
-        Stage.Tone, store.profile, "Como eu falo contigo?", if (voice != null) "Toca pra ouvir os dois." else "Escolhe o teu.", onBack,
+        Stage.Tone, store.profile, "Como prefere receber orientação?", if (voice != null) "Toque para ouvir cada estilo." else "Escolha um estilo.", onBack,
         ready = tone != null,
         onNext = {
             speech?.cancel()

@@ -59,8 +59,8 @@ fun GymInvite(onBack: (() -> Unit)?, onNow: () -> Unit, onLater: () -> Unit) {
         scene = GymScene,
         actor = Actor.Athlete,
         sun = 0.85f,
-        title = "E a tua academia?",
-        subtitle = "Preciso saber que aparelhos ela tem pra montar teu treino. Leva um minuto.",
+        title = "Onde você treina?",
+        subtitle = "O plano vai usar apenas os aparelhos disponíveis na academia.",
         id = "invite",
         bar = { if (onBack != null) IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {
@@ -109,13 +109,13 @@ fun GymScreen(store: AthleteStore, onClose: () -> Unit, onSaved: () -> Unit, sta
 private fun PickWay(onBack: () -> Unit, onPick: (GymMode) -> Unit) {
     SceneScreen(
         scene = GymScene, actor = Actor.Dog, sun = 0.85f,
-        title = "Tu conhece bem os aparelhos?",
+        title = "Reconhece os aparelhos pelo nome?",
         subtitle = null,
         id = "pick",
         bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Way("Me mostra um por um", "Tu vê o aparelho e arrasta: direita tem, esquerda não tem.", Equipment.LegPress) { onPick(GymMode.Swipe) }
+            Way("Ver um por vez", "Deslize para a direita se tiver o aparelho ou para a esquerda se não tiver.", Equipment.LegPress) { onPick(GymMode.Swipe) }
             Way("Já sei, quero a lista", "Marca tudo de uma vez.", Equipment.Dumbbells) { onPick(GymMode.List) }
         }
     }
@@ -140,8 +140,8 @@ private fun EquipmentList(store: AthleteStore, onBack: () -> Unit, onSwipe: () -
     val gym = store.gym
     SceneScreen(
         scene = GymScene, actor = Actor.Dog, sun = 1f,
-        title = "O que tem na tua academia",
-        subtitle = "Na dúvida, deixa em não sei. Eu não uso o aparelho e te pergunto de novo quando tu estiver lá.",
+        title = "Aparelhos disponíveis",
+        subtitle = "Na dúvida, marque “Não sei”. O aparelho fica fora do plano até a confirmação.",
         id = "list",
         bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {

@@ -74,7 +74,7 @@ val WeightScene = Scene.Beach
 
 /** Where the weight is going, in the words of a headline. */
 private fun headline(weights: Weights, today: LocalDate): String = when {
-    weights.last == null -> "Teu peso"
+    weights.last == null -> "Peso"
     else -> weights.trend(today)?.say() ?: "Tendência a caminho"
 }
 
@@ -83,11 +83,11 @@ private fun footing(weights: Weights, today: LocalDate): String {
     val trend = weights.trend(today)
     val left = Weights.ENOUGH - weights.recent(today)
     return when {
-        weights.last == null -> "Anota quando se pesar. Um dia sozinho engana, então eu olho a média da semana e pra onde ela vai."
-        trend != null && trend.moving -> "Tendência das últimas 4 semanas, com folga de ${kilos((trend.margin * 10).roundToInt() / 10.0)} pra mais ou pra menos."
-        trend != null -> "Nas últimas 4 semanas ele só balançou, sem ir pra lado nenhum."
-        left > 0 -> "Com mais $left ${if (left == 1) "pesagem" else "pesagens"} em 10 dias eu consigo ver pra onde ele vai."
-        else -> "Preciso de 10 dias entre a primeira pesagem e a última pra ver pra onde ele vai."
+        weights.last == null -> "Registre as pesagens para acompanhar a média semanal e a tendência do peso."
+        trend != null && trend.moving -> "Tendência das últimas 4 semanas, com margem de ±${kilos((trend.margin * 10).roundToInt() / 10.0)}."
+        trend != null -> "O peso se manteve estável nas últimas 4 semanas."
+        left > 0 -> "Para calcular a tendência, registre mais $left ${if (left == 1) "pesagem" else "pesagens"} ao longo de 10 dias."
+        else -> "A tendência aparece quando há pelo menos 10 dias entre a primeira e a última pesagem."
     }
 }
 
@@ -100,7 +100,7 @@ fun WeightCard(weights: Weights, today: LocalDate, onOpen: () -> Unit, onWeigh: 
         Row(Modifier.padding(20.dp, 18.dp, 20.dp, 0.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(headline(weights, today), style = Type.Title)
-                Text(if (now != null) "Média da semana ${weighed(now)}" else "Leva uns segundos e ajuda a acertar dieta e treino.", style = Type.Muted)
+                Text(if (now != null) "Média da semana ${weighed(now)}" else "Acompanhe a média semanal e a tendência do peso.", style = Type.Muted)
             }
             WeightLine(weights, today, accent, Modifier.size(96.dp, 44.dp))
         }
@@ -177,7 +177,7 @@ fun WeightScreen(store: AthleteStore, kitchen: Kitchen, today: LocalDate, onBack
         SceneScreen(
             WeightScene, Actor.Dog, sun = 0.6f, title = headline(weights, today), subtitle = footing(weights, today), id = "weight",
             bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
-            footer = { Button(if (weights.on(today) == null) "Anotar peso de hoje" else "Corrigir o de hoje", { weighing = today.toString() }, Modifier.fillMaxWidth()) },
+            footer = { Button(if (weights.on(today) == null) "Anotar peso de hoje" else "Editar peso de hoje", { weighing = today.toString() }, Modifier.fillMaxWidth()) },
         ) {
             val last = weights.last
             if (last != null && now != null) {
@@ -190,8 +190,8 @@ fun WeightScreen(store: AthleteStore, kitchen: Kitchen, today: LocalDate, onBack
                 Spacer(Modifier.height(12.dp))
                 Chips(Span.entries, Span::label, { it == span }, accent) { span = it }
                 Spacer(Modifier.height(28.dp))
-                Text("Cada dia", Modifier.semantics { heading() }, Type.Title)
-                Text("Toca num dia pra corrigir ou apagar.", style = Type.Small)
+                Text("Histórico de peso", Modifier.semantics { heading() }, Type.Title)
+                Text("Selecione uma data para editar ou excluir a pesagem.", style = Type.Small)
                 Spacer(Modifier.height(12.dp))
                 Card {
                     weights.all.asReversed().take(shown).forEachIndexed { index, one ->
@@ -249,13 +249,13 @@ internal fun Figure(label: String, value: String, modifier: Modifier) {
 private fun KeepCard(kitchen: Kitchen) {
     Card {
         Column(Modifier.padding(18.dp)) {
-            Text("Teu peso tá só neste celular", Modifier.semantics { heading() }, Type.Title)
+            Text("Pesagens salvas só neste celular", Modifier.semantics { heading() }, Type.Title)
             Spacer(Modifier.height(6.dp))
-            Text("Guardando no servidor, ele não se perde se tu trocar de celular, e a dieta e o treino acompanham a tendência.", style = Type.Small)
+            Text("Ao sincronizar, você pode recuperar as pesagens em outro celular e usar o histórico para ajustar a dieta e os treinos.", style = Type.Small)
             Spacer(Modifier.height(10.dp))
             Consent()
             Spacer(Modifier.height(14.dp))
-            Button("Aceito, guarda lá também", kitchen::agree, Modifier.fillMaxWidth(), outlined = true, enabled = !kitchen.busy)
+            Button("Aceitar e sincronizar", kitchen::agree, Modifier.fillMaxWidth(), outlined = true, enabled = !kitchen.busy)
         }
     }
 }
@@ -263,7 +263,7 @@ private fun KeepCard(kitchen: Kitchen) {
 /** What the person says yes to before weight and food leave the phone. */
 @Composable
 fun Consent() = Text(
-    "Teu perfil, tua academia, teu peso, tuas refeições e o que tu contar de saúde ficam no servidor do gymmr, só na tua conta, e vão pra uma IA. A foto da comida vai junto, e no servidor do gymmr ela não fica guardada. $AI_NOTICE",
+    "O gymmr salva no servidor os dados do perfil, da academia, do peso, das refeições e da saúde. Esses dados ficam vinculados à sua conta e são enviados à IA. As fotos das refeições também vão para a IA, mas o gymmr não as armazena no servidor. $AI_NOTICE",
     style = Type.Small,
 )
 

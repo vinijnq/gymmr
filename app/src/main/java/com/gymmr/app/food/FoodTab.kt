@@ -144,17 +144,17 @@ private fun Valley(sun: Float, tall: Dp = 230.dp, content: @Composable ColumnSco
 @Composable
 private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions, off: Off?) {
     Valley(sun = 0.2f, tall = 260.dp) {
-        Text(if (off == null) "Comida de verdade" else "Comer bem, sem conta", Modifier.semantics { heading() }, Type.Display)
+        Text(if (off == null) "Diário alimentar" else "Ideias de refeições", Modifier.semantics { heading() }, Type.Display)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (off == null) "Conta o que tu comeu falando, escrevendo ou com uma foto. Eu somo, monto a dieta e ajusto conforme teu peso." else off.words,
+            if (off == null) "Registre refeições por texto, voz ou foto. Use o histórico de peso e alimentação para ajustar o plano." else off.words,
             style = Type.Muted,
         )
         Spacer(Modifier.height(18.dp))
         Consent()
         Spacer(Modifier.height(18.dp))
         kitchen.hitch?.let { HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
-        Button("Aceito, bora", kitchen::agree, Modifier.fillMaxWidth(), enabled = kitchen.hasServer && !kitchen.busy)
+        Button("Aceitar e continuar", kitchen::agree, Modifier.fillMaxWidth(), enabled = kitchen.hasServer && !kitchen.busy)
         if (!kitchen.hasServer) Text(Hitch.NoServer.text, Modifier.padding(top = 10.dp), Type.Small)
         Spacer(Modifier.height(28.dp))
         if (off == null) WeightCard(store.pantry.scale, today, actions.onWeight, actions.onWeigh) else WayBack(off, store, actions)
@@ -164,14 +164,14 @@ private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, act
 @Composable
 private fun Setup(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions) {
     Valley(sun = 0.3f) {
-        Text("Bora montar tua dieta?", Modifier.semantics { heading() }, Type.Display)
+        Text("Como quer começar?", Modifier.semantics { heading() }, Type.Display)
         Spacer(Modifier.height(8.dp))
-        Text("Tu escolhe o objetivo, se quer cardápio e como prefere medir a comida.", style = Type.Muted)
+        Text("Monte um plano com metas e cardápio ou comece pelo diário de refeições.", style = Type.Muted)
         Spacer(Modifier.height(18.dp))
         kitchen.hitch?.let { HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
         Button("Montar dieta", actions.onBuild, Modifier.fillMaxWidth())
         TextButton("Conversar e pedir receitas", { store.pantry = store.pantry.copy(start = FoodStart.Chat) }, Modifier.align(Alignment.CenterHorizontally))
-        TextButton("Só anotar refeições", { store.pantry = store.pantry.copy(start = FoodStart.Diary) }, Modifier.align(Alignment.CenterHorizontally))
+        TextButton("Registrar refeições", { store.pantry = store.pantry.copy(start = FoodStart.Diary) }, Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
         WeightCard(store.pantry.scale, today, actions.onWeight, actions.onWeigh)
     }
@@ -250,9 +250,9 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
                     key(editor) {
                         DisposableEffect(editor) { onDispose { talk.cancel() } }
                         val hint = when {
-                            diary -> "O que tu comeu?"
-                            table.ideasOnly -> "Pede uma ideia"
-                            else -> "Escreve aqui"
+                            diary -> "O que você comeu?"
+                            table.ideasOnly -> "Pedir uma ideia"
+                            else -> "Escreva uma mensagem"
                         }
                         Composer(editor, talk, hint, accent, photoState = if (separate) mealPhoto else chatPhoto) { text, photo ->
                             val target = if (separate) chats.new(day, false).apply { ideasOnly = false } else table
@@ -360,7 +360,7 @@ private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: Athl
         }
         Column(Modifier.weight(1f).column().verticalScroll(scroll).padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
             if (off != null) {
-                Text("Comer bem, sem conta", Modifier.semantics { heading() }, Type.Title)
+                Text("Ideias de refeições", Modifier.semantics { heading() }, Type.Title)
                 Text(off.words, style = Type.Muted)
                 WayBack(off, store, actions)
             }
@@ -368,13 +368,13 @@ private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: Athl
                 if (off == null) {
                     Text(if (table.ideasOnly) "Só ideias" else "Vamos conversar?", Modifier.semantics { heading() }, Type.Title)
                     Text(
-                        if (table.ideasOnly) "Pede receitas ou estimativas. Nada vai pro diário."
-                        else "Pede uma receita ou conta o que tu comeu pra anotar no diário.",
+                        if (table.ideasOnly) "Peça receitas ou estimativas sem registrar nada no diário."
+                        else "Peça uma receita ou descreva uma refeição para registrá-la no diário.",
                         style = Type.Muted,
                     )
                 }
                 Chips(Ideas, { it }, { false }, FoodScene.accent) { idea ->
-                    kitchen.say(table, "Me dá uma receita simples pra isso: $idea.", ideasOnly = true)
+                    kitchen.say(table, "Quero uma sugestão de ${idea.lowercase()}.", ideasOnly = true)
                 }
             }
             TableView(table, kitchen, FoodScene.accent)
@@ -450,9 +450,9 @@ private fun Total(plate: Plate) {
     Text("${abs(left ?: plate.eaten.kcal).formatted()} kcal", Modifier.semantics { heading() }, Type.Display)
     Text(
         when {
-            left == null -> "anotadas. Com uma dieta montada eu digo quanto falta."
-            left >= 0 -> "sobrando de ${plate.goals!!.kcal.formatted()}"
-            else -> "acima de ${plate.goals!!.kcal.formatted()}. Um dia sozinho não muda nada."
+            left == null -> "consumidas hoje"
+            left >= 0 -> "restantes da meta de ${plate.goals!!.kcal.formatted()} kcal"
+            else -> "acima da meta de ${plate.goals!!.kcal.formatted()} kcal"
         },
         style = Type.Muted,
     )
@@ -486,7 +486,7 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
             }
             Column(Modifier.weight(1f)) {
                 Text("Nenhuma refeição ainda", style = Type.Strong)
-                Text("Anota por texto, voz ou foto.", style = Type.Small)
+                Text("Use texto, voz ou foto para registrar.", style = Type.Small)
             }
         }
         return
@@ -516,8 +516,8 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
         ) {
             Tick(full)
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Text("Anotei tudo desse dia", style = Type.Strong)
-                Text("Só dia completo conta na hora de ajustar a dieta.", style = Type.Small)
+                Text("Registrei todas as refeições", style = Type.Strong)
+                Text("A revisão considera apenas dias completos.", style = Type.Small)
             }
         }
     }
@@ -556,12 +556,12 @@ internal fun MenuCard(menu: List<MenuDay>, accent: Color, ate: (Int, Int) -> Boo
                 }
                 Spacer(Modifier.height(2.dp))
                 meal.items.forEach { Text(listOf(it.name.replaceFirstChar(Char::uppercase), it.amount).filter(String::isNotEmpty).joinToString(", "), style = Type.Small) }
-                if (meal.swap.isNotEmpty()) Text("Ou troca: ${meal.swap}", Modifier.padding(top = 4.dp), Type.Small.copy(color = accent))
+                if (meal.swap.isNotEmpty()) Text("Alternativa • ${meal.swap}", Modifier.padding(top = 4.dp), Type.Small.copy(color = accent))
                 if (onEat != null) {
                     if (ate(shown, index)) {
                         Row(Modifier.defaultMinSize(minHeight = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             Icon(Icons.Check, color = accent, size = 18.dp)
-                            Text("Comido", style = Type.Strong.copy(color = accent))
+                            Text("Registrado", style = Type.Strong.copy(color = accent))
                         }
                     } else {
                         Chip("Comi isso", { if (!busy) onEat(shown, index) }, Modifier.padding(top = 10.dp))
@@ -577,8 +577,8 @@ private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions)
     if (goals == null) {
         Card {
             Column(Modifier.padding(Space.CardInset)) {
-                Text("Tua dieta", Modifier.semantics { heading() }, Type.Title)
-                Text("Calorias, macros e um cardápio com comida que tu gosta, do teu objetivo e da tua rotina.", style = Type.Small)
+                Text("Plano alimentar", Modifier.semantics { heading() }, Type.Title)
+                Text("Defina metas diárias e monte um cardápio com os alimentos que prefere.", style = Type.Small)
                 Spacer(Modifier.height(14.dp))
                 Button("Montar dieta", actions.onBuild, Modifier.fillMaxWidth())
             }
@@ -591,7 +591,7 @@ private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions)
         Divider()
         Column(Modifier.padding(Space.CardInset)) {
             if (goals.review.isNotEmpty()) {
-                Text(if (due) "Já dá pra revisar com o que tu anotou." else "Próxima revisão ${LocalDate.parse(goals.review).named(today)}.", style = Type.Small)
+                Text(if (due) "Já há registros suficientes para revisar o plano." else "Próxima revisão ${LocalDate.parse(goals.review).named(today)}.", style = Type.Small)
                 Spacer(Modifier.height(12.dp))
             }
             Button("Revisar dieta", actions.onReview, Modifier.fillMaxWidth(), outlined = !due)
@@ -629,17 +629,17 @@ private fun WayBack(off: Off, store: AthleteStore, actions: FoodActions) {
     }
 }
 
-private val Ideas = listOf("Café da manhã rápido", "Lanche antes do treino", "Janta simples", "Marmita pra semana")
+private val Ideas = listOf("Café da manhã rápido", "Lanche antes do treino", "Jantar simples", "Marmita para a semana")
 
 /** What the AI wrote for this person, or else something true for everybody with the same reason. */
 private val Off.words get() = note.ifEmpty {
     when (reason) {
-        Reason.Minor.id -> "Até os 18 eu não mexo com caloria nem com peso. Comida de verdade, várias vezes por dia, e treino já fazem o serviço."
-        Reason.Pregnancy.id -> "Nessa fase quem cuida da tua alimentação é quem te acompanha. Aqui eu ajudo com ideia de comida."
-        Reason.Eating.id -> "Aqui não tem número nenhum. Se a comida tá pesando na cabeça, conversar com quem cuida disso ajuda de verdade."
-        Reason.Underweight.id -> "Agora não é hora de cortar nada. Um médico ou nutricionista olha isso contigo, e eu ajudo com ideia de comida."
-        Reason.Illness.id -> "Com o que tu me contou, a conta fica com quem te acompanha. Eu ajudo com ideia de comida."
-        else -> "Os números tão escondidos, como tu pediu. Eu ajudo com ideia de comida."
+        Reason.Minor.id -> "Até os 18 anos, o app oferece ideias de refeições sem acompanhar peso ou calorias."
+        Reason.Pregnancy.id -> "Converse sobre a alimentação com a equipe que acompanha essa fase. Aqui você pode pedir sugestões de refeições."
+        Reason.Eating.id -> "Aqui você pode pedir ideias de refeições sem ver números. Se comer tem sido difícil, procure apoio profissional."
+        Reason.Underweight.id -> "Procure um médico ou nutricionista antes de restringir a alimentação. Posso ajudar com ideias de refeições."
+        Reason.Illness.id -> "Defina as metas com o profissional que acompanha o caso. Aqui você pode pedir ideias de refeições."
+        else -> "Calorias e peso estão ocultos. Ainda é possível pedir sugestões de refeições."
     }
 }
 
@@ -672,12 +672,12 @@ fun FoodCard(store: AthleteStore, today: LocalDate, onFood: () -> Unit) {
         Column(Modifier.padding(Space.CardInset)) {
             when {
                 off != null -> {
-                    Text("Ideia de comida", style = Type.Title)
-                    Text("Me diz o que tem em casa e eu monto um prato.", style = Type.Muted)
+                    Text("Ideias de refeições", style = Type.Title)
+                    Text("Peça uma receita com os ingredientes que tem em casa.", style = Type.Muted)
                 }
                 plate.goals == null -> {
-                    Text(if (plate.eaten.kcal > 0) "${plate.eaten.kcal.formatted()} kcal hoje" else "Tua dieta", style = Type.Title)
-                    Text("Anota o que tu come e monta a dieta comigo.", style = Type.Muted)
+                    Text(if (plate.eaten.kcal > 0) "${plate.eaten.kcal.formatted()} kcal hoje" else "Plano alimentar", style = Type.Title)
+                    Text("Registre refeições e monte um plano alimentar.", style = Type.Muted)
                 }
                 else -> {
                     Total(plate)

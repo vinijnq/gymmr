@@ -46,10 +46,10 @@ import kotlinx.coroutines.cancel
 private val Doing = mapOf(
     "buscar_alimento" to "Procurando na tabela",
     "registrar_comida" to "Somando",
-    "estimar_gasto" to "Vendo quanto tu gasta por dia",
+    "estimar_gasto" to "Estimando o gasto diário",
     "salvar_metas" to "Fechando as metas",
     "salvar_cardapio" to "Conferindo o cardápio",
-    "calcular_tendencia" to "Lendo teu peso e tua comida",
+    "calcular_tendencia" to "Analisando peso e alimentação",
     "ler_referencia" to "Consultando as anotações",
     "anotar_saude" to "Guardando o cuidado",
 )
@@ -113,7 +113,7 @@ fun Composer(
     var photo by photoState
     var picking by remember { mutableStateOf(false) }
     var trouble by remember { mutableStateOf<String?>(null) }
-    val camera = rememberPhotos({ photo = it; trouble = null }) { trouble = "Não consegui abrir essa foto. Tenta outra." }
+    val camera = rememberPhotos({ photo = it; trouble = null }) { trouble = "Não foi possível abrir a foto. Escolha outra imagem." }
     val microphone = rememberMicrophone { talk.listen { onSay(it, photo); photo = null } }
     fun send() {
         if (table.thinking || (text.isBlank() && photo == null)) return
@@ -138,7 +138,7 @@ fun Composer(
                 Icon(Icons.Check, color = accent, size = 18.dp)
                 Text("Foto pronta", Modifier.weight(1f).padding(horizontal = 8.dp), Type.Small)
                 if (talk.able && text.isBlank()) IconButton(Icons.Mic, "Falar sobre a foto", microphone, enabled = !table.thinking)
-                TextButton("Tirar", { photo = null })
+                TextButton("Remover", { photo = null })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

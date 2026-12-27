@@ -39,16 +39,16 @@ import kotlinx.serialization.json.Json
 
 /** What went wrong with the food, in words for the person. */
 enum class Hitch(val text: String) {
-    Offline("Não consegui falar com o servidor. Vê a internet e tenta de novo."),
-    OldServer("O servidor ainda não sabe de comida. Ele vai ser atualizado, tenta mais tarde."),
-    NoServer("Essa versão do app não tem servidor, e sem ele não dá pra cuidar da dieta."),
-    Quota("Por hoje já deu de IA. Amanhã tem mais. Buscar alimento continua funcionando."),
-    AiQuota("${Silence.Day.text} Dá pra anotar procurando na tabela."),
-    AiBusy("${Silence.Busy.text} Dá pra anotar procurando na tabela."),
-    Busy("Ainda tô terminando a resposta de antes. Tenta daqui a pouco."),
-    Changed("Essa refeição mudou nesse meio tempo. Confere e tenta de novo."),
-    NoMenu("Esse cardápio já mudou. Confere o novo."),
-    Failed("Me enrolei aqui. Tenta de novo."),
+    Offline("Sem conexão com o servidor. Verifique a internet e tente novamente."),
+    OldServer("O serviço de alimentação está indisponível. Tente mais tarde."),
+    NoServer("O serviço de alimentação não está configurado nesta versão."),
+    Quota("Limite diário da IA atingido. Ainda é possível registrar refeições em “Buscar alimento”."),
+    AiQuota("${Silence.Day.text} Use “Buscar alimento” para registrar a refeição."),
+    AiBusy("${Silence.Busy.text} Use “Buscar alimento” para registrar a refeição."),
+    Busy("Aguarde a resposta anterior antes de enviar outra mensagem."),
+    Changed("A refeição mudou. Confira os dados antes de salvar novamente."),
+    NoMenu("O cardápio mudou. Confira a versão atual."),
+    Failed("Não foi possível concluir. Tente novamente."),
 }
 
 /** @param mine whether the person said it. @param photo whether a picture went along, which is not kept. */

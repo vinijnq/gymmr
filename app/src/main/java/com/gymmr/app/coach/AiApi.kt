@@ -63,7 +63,7 @@ enum class Silence(val text: String) {
     /** The free requests are for the whole account and start over at midnight UTC. */
     Day("A cota de IA de hoje acabou. Ela costuma voltar às 21h, no horário de Brasília."),
     Busy("Tem gente demais usando a IA agora. Espera um minuto."),
-    Mine("Por hoje tu já usou bastante a IA. Amanhã tem mais."),
+    Mine("Limite diário da IA atingido. Tente de novo amanhã."),
     Lost("Perdi a conexão com a IA."),
 }
 

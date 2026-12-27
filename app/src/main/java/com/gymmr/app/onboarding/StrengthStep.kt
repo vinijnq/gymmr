@@ -73,8 +73,8 @@ internal fun StrengthStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: ()
         lifts = lifts.map { if (it.exercise == lift.exercise) lift else it }
     }
     Step(
-        Stage.Strength, store.profile, "Quanto tu levanta?",
-        if (current == null) "Toca no que tu faz e ajusta a carga." else "Tua máxima ia dar uns ${kilos(current.once().roundToInt().toDouble())}.", onBack,
+        Stage.Strength, store.profile, "Cargas atuais",
+        if (current == null) "Selecione um exercício e ajuste a carga." else "Carga máxima estimada de ${kilos(current.once().roundToInt().toDouble())}.", onBack,
         ready = true,
         onNext = {
             store.profile = if (lifts.isEmpty()) store.profile.without(Fields.CurrentLifts).skip(Fields.CurrentLifts) else store.profile.with(Fields.CurrentLifts, lifts)

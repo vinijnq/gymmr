@@ -166,7 +166,7 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Teu perfil", style = Type.Small)
+        Text("Perfil", style = Type.Small)
         Bar(known, NightScene.accent, Modifier.weight(1f))
         Text(
             when {
@@ -325,7 +325,7 @@ private fun Writing(coach: Coach) {
     }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextInput(
-            text, { text = it }, if (coach.canListen) "Escreve ou fala" else "Escreve aqui", Modifier.weight(1f),
+            text, { text = it }, if (coach.canListen) "Escreve ou fala" else "Escreva uma mensagem", Modifier.weight(1f),
             singleLine = false, action = ImeAction.Send, onDone = ::send,
         )
         if (text.isBlank() && coach.canListen) {
@@ -358,7 +358,7 @@ internal fun Listening(ear: Ear, accent: Color, onCancel: () -> Unit, onSend: ()
     Column(Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, accent, CardShape).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(accent, CircleShape))
-            Text(if (ear == Ear.Open) "Te ouvindo" else "Escrevendo o que tu falou", style = Type.Small.copy(color = accent))
+            Text(if (ear == Ear.Open) "Ouvindo" else "Transcrevendo áudio", style = Type.Small.copy(color = accent))
         }
         Spacer(Modifier.height(8.dp))
         if (ear == Ear.Open) Text("Pode falar. Quando acabar, toca em Enviar.", style = CoachStyle.copy(color = Colors.Gray)) else Thinking(accent)

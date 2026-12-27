@@ -30,7 +30,7 @@ class GoogleAuth(private val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT
     /** [context] must be an Activity: the account picker opens on top of it. */
     suspend fun signIn(context: Context): SignInResult {
         if (webClientId.isBlank()) {
-            return SignInResult.Failure("Falta configurar o login com Google. O passo a passo está no README.")
+            return SignInResult.Failure("O login com o Google não está configurado nesta versão.")
         }
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
@@ -43,10 +43,10 @@ class GoogleAuth(private val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT
             SignInResult.Cancelled
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No Google account available", e)
-            SignInResult.Failure("Nenhuma conta Google neste celular. Adiciona uma nos ajustes e tenta de novo.")
+            SignInResult.Failure("Adicione uma conta Google nas configurações do celular e tente novamente.")
         } catch (e: GetCredentialException) {
             Log.e(TAG, "Google sign-in failed", e)
-            SignInResult.Failure("Não deu pra conectar com o Google. Confere a internet e tenta de novo.")
+            SignInResult.Failure("Não foi possível entrar com o Google. Verifique a conexão e tente novamente.")
         } catch (e: GoogleIdTokenParsingException) {
             Log.e(TAG, "Unreadable Google ID token", e)
             SignInResult.Failure("O Google respondeu algo inesperado. Tenta de novo.")

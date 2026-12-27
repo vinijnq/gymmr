@@ -109,8 +109,8 @@ class GateTest {
     fun withoutAnAccountItOpensTheSignUpAndComingBackGoesOn() {
         signedIn()
         open()
-        wait("Falta criar tua conta.")
-        compose.onNodeWithText("Cria no nosso site com rafa@example.com e volta aqui.").assertIsDisplayed()
+        wait("Crie uma conta para começar")
+        compose.onNodeWithText("Use rafa@example.com no site e depois volte ao app.").assertIsDisplayed()
         snap("gate-account")
         compose.onNodeWithText("Criar conta no site").performClick()
         val sent = shadowOf(compose.activity.application as Application).nextStartedActivity
@@ -121,7 +121,7 @@ class GateTest {
         says = 403 to "no_plan"
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        wait("Falta escolher teu plano.")
+        wait("Escolha um plano para continuar")
         snap("gate-plan")
         compose.onNodeWithText("Escolher plano no site").performClick()
         assertEquals("${door.url}/plano?de=app", shadowOf(compose.activity.application as Application).nextStartedActivity.dataString)
@@ -130,7 +130,7 @@ class GateTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(10_000) { session.gate == null }
-        compose.onNodeWithText("Falta escolher teu plano.").assertDoesNotExist()
+        compose.onNodeWithText("Escolha um plano para continuar").assertDoesNotExist()
         assertEquals(account, session.account)
     }
 
@@ -138,9 +138,9 @@ class GateTest {
     fun askingAgainByHandSaysWhenNothingChanged() {
         signedIn()
         open()
-        wait("Falta criar tua conta.")
+        wait("Crie uma conta para começar")
         compose.onNodeWithText("Já criei").performClick()
-        wait("Ainda não apareceu aqui.")
+        wait("Confira a conexão e se o e-mail do cadastro é rafa@example.com.")
         says = 200 to ""
         compose.onNodeWithText("Já criei").performClick()
         compose.waitUntil(10_000) { session.gate == null }
@@ -151,7 +151,7 @@ class GateTest {
     fun itFitsOnASmallPhoneWithLargeText() {
         signedIn()
         open()
-        wait("Falta criar tua conta.")
+        wait("Crie uma conta para começar")
         snap("large-text-gate")
         compose.onNodeWithContentDescription("Conta de Rafa").assertIsDisplayed()
     }
@@ -164,7 +164,7 @@ class GateTest {
         store.profile = Sample.Athlete
         store.book = Sample.book()
         open()
-        wait("Falta criar tua conta.")
+        wait("Crie uma conta para começar")
         compose.onNodeWithContentDescription("Conta de Rafa").performClick()
         compose.onNodeWithText("Apagar meus dados").performClick()
         compose.onNodeWithText("Apagar tudo, aqui e no servidor?").performClick()
@@ -190,9 +190,9 @@ class GateTest {
         says = 403 to "no_plan"
         open()
         compose.waitUntil(10_000) { session.gate == Gate.NoPlan }
-        compose.onNodeWithText("Falta escolher teu plano.").assertDoesNotExist()
+        compose.onNodeWithText("Escolha um plano para continuar").assertDoesNotExist()
         store.going = Going()
-        wait("Falta escolher teu plano.")
+        wait("Escolha um plano para continuar")
     }
 
     @Test

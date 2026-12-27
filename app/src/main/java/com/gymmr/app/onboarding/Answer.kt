@@ -239,7 +239,7 @@ private fun WordsAnswer(kind: Words, value: List<String>, ready: String, onAnswe
 private fun NoteAnswer(value: String, ready: String, onAnswer: (Any) -> Unit) {
     var text by remember { mutableStateOf(value) }
     Column {
-        TextInput(text, { text = it }, "Escreve aqui", Modifier.fillMaxWidth(), singleLine = false)
+        TextInput(text, { text = it }, "Escreva uma mensagem", Modifier.fillMaxWidth(), singleLine = false)
         Ready(ready, enabled = text.isNotBlank()) { onAnswer(text.trim()) }
     }
 }

@@ -370,7 +370,7 @@ class GymBrainTest {
     fun theAiOnlyGetsToPickFromWhatCanBeDone() = runBlocking {
         val floor = TestFloor(Sample.session())
         calls("so_conversar" to "{}")
-        words(Feeling.calm("Bora."))
+        words(Feeling.calm("Hora de voltar."))
         brain.turn(floor, "quanto falta?", listOf(Exchange("oi", "oi"))) {}
         val body = sent()
         val swap = body["tools"]!!.jsonArray.map { it.jsonObject["function"]!!.jsonObject }.first { it["name"]!!.jsonPrimitive.content == "trocar_exercicio" }

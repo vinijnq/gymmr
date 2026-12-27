@@ -73,11 +73,11 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
             scene = scene,
             actor = Actor.Dog,
             sun = profile.completeness,
-            title = if (profile.complete) "O que eu entendi" else "Teu perfil até aqui",
+            title = if (profile.complete) "Resumo do perfil" else "Perfil parcial",
             subtitle = when (guesses) {
-                0 -> "Toca no que quiser mudar."
-                1 -> "Tem um palpite meu. Confere e toca no que quiser mudar."
-                else -> "Tem $guesses palpites meus. Confere e toca no que quiser mudar."
+                0 -> "Toque em uma resposta para editar."
+                1 -> "Uma resposta foi estimada. Confira antes de continuar."
+                else -> "Confira as $guesses respostas estimadas antes de continuar."
             },
             id = "profile",
             bar = { IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
@@ -121,7 +121,7 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
 private fun Unanswered(title: String, fields: List<Field<*>>, accent: Color, onPick: (Field<*>) -> Unit) {
     if (fields.isEmpty()) return
     Label(title)
-    Text("Toca pra contar, se quiser.", style = Type.Small)
+    Text("Toque para responder.", style = Type.Small)
     Spacer(Modifier.height(12.dp))
     Chips(fields, { it.label }, { false }, accent, onPick)
     Spacer(Modifier.height(24.dp))
@@ -203,7 +203,7 @@ fun <T : Any> FieldEditor(field: Field<T>, profile: Profile, accent: Color, onCl
             Answer(field, profile[field], accent, ready = "Salvar", onAnswer = { onChange(profile.with(field, it)) })
         }
         Row(Modifier.padding(top = 8.dp)) {
-            if (profile.has(field) && !profile.sure(field)) TextButton("Tá certo", { onChange(profile.confirm(field)) }, color = Colors.White)
+            if (profile.has(field) && !profile.sure(field)) TextButton("Confirmar", { onChange(profile.confirm(field)) }, color = Colors.White)
             if (profile.has(field) && field !in Fields.Quick) TextButton("Apagar", { onChange(profile.without(field).skip(field)) })
             TextButton("Fechar", onClose)
         }

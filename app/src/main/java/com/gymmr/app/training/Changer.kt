@@ -253,7 +253,7 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         val timed = catalog[block.id]?.timed == true
         if (catalog[block.id]?.cardio == true && block.reps > 6) return reps(session, block.id, block.reps - 5)
         val reps = if (timed) block.reps - 10 else block.reps - 2
-        return if (reps < (if (timed) 10 else 4)) session.no("Menos que isso já não vale a série. Me conta o que tá pegando.") else reps(session, block.id, reps)
+        return if (reps < (if (timed) 10 else 4)) session.no("A série já está no mínimo. O que está dificultando o exercício?") else reps(session, block.id, reps)
     }
 
     /** Somebody else is on it: does the other exercise that the plan has ready, or comes back to this one later. */
@@ -275,7 +275,7 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         val extra = left.filter { !it.essential && it.done.isEmpty() }.let { if (it.size == left.size) it.drop(1) else it }
         if (extra.isNotEmpty()) return did(session.drop(extra, "Tirei ${extra.map(::name).listed()}"))
         val long = left.filter { it.sets - it.done.size > 1 && it.sets > 2 }
-        if (long.isEmpty()) return session.no("Já tá no mínimo que vale a pena.")
+        if (long.isEmpty()) return session.no("A série já está no mínimo.")
         val after = long.fold(session) { now, one -> now.sets(one, one.sets - 1, "${name(one)}: ${one.sets} → ${one.sets - 1} séries") }
         return Outcome(after.asOneSince(session), true, "Tirei uma série de ${long.map(::name).listed()}")
     }

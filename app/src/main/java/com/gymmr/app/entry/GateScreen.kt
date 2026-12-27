@@ -75,10 +75,10 @@ fun GateScreen(gate: Gate, account: Account, site: String, onRetry: suspend () -
                     ) { AccountBar(account, onSignOut, onErase) }
                 }
                 Column(Modifier.widthIn(max = Space.MaxWidth).fillMaxWidth().heightIn(max = words).verticalScroll(rememberScrollState()).padding(horizontal = Space.Margin)) {
-                    Text(if (gate == Gate.NoAccount) "Falta criar tua conta." else "Falta escolher teu plano.", Modifier.semantics { heading() }, EntryTitle)
+                    Text(if (gate == Gate.NoAccount) "Crie uma conta para começar" else "Escolha um plano para continuar", Modifier.semantics { heading() }, EntryTitle)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        note ?: if (gate == Gate.NoAccount) "Cria no nosso site com ${account.email} e volta aqui." else "Escolhe no nosso site com ${account.email} e volta aqui.",
+                        note ?: if (gate == Gate.NoAccount) "Use ${account.email} no site e depois volte ao app." else "No site, entre com ${account.email} e selecione o plano.",
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         if (note == null) Soft else Type.Strong,
                     )
@@ -102,7 +102,7 @@ fun GateScreen(gate: Gate, account: Account, site: String, onRetry: suspend () -
                                 asking = true
                                 onRetry()
                                 asking = false
-                                note = "Ainda não apareceu aqui. Vê a internet e se a conta do site é ${account.email}."
+                                note = "Confira a conexão e se o e-mail do cadastro é ${account.email}."
                             }
                         },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

@@ -37,8 +37,8 @@ private val Feels = listOf(Move.Easy, Move.Good, Move.Hard)
 val Session.cardioUntil: Long get() = since?.let { it + (repsNow ?: current?.reps ?: 0) * 60_000L } ?: 0
 
 fun Session.board(catalog: Catalog, now: Long): Board {
-    val block = current ?: return Board("Treino feito", "Toca aqui pra salvar.", kicker = "Treino feito", name = title)
-    val exercise = catalog[block.id] ?: return Board(title, "Toca aqui pra continuar.")
+    val block = current ?: return Board("Treino feito", "Toque para salvar.", kicker = "Treino feito", name = title)
+    val exercise = catalog[block.id] ?: return Board(title, "Toque para continuar.")
     val set = "série ${block.done.size + 1} de ${block.sets}"
     val aim = aim(exercise, block)
     val few = few(exercise, block)
@@ -48,23 +48,23 @@ fun Session.board(catalog: Catalog, now: Long): Board {
             brief = exercise.name, kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = few,
         )
         !exercise.cardio -> set.replaceFirstChar(Char::uppercase).let {
-            Board(exercise.name, "$it, $aim. Fez? Toca como foi.", moves = Feels, brief = "$it, $few", kicker = it, aim = "$few. Fez? Toca como foi.")
+            Board(exercise.name, "$it, $aim. Como foi a série?", moves = Feels, brief = "$it, $few", kicker = it, aim = "$few. Como foi a série?")
         }
-        since == null -> Board(exercise.name, "$aim. Toca em Começar que eu conto.", moves = listOf(Move.Start), brief = aim, kicker = "Cardio")
-        cardioUntil > now -> Board(exercise.name, "Parou antes? Toca como foi.", cardioUntil, Feels, brief = "Cardio rolando", kicker = "Cardio rolando")
-        else -> Board(exercise.name, "Deu o tempo. Toca como foi.", moves = Feels, brief = "Deu o tempo", kicker = "Deu o tempo", aim = "Toca como foi.")
+        since == null -> Board(exercise.name, "$aim. Toque em Começar para iniciar o cronômetro.", moves = listOf(Move.Start), brief = aim, kicker = "Cardio")
+        cardioUntil > now -> Board(exercise.name, "Como foi até aqui?.", cardioUntil, Feels, brief = "Cardio em andamento", kicker = "Cardio em andamento")
+        else -> Board(exercise.name, "Tempo esgotado. Como foi?", moves = Feels, brief = "Deu o tempo", kicker = "Deu o tempo", aim = "Como foi?")
     }
     return board.copy(name = exercise.name, done = block.done.size, sets = if (exercise.cardio) 0 else block.sets)
 }
 
 /** What the phone calls out when the time is up: a title and what comes now. */
 fun Session.call(catalog: Catalog): Pair<String, String> {
-    val block = current ?: return "Treino feito" to "Toca aqui pra salvar."
-    val exercise = catalog[block.id] ?: return title to "Bora."
+    val block = current ?: return "Treino feito" to "Toque para salvar."
+    val exercise = catalog[block.id] ?: return title to "Hora de voltar."
     return when {
         since != null -> "Deu o tempo" to "${exercise.name}: diz como foi."
-        exercise.cardio -> "Bora, ${exercise.name}" to aim(exercise, block)
-        else -> "Bora, série ${block.done.size + 1} de ${block.sets}" to "${exercise.name}, ${aim(exercise, block)}"
+        exercise.cardio -> "Próximo exercício: ${exercise.name}" to aim(exercise, block)
+        else -> "Série ${block.done.size + 1} de ${block.sets}" to "${exercise.name}, ${aim(exercise, block)}"
     }
 }
 

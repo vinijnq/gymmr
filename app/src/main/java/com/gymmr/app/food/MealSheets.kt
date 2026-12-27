@@ -64,7 +64,7 @@ fun MealSheet(meal: Meal, kitchen: Kitchen, accent: Color, onClose: () -> Unit, 
     Sheet(meal.name.replaceFirstChar(Char::uppercase), onClose) {
         Text("${kcal.formatted()} kcal", style = Type.Strong)
         if (!changed && meal.high - meal.low >= 40) {
-            Text("Pode ser de ${meal.low.formatted()} a ${meal.high.formatted()}. Acerta as gramas e a conta fica mais justa.", style = Type.Small)
+            Text("Pode ser de ${meal.low.formatted()} a ${meal.high.formatted()}. Ajuste as porções para melhorar a estimativa.", style = Type.Small)
         }
         Spacer(Modifier.height(14.dp))
         meal.items.forEachIndexed { index, item ->
