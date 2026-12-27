@@ -5,12 +5,11 @@
     android:id="@+id/notice_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/notice_card"
-    android:clipToOutline="true"
     android:minHeight="48dp"
     tools:targetApi="31">
 
     <LinearLayout
+        android:id="@+id/notice_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
@@ -20,6 +19,8 @@
 
         <ImageView
             android:id="@+id/notice_scene"
+            android:background="@drawable/notice_round"
+            android:clipToOutline="true"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:importantForAccessibility="no"
@@ -29,7 +30,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -41,7 +42,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textColor="#F7F7F7" />
+                android:textColor="@color/notice_text" />
 
             <TextView
                 android:id="@+id/notice_text"
@@ -52,20 +53,19 @@
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textColor="#B3FFFFFF" />
+                android:textColor="@color/notice_soft" />
         </LinearLayout>
 
         <Chronometer
             android:id="@+id/notice_clock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:letterSpacing="-0.03"
             android:maxLines="1"
-            android:textColor="#F7F7F7"
+            android:textColor="@color/notice_text"
             android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

@@ -15,4 +15,4 @@
     android:paddingVertical="0dp"
     android:stateListAnimator="@null"
     android:textAllCaps="false"
-    android:textColor="#F7F7F7" />
+    android:textColor="@color/notice_text" />
