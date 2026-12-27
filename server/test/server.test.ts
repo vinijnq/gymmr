@@ -29,10 +29,12 @@ const openrouter = Bun.serve({
   async fetch(request) {
     const { pathname } = new URL(request.url);
     seen.push({ path: pathname, key: request.headers.get("authorization"), body: await request.json() });
+    // A delayed response must never consume the next test's answers.
+    const queue = answers;
     const wait = hold;
     hold = 0;
     if (wait) await Bun.sleep(wait);
-    const answer = answers.shift() ?? says("o", "i");
+    const answer = queue.shift() ?? says("o", "i");
     if (!Array.isArray(answer)) return new Response("secret details", answer);
     if (pathname.endsWith("/transcriptions")) return Response.json(answer[0]);
     return new Response([": OPENROUTER PROCESSING\n\n", ...answer.map((one) => `data: ${JSON.stringify(one)}\n\n`), ...(answer.at(-1)?.error ? [] : ["data: [DONE]\n\n"])].join(""));
