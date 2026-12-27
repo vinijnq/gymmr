@@ -60,7 +60,10 @@ class NoticeArt(private val context: Context, private val scene: Scene, private 
         val column = dp(wide - 24) - if (timed) width("00:00", CLOCK, CLOCK_MOST) + dp(14f) else 0
         fun lines(words: String, sp: Float) = if (width(words, sp, sp * MOST) > column * 0.97f) 2 else 1
 
-        words(R.id.notice_kicker, board.kicker, 13f, 13f * MOST, accent)
+        // Without room for all of it, the dots already say which set it is.
+        val beside = if (board.sets > 0) dp(11f * board.sets + 17) else 0
+        val whole = width(board.kicker, 13f, 13f * MOST) + beside < dp(wide - 24)
+        words(R.id.notice_kicker, if (whole) board.kicker else board.kicker.substringBefore(','), 13f, 13f * MOST, accent)
         words(R.id.notice_title, board.name, title, title * MOST)
         words(R.id.notice_text, board.aim, 14f, 14f * MOST)
         clock(board.until, CLOCK, CLOCK_MOST)

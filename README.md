@@ -13,6 +13,7 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
   <img src="app/src/test/screenshots/today.png" width="200" alt="Treino de hoje">
   <img src="app/src/test/screenshots/session.png" width="200" alt="Treino rodando">
   <img src="app/src/test/screenshots/session-coach.png" width="200" alt="Coach mudando a carga no meio do treino">
+  <img src="app/src/test/screenshots/notice-open.png" width="200" alt="Notificação do treino">
   <img src="app/src/test/screenshots/training-review.png" width="200" alt="O que cada músculo evoluiu no mês">
 </p>
 
@@ -200,9 +201,10 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 ### Tela apagada
 
-`Underway.kt` é o treino fora da tela: conta o tempo, fala e tem o coach. `WorkoutService.kt` é o serviço que segura o celular acordado enquanto isso, com uma notificação fixa que `Board.kt` escreve.
+`Underway.kt` é o treino fora da tela: conta o tempo, fala e tem o coach. `WorkoutService.kt` é o serviço que segura o celular acordado enquanto isso, com uma notificação fixa que `Board.kt` escreve e `NoticeArt.kt` desenha.
 
-- **A notificação** mostra a série de agora, ou o descanso contando e o que vem depois. "Feito" são três botões, Fácil, Na medida e Pesado, porque aqui também é dizer como foi que marca a série. No descanso são "Já descansei", "+30 s" e "Desfazer". As repetições e a carga são as que estão na tela: quem fez diferente muda no app. A partir do Android 16, a contagem pode aparecer também do lado do relógio.
+- **A notificação** mostra a série de agora, ou o descanso contando e o que vem depois. "Feito" são três botões, Fácil, Na medida e Pesado, porque aqui também é dizer como foi que marca a série. No descanso são "Já descansei", "+30 s" e "Desfazer". As repetições e a carga são as que estão na tela: quem fez diferente muda no app.
+- **O visual** é nosso (`res/layout/notice_*.xml`): a paisagem do treino em pixel, com o sol subindo conforme as séries, e a cor do chão dela no cartão todo. Quem desenha notificação é o sistema, então não tem Compose nem a Mona Sans ali, e do Android 12 em diante ele põe o ícone, o nome e a seta em volta. Aberta, cabe em 252 dp: com letra grande, a paisagem encolhe antes dos botões. O descanso conta sozinho, sem redesenhar a cada segundo. Notificação com layout próprio não pode mostrar a contagem do lado do relógio no Android 16.
 - **O fim do descanso** toca e vibra por uma notificação à parte, que obedece o modo silencioso do celular. Com o treino na frente é só a vibração.
 - **A música** de outro app abaixa enquanto o coach fala (`Loudspeaker.kt`). Numa ligação ele fica quieto.
 - **Permissões**: o serviço é do tipo `health`, que o Android reserva pra app de exercício, e começa sempre com o app na frente. Pra publicar na Play Store é preciso declarar esse uso. Sem a permissão de notificação ele roda igual, só que não aparece nada, e o fim do descanso vibra.

@@ -134,10 +134,6 @@ class NoticeTest {
         snap("large-text-notice", framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
     }
 
-    @Test
-    @Config(sdk = [30])
-    fun older() = snap("tmp-notice-older", framed(notice(at(0, 1)), open = false), framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1, resting = true)), open = true))
-
     /** Whoever does not see the arrow hears what it is for, and every button is big enough for a thumb. */
     @Test
     fun buttonsAreButtons() {
