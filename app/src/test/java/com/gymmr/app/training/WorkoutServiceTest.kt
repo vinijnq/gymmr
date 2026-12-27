@@ -228,7 +228,7 @@ class WorkoutServiceTest {
         val light = shown!!.color
         RuntimeEnvironment.setQualifiers("+night")
         service.onConfigurationChanged(service.resources.configuration)
-        assertEquals(Scene.Dusk.front.toInt(), shown!!.color)
+        assertEquals(Scene.Sunset.front.toInt(), shown!!.color)
         assertFalse(light == shown!!.color)
     }
 
