@@ -83,6 +83,7 @@ private const val SCENE_MILLIS = REP_MILLIS * SETS + 1400L
 
 private val CameraEasing = CubicBezierEasing(0.5f, 0f, 0.1f, 1f)
 private val HeadlineSize = 36.sp
+internal val EntryTitle = Type.Display.copy(fontSize = HeadlineSize, lineHeight = HeadlineSize * 1.08f)
 
 /**
  * Landing and login over one landscape. Somebody trains in it, the sun climbs with every set, and going
@@ -184,11 +185,7 @@ private fun Landing(lift: Lift?, sets: Int, tallest: Dp, onStart: () -> Unit, mo
                 Demo(lift, sets)
                 Spacer(Modifier.height(24.dp))
             }
-            Text(
-                "Cada treino, um pouco mais alto.",
-                Modifier.semantics { heading() },
-                Type.Display.copy(fontSize = HeadlineSize, lineHeight = HeadlineSize * 1.08f),
-            )
+            Text("Cada treino, um pouco mais alto.", Modifier.semantics { heading() }, EntryTitle)
             Spacer(Modifier.height(10.dp))
             Text("O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.", style = Soft)
         }
@@ -197,7 +194,7 @@ private fun Landing(lift: Lift?, sets: Int, tallest: Dp, onStart: () -> Unit, mo
 }
 
 /** Gray would go muddy on the colored ground, so quiet text is see-through white. */
-private val Soft = Type.Body.copy(color = Color.White.copy(alpha = 0.72f))
+internal val Soft = Type.Body.copy(color = Color.White.copy(alpha = 0.72f))
 
 /** The workout screen in miniature, following the person in the scene. */
 @Composable
@@ -232,11 +229,7 @@ private fun Login(
     modifier: Modifier,
 ) {
     Column(modifier.navigationBarsPadding().words()) {
-        Text(
-            "Bora treinar.",
-            Modifier.semantics { heading() },
-            Type.Display.copy(fontSize = HeadlineSize, lineHeight = HeadlineSize * 1.08f),
-        )
+        Text("Bora treinar.", Modifier.semantics { heading() }, EntryTitle)
         Spacer(Modifier.height(8.dp))
         Text(
             error ?: "Usa tua conta Google, sem criar senha.",

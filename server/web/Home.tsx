@@ -89,6 +89,7 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
               <li>Treino do mês montado pela IA e revisto toda semana</li>
               <li>Coach por texto e por voz no meio da série</li>
               <li>Dieta, foto do prato e peso</li>
+              <li>Um painel para você cadastrar e remover alunos</li>
               <li>Celular Android 8 ou mais novo</li>
             </ul>
           </div>
@@ -96,8 +97,7 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             <h2>O que a gente prepara com você</h2>
             <ul>
               <li>A versão com o nome, o logo e a cor da academia. O celular no topo da página é uma prévia dela.</li>
-              <li>A lista de alunos que podem entrar</li>
-              <li>O jeito de o seu professor acompanhar. Hoje o app não tem painel para ele.</li>
+              <li>O jeito de o seu professor acompanhar. Hoje não existe painel para ele, só o seu.</li>
             </ul>
           </div>
           <p>

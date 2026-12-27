@@ -177,7 +177,7 @@ function Strip() {
 const questions = [
   [
     "Como eu começo?",
-    "Cria tua conta aqui no site, com o Google, e escolhe o plano. Depois entra no app com a mesma conta: tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês.",
+    "Cria tua conta aqui no site, com o Google, escolhe o plano e baixa o app. Lá tu entra com a mesma conta: tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês.",
   ],
   ["Quando começa a cobrar?", "Ainda não tem data, e não existe pagamento no app. O preço vai ser R$ 19,90 por mês."],
   ["Funciona em iPhone?", "Ainda não. É pra Android 8 ou mais novo."],
@@ -191,7 +191,7 @@ const questions = [
   ],
   [
     "O que vai pra IA?",
-    "O que tu conta, fala ou fotografa pra ela passa por empresas de fora, e algumas podem guardar ou usar isso pra treinar os modelos delas. Teus dados tu apaga no próprio app.",
+    "O que tu conta, fala ou fotografa pra ela passa por empresas de fora, e algumas podem guardar ou usar isso pra treinar os modelos delas. Teus dados tu apaga quando quiser, no app ou aqui no site.",
   ],
-  ["Minha academia já tem o gymmr. Muda algo?", "Entra com o mesmo e-mail que ela cadastrou, e tu não precisa escolher plano."],
+  ["Minha academia já tem o gymmr. Muda algo?", "Cria tua conta com o mesmo e-mail que ela cadastrou, e tu não precisa escolher plano."],
 ] as const;

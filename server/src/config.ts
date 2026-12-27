@@ -39,7 +39,7 @@ const Env = z.object({
   SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
   GOOGLE_WEB_CLIENT_ID: z.string().default(""),
-  // The only Google accounts let in, separated by commas. Empty lets no Google account in.
+  // The admins, separated by commas. They always have the app. Everybody else signs up on the site, see accounts.ts.
   ALLOWED_EMAILS: z
     .string()
     .default("")

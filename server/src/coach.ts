@@ -1,3 +1,4 @@
+import type { Who } from "./accounts";
 import { type Ai, AiError, nameOf, troubleOf } from "./ai";
 import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, NOTICE, weekday } from "./data";
 import { off } from "./health";
@@ -33,6 +34,8 @@ export class Coach {
     private readonly store: Store,
     private readonly notify: (person: string, title: string, body: string) => Promise<unknown>,
     private readonly now = () => new Date(),
+    /** Whether somebody may still use the app. */
+    private readonly open: (who: Who) => boolean = () => true,
   ) {}
 
   job = (person: string) => this.jobs.get(person);
@@ -130,7 +133,9 @@ export class Coach {
 
   /** Looks for people whose week is over. Called every few minutes, and catches up after being down. */
   async tick() {
-    for (const { person, planned } of this.store.people()) {
+    for (const { person, planned, email } of this.store.people()) {
+      // Nothing is spent on whoever left. Without an account noted, it is somebody from before there was more than one way in.
+      if (email && !this.open({ person, email })) continue;
       const athlete = this.store.athlete(person);
       if (!athlete || !planned || this.jobs.has(person) || this.missing(person)) continue;
       // Nobody is here to ask, so it only goes on for whoever said yes to where the data goes now.

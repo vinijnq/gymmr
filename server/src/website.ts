@@ -5,7 +5,8 @@ import { z } from "zod";
 import { Quota } from "./quota";
 import type { Store } from "./store";
 
-const name = z
+/** What a person or a gym is called. */
+export const Name = z
   .string()
   .trim()
   .min(2)
@@ -14,12 +15,14 @@ const name = z
 const contact = z
   .object({
     audience: z.enum(["academia", "aluno"]),
-    name,
+    name: Name,
     email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
-    gym: name.optional(),
+    gym: Name.optional(),
   })
   .refine((value) => value.audience === "aluno" || value.gym);
 
+/** Nothing on these pages comes from anywhere else, and Google is a page of its own that people go to and come back from. */
+const PRIVATE = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 export function website(store: Store) {
   const site = new Hono();
   const submissions = new Quota(1000);
@@ -44,6 +47,19 @@ export function website(store: Store) {
   for (const path of ["/alunos", "/alunos/"]) site.get(path, (c) => c.redirect("/", 308));
   // The guide became the room.
   for (const path of ["/guia", "/guia/"]) site.get(path, (c) => c.redirect("/sala", 308));
+  // Behind the sign-in. The pages themselves are the same for everybody, and what is in them comes from `/painel/api`.
+  for (const page of ["entrar", "cadastro", "plano", "app", "painel"]) {
+    const path = "/" + page;
+    site.get(path + "/", (c) => c.redirect(path, 308));
+    site.get(path, compress(), () =>
+      new Response(Bun.file(`dist/${page}.html`), {
+        headers: {
+          "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PRIVATE,
+          "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "Cross-Origin-Opener-Policy": "same-origin",
+        },
+      }),
+    );
+  }
   site.get("/assets/:file", compress(), async (c) => {
     const file = c.req.param("file");
     if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file)) return c.notFound();

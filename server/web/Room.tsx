@@ -115,7 +115,7 @@ const questions = [
   ],
   [
     "Como o aluno entra?",
-    "Com a conta Google dele. Só entra quem está na lista de e-mails liberados. Hoje essa lista não conversa com catraca nem com sistema de gestão. Se você usa algum, conte para a gente qual é.",
+    "Com a conta Google dele. Você cadastra o e-mail de cada um no seu painel, e ele cria a conta neste site com o mesmo e-mail, sem escolher plano. Quem você remove perde na hora o acesso que tinha pela academia. Hoje essa lista não conversa com catraca nem com sistema de gestão. Se você usa algum, conte para a gente qual é.",
   ],
   [
     "Precisa de internet na sala?",
@@ -123,7 +123,7 @@ const questions = [
   ],
   [
     "Eu vejo os dados dos alunos?",
-    "Não. Treino, peso e comida ficam na conta de cada um, e contratar o app não abre isso para a academia. O aluno apaga tudo quando quiser, em “Apagar meus dados”.",
+    "Não. Exercício, carga, peso, comida, dor e conversa com o coach ficam na conta de cada um e nunca aparecem para a academia. No seu painel aparecem o e-mail do aluno e quando ele confirmou que treina aí. Se ele aceitar, aparecem também os dias em que treinou no mês, e ele desliga isso quando quiser. Ele apaga os dados dele quando quiser, no app ou neste site, mesmo depois que você remove o acesso.",
   ],
   [
     "O que vai para a IA?",
@@ -131,7 +131,7 @@ const questions = [
   ],
   [
     "E o meu professor?",
-    "Continua sendo quem corrige a execução. A IA pode errar, e com dor no peito, tontura ou falta de ar o app manda parar. Hoje não existe painel para o professor acompanhar. É uma das coisas que a gente quer desenhar com você.",
+    "Continua sendo quem corrige a execução. A IA pode errar, e com dor no peito, tontura ou falta de ar o app manda parar. Hoje não existe painel para o professor acompanhar, só o seu, com a lista de alunos. É uma das coisas que a gente quer desenhar com você.",
   ],
   [
     "Quando fica pronto?",

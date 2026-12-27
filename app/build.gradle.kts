@@ -29,7 +29,7 @@ android {
         versionName = "0.1.$versionCode"
 
         // The 3D renderer is native code, so every kind of processor adds megabytes.
-        // CI only packs the one phones use, with -Pabi=arm64-v8a.
+        // CI leaves out the one that only emulators use. The 32-bit one is for cheap phones, which would refuse to install it.
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a,armeabi-v7a,x86_64").split(",") }
 
         // Both are public, and end up readable inside the APK, so gradle.properties holds them for every

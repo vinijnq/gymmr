@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Contact } from "./Contact";
 import { Home } from "./Home";
+import { Mark } from "./Mark";
 import { Room } from "./Room";
 import { Students } from "./Students";
 import type { Page } from "./pages";
@@ -64,15 +65,6 @@ export function App({ page }: { page: Page }) {
         {asking && <Contact close={() => setAsking(false)} />}
       </div>
     </GymContext>
-  );
-}
-
-export function Mark() {
-  return (
-    <svg viewBox="0 0 13 13" className="mark" aria-hidden="true">
-      <path fill="currentColor" d="M13 0v13H0V8h4V4h5V0z" />
-      <path className="spark" d="M0 0h4v4H0z" />
-    </svg>
   );
 }
 
