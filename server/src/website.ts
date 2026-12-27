@@ -1,0 +1,56 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { Quota } from "./quota";
+import type { Store } from "./store";
+
+const name = z
+  .string()
+  .trim()
+  .min(2)
+  .max(100)
+  .regex(/^[^\p{Cc}]+$/u);
+const contact = z
+  .object({
+    audience: z.enum(["academia", "aluno"]),
+    name,
+    email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    gym: name.optional(),
+  })
+  .refine((value) => value.audience === "aluno" || value.gym);
+
+export function website(store: Store) {
+  const site = new Hono();
+  const submissions = new Quota(1000);
+  for (const [path, page] of [
+    ["/", "index"],
+    ["/alunos", "alunos"],
+  ] as const) {
+    site.get(
+      path,
+      (c) =>
+        new Response(Bun.file(`dist/${page}.html`), {
+          headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+  }
+  site.get("/alunos/", (c) => c.redirect("/alunos", 308));
+  site.get("/assets/:file", async (c) => {
+    const file = c.req.param("file");
+    if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file)) return c.notFound();
+    const asset = Bun.file(`dist/assets/${file}`);
+    if (!(await asset.exists())) return c.notFound();
+    return new Response(asset, { headers: { "Cache-Control": "public, max-age=3600" } });
+  });
+
+  site.post("/contato", bodyLimit({ maxSize: 2048, onError: (c) => c.body(null, 413) }), async (c) => {
+    if (!/^application\/json\b/i.test(c.req.header("content-type") ?? "")) return c.body(null, 415);
+    const input = contact.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ error: "bad_request" }, 400);
+    if (!submissions.take("site", 1)) return c.json({ error: "quota" }, 429);
+    const { audience, name, email, gym } = input.data;
+    store.saveContact(audience, name, email, audience === "academia" ? gym! : null);
+    return c.json({ ok: true });
+  });
+  return site;
+}

@@ -148,6 +148,14 @@ Pra testar com o celular, configura `server.url` com o endereço HTTPS do servid
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
+### Site do gymmr
+
+O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página das academias abre em `/` e a dos alunos em `/alunos`. O login do aplicativo continua separado, em `/v1`.
+
+Para rodar localmente, use `bun install --frozen-lockfile` e `bun run dev` em `server/`, com o ambiente do servidor configurado. Depois de editar a interface, rode `bun run build` para atualizar `dist/`. O simulador em `web/rate.ts` reduz o preço de forma linear de R$ 10 a R$ 5 entre 1 e 150 alunos, arredondando o preço individual em centavos antes de calcular o total mensal.
+
+O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O logo da demonstração fica no navegador. Para consultar os pedidos, rode `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não libera o login automaticamente.
+
 ### Voz
 
 São seis vozes brasileiras, em `server/src/voices.ts`: Larissa, Lívia, Juliana, Enzo, Leandro e Davi. Cada uma tem a da Inworld e a do Fish que entra na reserva. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.
