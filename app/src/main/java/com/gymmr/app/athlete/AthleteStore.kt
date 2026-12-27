@@ -31,7 +31,9 @@ import kotlinx.serialization.json.Json
  * What one account keeps on this phone: the profile, the gym, the conversation, how far the onboarding went
  * and the workouts. Each is saved the moment it changes, so closing the app halfway loses nothing.
  */
-class AthleteStore(context: Context, email: String) {
+class AthleteStore(context: Context, private val email: String) {
+    private val app = context.applicationContext
+
     // Accounts sharing a phone must not see each other's health answers.
     private val prefs = context.getSharedPreferences("athlete-${email.lowercase().sha256()}", Context.MODE_PRIVATE)
 
@@ -117,9 +119,17 @@ class AthleteStore(context: Context, email: String) {
         }
     }
 
-    private companion object {
-        val Stored = Json { ignoreUnknownKeys = true }
+    companion object {
+        private val Stored = Json { ignoreUnknownKeys = true }
+        private var shared: AthleteStore? = null
 
-        fun String.sha256() = MessageDigest.getInstance("SHA-256").digest(toByteArray()).joinToString("") { "%02x".format(it) }
+        /**
+         * The one that everything alive in this process goes by. The screens and the workout behind a locked phone
+         * write to the same things, and with one each the last to write would undo the other.
+         */
+        fun shared(context: Context, email: String): AthleteStore =
+            shared?.takeIf { it.app === context.applicationContext && it.email == email } ?: AthleteStore(context, email).also { shared = it }
+
+        private fun String.sha256() = MessageDigest.getInstance("SHA-256").digest(toByteArray()).joinToString("") { "%02x".format(it) }
     }
 }

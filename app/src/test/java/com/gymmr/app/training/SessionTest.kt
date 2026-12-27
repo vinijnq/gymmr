@@ -187,6 +187,48 @@ class SessionTest {
     }
 
     @Test
+    fun oneMoreExerciseJoinsWithoutTakingAnyOut() {
+        fun Session.ids() = blocks.map { it.id }
+        val pull = Sample.session(workout = 1).did()
+        val last = changer.add(pull, "hammer-curl", Turn.Last, 3, 12, 10.0)
+        assertTrue(last.text, last.changed)
+        assertEquals("Cardio still closes it", listOf("lat-pulldown", "barbell-row", "barbell-curl", "hammer-curl", "stationary-bike"), last.session.ids())
+        assertEquals("Incluí Rosca martelo, 3 × 12 com 10\u00A0kg", last.text)
+        assertEquals("The rest going on is left alone", pull.restUntil, last.session.restUntil)
+        assertEquals(90, last.session.find("hammer-curl")!!.rest)
+        assertEquals(pull, last.session.undo())
+        assertEquals("hammer-curl", changer.add(pull, "hammer-curl", Turn.Now, 3, 12, 10.0).session.current!!.id)
+        assertEquals("hammer-curl", changer.add(pull, "hammer-curl", Turn.Next, 3, 12, 10.0).session.next!!.id)
+        val walk = changer.add(pull, "walking", Turn.Last, 4, 10, 0.0).session.blocks.last()
+        assertEquals(listOf("walking", 1, 0), listOf(walk.id, walk.sets, walk.rest))
+
+        val over = pull.did(pull.totalSets - 1)
+        assertTrue(over.finished)
+        val again = changer.add(over, "hammer-curl", Turn.Last, 2, 12, 10.0).session
+        assertEquals("A workout that was over goes on", "hammer-curl", again.current!!.id)
+        val log = again.did().log(0)
+        assertEquals("One of two sets", End.Partial, log.end)
+        assertEquals(Entry("hammer-curl", Planned(2, 12, 10.0), listOf(DoneSet(10.0, 12, Feel.Good))), log.entries.last())
+        assertTrue("For Sunday", log.changes.single().startsWith("Incluí"))
+        assertEquals("What was lifted stays", over.doneSets + 1, again.did().undo().doneSets)
+    }
+
+    @Test
+    fun oneMoreHasTheSameLimitsAsEverythingElse() {
+        fun no(outcome: Outcome) = assertFalse(outcome.text, outcome.changed)
+        no(changer.add(push, "moon-walk", Turn.Last, 3, 10, 20.0))
+        no(changer.add(push, "bench-press", Turn.Last, 3, 10, 20.0))
+        no(changer.add(push, "lateral-raise", null, 3, 10, 8.0))
+        no(changer.add(push, "lateral-raise", Turn.Last, 30, 10, 8.0))
+        no(changer.add(push, "lateral-raise", Turn.Last, 3, 10, 0.0))
+        no(changer.add(push, "lateral-raise", Turn.Last, 3, 10, 60.0))
+        no(Changer(catalog, Sample.Gym.with(Equipment.Dumbbells, Has.No), Sample.Athlete, emptyList()).add(push, "lateral-raise", Turn.Last, 3, 10, 8.0))
+        no(changer.add(push.hurts("Ombro"), "lateral-raise", Turn.Last, 3, 10, 8.0))
+        no(Changer(catalog, Sample.Gym, Sample.Athlete, Sample.history().logs).add(legs.copy(blocks = legs.blocks.drop(1)), "bench-press", Turn.Last, 3, 8, 90.0))
+        assertTrue(changer.add(push, "lateral-raise", Turn.Last, 3, 10, 8.0).changed)
+    }
+
+    @Test
     fun aGymThatChangedIsNoticedAtTheStart() {
         val gym = Sample.Gym.with(Equipment.SquatRack, Has.No)
         val checked = Changer(catalog, gym, Sample.Athlete, emptyList()).checked(push)

@@ -68,6 +68,7 @@ import com.gymmr.app.training.Connection
 import com.gymmr.app.training.Going
 import com.gymmr.app.training.LocalSprites
 import com.gymmr.app.training.MakeScreen
+import com.gymmr.app.training.ProgressScreen
 import com.gymmr.app.training.Session
 import com.gymmr.app.training.SessionScreen
 import com.gymmr.app.training.Sprites
@@ -75,6 +76,7 @@ import com.gymmr.app.training.Today
 import com.gymmr.app.training.Trainer
 import com.gymmr.app.training.Week
 import com.gymmr.app.training.Workout
+import com.gymmr.app.training.WorkoutService
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import java.io.File
@@ -102,7 +104,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
     val account = session.account
 
     if (account != null) {
-        val store = remember(account.email) { AthleteStore(context, account.email) }
+        val store = remember(account.email) { AthleteStore.shared(context, account.email) }
         val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope, ai.food) }
         val online = remember { Connection.watch(context) }
         val kitchen = remember(trainer) { Kitchen(store, ai.food, trainer.line, scope) }
@@ -111,6 +113,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
         // Once per start: the server may have lost the phone's address, or Firebase given it a new one.
         LaunchedEffect(account.email) { Push.register(context) }
         val signOut = {
+            WorkoutService.stop(context)
             Reminders.clearAll(context)
             Push.forget(context)
             session.signOut()
@@ -164,7 +167,7 @@ private fun connectedAi(session: SessionStore): Ai {
     return remember(session) { Ai.connect(context.applicationContext, session) }
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice, Weight, Health, Build, Review }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice, Weight, Health, Build, Review, Progress }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
@@ -238,7 +241,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
                         today, store.going.session, catalog, account,
                         onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
                     ) { rest(onFood) }
-                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) })
+                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress })
                 }
             }
         }
@@ -250,6 +253,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
             BackHandler(onBack = home)
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home, onWeight = { page = Page.Weight }.takeIf { store.pantry.weights.isNotEmpty() })
         }
+        Page.Progress -> ProgressScreen(store.book, catalog, day, home)
         Page.Weight -> WeightScreen(store, kitchen, day, home)
         Page.Health -> HealthScreen(store, onBack = home) { page = if (store.off == null) after else Page.Home }
         Page.Build, Page.Review -> DietScreen(store, kitchen, ai.voice, page == Page.Build, day, home)

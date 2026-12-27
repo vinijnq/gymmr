@@ -187,6 +187,8 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 `training/SessionScreen.kt` é a tela, `Session.kt` é o estado e `Changer.kt` é tudo que pode mudar nele.
 
 - Dizer como foi a série já marca ela como feita. Cada mudança é salva na hora, então fechar o app ou ficar sem internet não perde nada, e o treino vai pro servidor quando a conexão volta.
+- **Tela apagada**: com o celular bloqueado ou outro app na frente, o treino segue (ver [Tela apagada](#tela-apagada)).
+- **Exercício a mais**: "bora mais um" chama `incluir_exercicio`, que põe um exercício sem tirar nenhum (`Changer.add`). Vale a mesma conferência das trocas: catálogo, aparelhos, dores e o que a pessoa evita, e a carga não pode passar de longe do que ela já fez. Dá pra pedir também na tela de treino feito. O exercício vai no treino salvo como qualquer outro, e em "o que mudou" aparece como "Incluí", que a revisão de domingo sabe ler.
 - **O coach muda de verdade** (`GymBrain.kt`): a primeira resposta tem que ser uma ferramenta, o `Changer` aplica ou recusa, e só depois a IA fala, a partir do que as ferramentas disseram que aconteceu. A tela mostra o que mudou e um toque desfaz tudo daquela vez, sem perder as séries feitas.
 - **O coach lembra do treino inteiro** (`training/Memory.kt`): o que a pessoa disse é guardado no celular antes da resposta, junto com o que mudou, os botões, o que ela desfez e o que ficou sem resposta. Vai tudo em cada pedido. Sair da tela ou fechar o app não apaga, encerrar o treino e "Apagar meus dados" sim.
 - **Pouco tempo**: a IA diz quantos minutos dá pra cada exercício, e o `Changer` transforma em séries (`fit`). Se sobrar ou faltar tempo, volta pra ela.
@@ -195,6 +197,21 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 - **Enquanto a IA pensa**, o coach solta na hora um "deixa eu ver" (`thinking` em `server/src/lines`, 8 variações). O app baixa essas falas ao abrir o treino, então elas não esperam a internet, e a resposta corta a fala assim que chega.
 - **O locutor** (`Announcer.kt`) fala série, descanso, próximo exercício, carga e dica com as falas fixas. Ele nunca fala por cima de uma resposta do coach.
 - Dor no peito, tontura e parecidos param o treino na hora, com aviso fixo e a voz calma, sem esperar a IA.
+
+### Tela apagada
+
+`Underway.kt` é o treino fora da tela: conta o tempo, fala e tem o coach. `WorkoutService.kt` é o serviço que segura o celular acordado enquanto isso, com uma notificação fixa que `Board.kt` escreve.
+
+- **A notificação** mostra a série de agora, ou o descanso contando e o que vem depois. "Feito" são três botões, Fácil, Na medida e Pesado, porque aqui também é dizer como foi que marca a série. No descanso são "Já descansei", "+30 s" e "Desfazer". As repetições e a carga são as que estão na tela: quem fez diferente muda no app. A partir do Android 16, a contagem pode aparecer também do lado do relógio.
+- **O fim do descanso** toca e vibra por uma notificação à parte, que obedece o modo silencioso do celular. Com o treino na frente é só a vibração.
+- **A música** de outro app abaixa enquanto o coach fala (`Loudspeaker.kt`). Numa ligação ele fica quieto.
+- **Permissões**: o serviço é do tipo `health`, que o Android reserva pra app de exercício, e começa sempre com o app na frente. Pra publicar na Play Store é preciso declarar esse uso. Sem a permissão de notificação ele roda igual, só que não aparece nada, e o fim do descanso vibra.
+- **App morto no meio**: o que foi feito já estava salvo. Se foi o Android que fechou, o serviço volta sozinho quando o sistema deixa. A voz pode não voltar até a pessoa abrir o app, porque o Android 17 cala quem recomeçou no fundo. Se foi "Forçar parada", nada volta até abrir.
+- **Fim**: sai quando o treino é salvo, na parada de emergência e ao sair da conta. Um treino esquecido some da notificação depois de 90 minutos e continua salvo.
+
+### Evolução
+
+"Tua evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
 
 ### Dados no servidor
 

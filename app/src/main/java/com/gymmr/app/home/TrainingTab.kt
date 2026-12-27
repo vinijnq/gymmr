@@ -45,6 +45,7 @@ import com.gymmr.app.training.Credit
 import com.gymmr.app.training.Evolution
 import com.gymmr.app.training.Item
 import com.gymmr.app.training.Month
+import com.gymmr.app.training.ProgressCard
 import com.gymmr.app.training.Thumb
 import com.gymmr.app.training.Today
 import com.gymmr.app.training.Week
@@ -69,7 +70,7 @@ import kotlin.math.roundToInt
 
 /** The whole month, a week at a time and one card per day. Tap a day to see its exercises. */
 @Composable
-fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit) {
+fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}) {
     val month = today.month
     var number by rememberSaveable(month.id, today.week.number) { mutableIntStateOf(today.week.number) }
     val week = month.calendar.find { it.number == number } ?: today.week
@@ -94,6 +95,7 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
                 month.calendar.forEach { one -> Chip("Semana ${one.number}", { number = one.number }, selected = one.number == week.number, accent = Scene.Sunset.accent) }
             }
             WeekWords(week)
+            ProgressCard(today.book, catalog, onProgress)
             if (week.number == 0 && thisWeek) {
                 Text(month.adaptationWords(), style = Type.Muted)
                 Button("Conferir minhas medidas", actions.onProfile, Modifier.fillMaxWidth(), outlined = true)

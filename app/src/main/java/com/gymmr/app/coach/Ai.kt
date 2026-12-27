@@ -36,7 +36,7 @@ class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBra
         fun connect(context: Context, session: SessionStore): Ai {
             val server = AiApi.server(session) ?: return Ai()
             val ai = AiApi(server)
-            val speech = Speech(server, Shelf(File(context.cacheDir, "voice")), Loudspeaker)
+            val speech = Speech(server, Shelf(File(context.cacheDir, "voice")), Loudspeaker(context))
             return Ai(ChatBrain(ai), CoachSenses(ai, speech), ChatGymBrain(ai), TrainingServer.connect(session))
         }
     }

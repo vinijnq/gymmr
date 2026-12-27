@@ -1,9 +1,9 @@
 package com.gymmr.app.training
 
-import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,7 +57,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -98,6 +97,7 @@ import com.gymmr.app.coach.Thinking
 import com.gymmr.app.coach.rememberMicrophone
 import com.gymmr.app.home.formatted
 import com.gymmr.app.home.kilos
+import com.gymmr.app.notify.Notices
 import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Bar
 import com.gymmr.app.ui.Button
@@ -137,12 +137,23 @@ private enum class Sheet { None, List, Pain }
  */
 @Composable
 fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, online: Boolean, onClose: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val catalog = Catalog.of(LocalContext.current)
-    val coach = remember(store, ai) { SessionCoach(store, catalog, ai.trainer?.takeIf { store.book.agreed }, ai.voice, scope) }
+    val context = LocalContext.current
+    val catalog = Catalog.of(context)
     val session = store.going.session ?: return
+    // It goes on without this screen, which only comes and goes.
+    val underway = remember(store, ai, session.id) { Underway.of(context, store, ai) }
+    val coach = underway.coach
     var ending by rememberSaveable { mutableStateOf(false) }
-    LifecycleStartEffect(coach) { onStopOrDispose { coach.hush() } }
+    LifecycleStartEffect(underway, session.stopped) {
+        underway.seen = true
+        // While it is in sight, because Android starts none for an app in the background.
+        if (!session.stopped) WorkoutService.start(context)
+        onStopOrDispose {
+            underway.seen = false
+            coach.unseen()
+        }
+    }
+    AskToNotify()
     LaunchedEffect(coach, store.muted, online) { if (online) coach.prepare() }
     KeepScreenOn()
     // An app that was updated halfway through a workout may not know an exercise any more.
@@ -160,7 +171,7 @@ fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, o
         }
         session.finished || ending -> {
             BackHandler { if (session.finished) onClose() else ending = false }
-            Summary(session, store.book, catalog, scene, online, onEnd = ::finish, onUndo = { if (session.finished) coach.undoSet() else ending = false })
+            Summary(session, coach, catalog, scene, online, onEnd = ::finish, onUndo = { if (session.finished) coach.undoSet() else ending = false })
         }
         else -> {
             var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
@@ -185,6 +196,15 @@ fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, o
     }
 }
 
+/** Without a yes the workout goes on behind a locked phone all the same, but there is nothing to see or touch there. */
+@Composable
+private fun AskToNotify() {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) WorkoutService.start(context) }
+    // Android itself stops asking after two times no.
+    LaunchedEffect(Unit) { if (!Notices.allowed(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+}
+
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
@@ -194,10 +214,9 @@ private fun KeepScreenOn() {
     }
 }
 
-/** Seconds of rest left, counted by the clock on the wall, so that locking the phone does not stretch it. */
+/** Seconds left to show, counted by the clock on the wall, so that locking the phone does not stretch it. */
 @Composable
 private fun rememberRest(until: Long): Int {
-    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(until) {
         now = System.currentTimeMillis()
@@ -206,8 +225,6 @@ private fun rememberRest(until: Long): Int {
             delay(200)
             now = System.currentTimeMillis()
         }
-        // The phone is on the floor by now, so a tick would go unnoticed.
-        context.getSystemService(Context.VIBRATOR_SERVICE).let { it as? Vibrator }?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 220), -1))
     }
     // The clock is looked at five times a second, but only a new second is worth drawing the screen again for.
     val left by remember(until) { derivedStateOf { ((until - now + 999) / 1000).coerceAtLeast(0).toInt() } }
@@ -220,7 +237,6 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
     val block = session.current ?: return
     val exercise = coach.catalog[block.id] ?: return
     val rest = rememberRest(session.restUntil)
-    LaunchedEffect(session.doneSets, block.key, rest > 0, rest in 1..10) { coach.announce(resting = rest > 0, ending = rest in 1..10) }
     val typing = WindowInsets.isImeVisible
     val sun by animateFloatAsState(session.doneSets / session.totalSets.toFloat(), tween(1200), label = "sun")
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -647,7 +663,7 @@ private fun Stopped(onEnd: () -> Unit, onSlip: () -> Unit) = SceneScreen(
 ) { CareCard(Alarm.ADVICE) }
 
 @Composable
-private fun Summary(session: Session, book: Book, catalog: Catalog, scene: Scene, online: Boolean, onEnd: () -> Unit, onUndo: () -> Unit) {
+private fun Summary(session: Session, coach: SessionCoach, catalog: Catalog, scene: Scene, online: Boolean, onEnd: () -> Unit, onUndo: () -> Unit) {
     val log = remember(session) { session.log(System.currentTimeMillis()) }
     val done = session.blocks.filter { it.done.isNotEmpty() }
     SceneScreen(
@@ -664,6 +680,12 @@ private fun Summary(session: Session, book: Book, catalog: Catalog, scene: Scene
             Text("Sem internet agora. Fica salvo aqui e eu mando quando ela voltar.", style = Type.Small)
             Spacer(Modifier.height(14.dp))
         }
+        if (session.finished && coach.canTalk) {
+            val note = coach.note
+            if (coach.thinking) Thinking(scene.accent) else Button("Bora mais um exercício", { coach.hear(ONE_MORE) }, Modifier.fillMaxWidth(), outlined = true)
+            note?.say?.let { Text(it, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+            Spacer(Modifier.height(14.dp))
+        }
         done.forEachIndexed { index, block ->
             val exercise = catalog[block.id] ?: return@forEachIndexed
             if (index > 0) Divider()
@@ -673,7 +695,7 @@ private fun Summary(session: Session, book: Book, catalog: Catalog, scene: Scene
                     Text(exercise.name, style = Type.Strong)
                     Text(block.done.joinToString("  ") { if (it.kg > 0) "${it.reps}×${it.kg.formatted()}" else exercise.count(it.reps) }, style = Type.Small)
                 }
-                gain(book.best(block.id), block.done.maxOf { it.kg })?.let { Text("+${kilos(it)}", style = Type.Strong.copy(color = scene.accent)) }
+                gain(coach.book.best(block.id), block.done.maxOf { it.kg })?.let { Text("+${kilos(it)}", style = Type.Strong.copy(color = scene.accent)) }
             }
         }
         if (session.changes.isNotEmpty()) {
@@ -688,6 +710,9 @@ private fun Summary(session: Session, book: Book, catalog: Catalog, scene: Scene
         }
     }
 }
+
+/** What the button at the end asks the coach for. */
+private const val ONE_MORE = "Fechei o treino e quero fazer mais um exercício. Escolhe um que combine com o que eu fiz hoje."
 
 /** How many more kilos than before, or null if there are none. */
 internal fun gain(before: Double?, now: Double): Double? = before?.let { (now - it).takeIf { more -> more > 0 } }
