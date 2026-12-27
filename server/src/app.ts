@@ -9,8 +9,10 @@ import { Coach } from "./coach";
 import type { Config } from "./config";
 import { Dietitian } from "./diet";
 import { food } from "./food";
+import { Access } from "./gyms";
 import { LINES, PICKS } from "./lines";
 import { Mouth } from "./live";
+import { panel } from "./panel";
 import { Push } from "./push";
 import { Quota } from "./quota";
 import { Sessions } from "./session";
@@ -97,7 +99,8 @@ export function createApp(
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
   const push = new Push(config);
-  const coach = new Coach(ai, store, (person, title, body) => push.send(title, body, person), now);
+  const access = new Access(config, store.gyms);
+  const coach = new Coach(ai, store, (person, title, body) => push.send(title, body, person), now, access.app);
 
   const dietitian = new Dietitian(ai, store, (person, title, body) => push.send(title, body, person), now);
 
@@ -109,6 +112,7 @@ export function createApp(
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
   app.route("/", website(store));
+  app.route("/painel/api", panel(config, sessions, store, access, dietitian, now));
   app.use(bodyLimit({ maxSize: 100 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));
@@ -116,8 +120,10 @@ export function createApp(
   app.post("/v1/session", async (c) => {
     const login = Login.safeParse(await c.req.json().catch(() => null));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
-    const token = await sessions.fromGoogle(login.data.googleIdToken);
-    return token ? c.json({ token }) : c.json({ error: "unauthorized" }, 401);
+    const who = await sessions.google(login.data.googleIdToken);
+    if (!who || !access.app(who.email)) return c.json({ error: "unauthorized" }, 401);
+    store.gyms.joined(who.email);
+    return c.json({ token: await sessions.issue(who) });
   });
 
   // Outside /v1: whoever sends has the secret, not a session.
@@ -132,9 +138,10 @@ export function createApp(
 
   app.use("/v1/*", async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
-    const person = token && (await sessions.person(token));
-    if (!person) return c.json({ error: "unauthorized" }, 401);
-    c.set("person", person);
+    const who = token && (await sessions.read(token));
+    if (!who || !access.app(who.email)) return c.json({ error: "unauthorized" }, 401);
+    store.knownAs(who.person, who.email);
+    c.set("person", who.person);
     await next();
   });
 

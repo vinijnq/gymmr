@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Entry, Weight } from "../food/ferramentas/ferramentas";
 import type { Athlete, Log, Month } from "./data";
+import { Gyms } from "./gyms";
 import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
 
@@ -13,6 +14,7 @@ import type { MuscleWeek } from "./numbers";
  */
 export class Store {
   private readonly db: Database;
+  readonly gyms: Gyms;
 
   constructor(file: string) {
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
@@ -33,11 +35,21 @@ export class Store {
     this.db.run(`CREATE TABLE IF NOT EXISTS contact (
       email TEXT NOT NULL, audience TEXT NOT NULL, name TEXT NOT NULL, gym TEXT, created TEXT NOT NULL,
       PRIMARY KEY (email, audience))`);
+    // Whose account it is, for the plans that are made with nobody there to ask. Files from before did not say.
+    if (!this.db.query("SELECT 1 FROM pragma_table_info('athlete') WHERE name = 'email'").get()) {
+      this.db.run("ALTER TABLE athlete ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+    }
+    this.gyms = new Gyms(this.db);
   }
 
   saveContact(audience: string, name: string, email: string, gym: string | null) {
     this.db.query("INSERT OR IGNORE INTO contact (email, audience, name, gym, created) VALUES (?, ?, ?, ?, ?)")
       .run(email, audience, name, gym, new Date().toISOString());
+  }
+
+  /** The newest first. */
+  contacts(): { created: string; audience: "academia" | "aluno"; name: string; gym: string | null; email: string }[] {
+    return this.db.query<ReturnType<Store["contacts"]>[number], []>("SELECT created, audience, name, gym, email FROM contact ORDER BY created DESC").all();
   }
 
   athlete(person: string): Athlete | null {
@@ -50,8 +62,13 @@ export class Store {
   }
 
   /** Everybody with a profile, and the Monday of the last week that was planned for them. */
-  people(): { person: string; planned: string }[] {
-    return this.db.query<{ person: string; planned: string }, []>("SELECT person, planned FROM athlete").all();
+  people(): { person: string; planned: string; email: string }[] {
+    return this.db.query<{ person: string; planned: string; email: string }, []>("SELECT person, planned, email FROM athlete").all();
+  }
+
+  /** Notes the account of somebody who has a profile here. */
+  knownAs(person: string, email: string) {
+    this.db.query("UPDATE athlete SET email = ? WHERE person = ? AND email <> ?").run(email, person, email);
   }
 
   markPlanned(person: string, week: string) {
@@ -72,6 +89,12 @@ export class Store {
   logs(person: string, since = ""): Log[] {
     return this.db.query<{ body: string }, [string, string]>("SELECT body FROM workout WHERE person = ? AND day >= ? ORDER BY day, rowid").all(person, since)
       .map((row) => JSON.parse(row.body));
+  }
+
+  /** The days somebody trained, and nothing of what they did. */
+  daysTrained(person: string, from: string, to: string): string[] {
+    return this.db.query<{ day: string }, [string, string, string]>("SELECT DISTINCT day FROM workout WHERE person = ? AND day BETWEEN ? AND ? ORDER BY day").all(person, from, to)
+      .map(({ day }) => day);
   }
 
   /** Saving the same workout again replaces it, so the phone may send it as often as it takes. */
@@ -138,6 +161,7 @@ export class Store {
   erase(person: string) {
     this.db.transaction(() => {
       for (const table of ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet"]) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
+      this.gyms.forget(person);
     })();
     // The log of changes still has what was erased until it is folded in.
     this.db.run("PRAGMA wal_checkpoint(TRUNCATE)");

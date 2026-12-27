@@ -1,0 +1,560 @@
+/* The pages behind the sign-in. The letters, the lines and the buttons are the ones in site.css. */
+:root {
+  --accent: #d4481c;
+}
+small {
+  font-weight: 460;
+}
+.email {
+  overflow-wrap: anywhere;
+}
+.soft,
+.note,
+.panel small {
+  color: var(--soft);
+}
+[role="alert"] {
+  font-weight: 560;
+  color: #a81f2b;
+}
+
+/* ---- signing in ---- */
+
+.enter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  min-height: 100svh;
+}
+.enter section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: 26px var(--edge) 40px;
+}
+.enter h1 {
+  font-size: clamp(2.9rem, 4.6vw, 5rem);
+}
+.enter h1 + p {
+  max-width: 26em;
+  margin: 1.1rem 0 1.9rem;
+  font-size: 1.1rem;
+}
+.google {
+  min-height: 44px;
+  /* Otherwise the browser paints a white box around Google's frame. */
+  color-scheme: light;
+}
+.google[aria-busy="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.trouble {
+  max-width: 28em;
+  min-height: 3em;
+  margin-top: 1rem;
+}
+.enter dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+}
+.enter dt {
+  font-weight: 580;
+}
+.enter dd {
+  margin: 0;
+}
+.photo-side {
+  position: relative;
+  overflow: hidden;
+  background: var(--plaster);
+}
+.photo-side > * {
+  position: absolute;
+  bottom: -4%;
+  left: 62%;
+  width: auto;
+  height: 112%;
+  aspect-ratio: 1.6;
+  translate: -62%;
+}
+.photo-side .tint {
+  inset: auto auto -4% 62%;
+  mask-image: url("/assets/hero-tint.webp");
+}
+
+/* ---- every panel ---- */
+
+.panel .top {
+  border-bottom: 1px solid var(--line);
+}
+.panel .top nav {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.panel .top nav a {
+  white-space: nowrap;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-width: 0;
+  margin-left: auto;
+  font-size: 0.95rem;
+}
+.account span {
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel main {
+  padding: clamp(2rem, 4vw, 3.6rem) var(--edge) 5rem;
+}
+.panel h1 {
+  font-size: clamp(2.1rem, 3.4vw, 3.4rem);
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  font-size: clamp(1.4rem, 1.9vw, 1.9rem);
+}
+.panel main > section {
+  margin-top: clamp(2.8rem, 5vw, 4.4rem);
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 2rem;
+}
+.lede {
+  max-width: 44em;
+  margin-top: 0.9rem;
+  font-size: 1.1rem;
+}
+.note {
+  max-width: 48em;
+  margin-top: 1.2rem;
+  font-size: 0.95rem;
+}
+.empty,
+.waiting {
+  margin-top: 1.6rem;
+  padding-block: 1.6rem;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+.waiting {
+  border: 0;
+}
+
+/* ---- lists ---- */
+
+.list {
+  width: 100%;
+  margin-top: 1.6rem;
+  border-collapse: collapse;
+  line-height: 1.35;
+}
+/* Spelled out one by one: the build turns `:is` into something that wins over the rules below. */
+.list th,
+.list td {
+  padding: 0.85rem 1.6rem 0.85rem 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-weight: 460;
+  vertical-align: baseline;
+}
+.list th:last-child,
+.list td:last-child {
+  padding-right: 0;
+}
+.list thead th {
+  padding-block: 0 0.6rem;
+  border: 0;
+  font-size: 0.95rem;
+  color: var(--soft);
+}
+.list tbody th {
+  font-weight: 580;
+}
+.list small {
+  display: block;
+  font-size: 0.9rem;
+}
+.list .link {
+  white-space: nowrap;
+}
+.list .act-on {
+  text-align: right;
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 32px;
+}
+.switch span {
+  min-width: 5.4em;
+  text-align: left;
+}
+.switch i {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 26px;
+  background: #8b8f94;
+  transition: background-color 0.18s;
+}
+.switch i::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.18s;
+}
+.switch[aria-checked="true"] i {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] i::before {
+  translate: 18px;
+}
+
+/* ---- the owner ---- */
+
+.bill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(2.4rem, 6vw, 6rem);
+}
+.bill strong,
+.lead strong {
+  display: block;
+  font-size: clamp(2.6rem, 4.4vw, 4.2rem);
+  font-weight: 620;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+.bill .note {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.enroll form {
+  justify-items: start;
+  max-width: 640px;
+  gap: 0.6rem;
+}
+.enroll label {
+  font-size: clamp(1.4rem, 1.9vw, 1.9rem);
+  font-weight: 620;
+  letter-spacing: -0.04em;
+}
+textarea,
+[type="search"] {
+  min-height: 48px;
+  padding: 0.6em 0.8em;
+  border: 1px solid #8b8f94;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: max(16px, 1rem);
+  color: inherit;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+[type="search"] {
+  width: min(100%, 320px);
+}
+.enroll .button {
+  margin-top: 0.5rem;
+}
+.enroll .button:disabled {
+  cursor: default;
+}
+
+/* ---- whoever trains ---- */
+
+.tabs {
+  display: flex;
+  gap: clamp(1.2rem, 3vw, 2.6rem);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.tabs button {
+  flex: none;
+  padding: 0.3rem 0 0.7rem;
+  border-bottom: 2px solid transparent;
+  font-weight: 560;
+  text-align: left;
+  color: var(--soft);
+}
+.tabs small {
+  display: block;
+}
+.tabs [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.focus {
+  max-width: 44em;
+  margin-block: 1.3rem;
+}
+.panel summary {
+  min-height: 68px;
+  padding-block: 0.5rem;
+}
+.panel summary > span {
+  flex: 1;
+}
+.panel summary small {
+  display: block;
+  font-size: 0.95rem;
+}
+.done {
+  font-size: 0.95rem;
+  font-weight: 580;
+}
+.done::before {
+  content: "";
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--accent);
+}
+details .list {
+  margin: 0 0 1.4rem;
+}
+.items th,
+.items td {
+  padding-block: 0.6rem;
+}
+.items td {
+  width: 22%;
+}
+.menu th {
+  width: 22%;
+}
+.menu td:last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+.evolution td {
+  white-space: nowrap;
+}
+.up {
+  font-weight: 580;
+}
+section > .link {
+  margin-top: 1rem;
+}
+.lead {
+  max-width: 34em;
+  margin: 1rem 0 1.4rem;
+}
+.chart {
+  position: relative;
+  margin-bottom: 1.4rem;
+  touch-action: pan-y;
+}
+.chart text {
+  font-size: 13px;
+  fill: var(--soft);
+}
+.chart .end {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.chart .grid {
+  stroke: #e6e7e8;
+}
+.chart .cross {
+  stroke: #8b8f94;
+}
+.chart polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart circle {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.tip {
+  position: absolute;
+  top: -10px;
+  padding: 0.2em 0.6em;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50%;
+}
+.goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(2rem, 5vw, 4.6rem);
+  margin: 1.4rem 0;
+}
+.goals dt {
+  color: var(--soft);
+}
+.goals dd {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.goals dd small {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.sharing > p {
+  max-width: 44em;
+  margin-top: 0.8rem;
+}
+.sharing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 44em;
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--line);
+  font-weight: 560;
+}
+.sharing ul {
+  max-width: 44em;
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.sharing li .switch {
+  font-weight: 460;
+}
+
+@media (max-width: 899px) {
+  .enter {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr 34svh;
+  }
+  .photo-side > * {
+    height: 150%;
+  }
+  .panel .top {
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    height: auto;
+    padding-top: 12px;
+  }
+  .panel .top nav {
+    display: flex;
+    order: 1;
+    flex-basis: 100%;
+    gap: 1.4rem;
+  }
+  .panel .top nav a {
+    padding-block: 0.75em;
+  }
+  .account {
+    flex: 1;
+    justify-content: flex-end;
+    min-height: 40px;
+  }
+  .title .button,
+  [type="search"] {
+    width: 100%;
+  }
+  .enter dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .enter dd {
+    margin-bottom: 0.8rem;
+  }
+  /* A row becomes a few lines, with what each number means beside it. What fits stays a table. */
+  .rows thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2rem 1rem;
+    padding-block: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .rows tbody th,
+  .rows tbody td {
+    grid-column: 1 / -1;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .rows tbody th {
+    grid-column: 1;
+  }
+  .rows td:empty {
+    display: none;
+  }
+  .rows .act-on {
+    grid-area: 1 / 2;
+  }
+  .rows .act-on .link {
+    min-height: 44px;
+    margin-block: -10px;
+  }
+  .rows [data-label] {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .rows [data-label]::before {
+    content: attr(data-label);
+    color: var(--soft);
+  }
+  .rows [data-label] small {
+    display: inline;
+  }
+  .evolution .wide {
+    display: none;
+  }
+  .menu td:last-child {
+    text-align: left;
+    color: var(--soft);
+  }
+  .switch {
+    min-height: 44px;
+  }
+  .items th,
+  .items td,
+  .evolution th,
+  .evolution td {
+    padding-right: 0.8rem;
+  }
+  .items th {
+    width: 46%;
+  }
+  .items td {
+    width: auto;
+  }
+}
