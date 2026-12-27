@@ -113,12 +113,13 @@ class Coach(
         if (said.isEmpty() || thinking) return
         say(Line(Speaker.Athlete, said))
         if (Alarm.hears(said)) care()
-        val denied = if (said.isBareNo()) deny() else null
+        val denied = if (said.isBareNo() || said.eatsEverything() && pending.all { it in Food }) deny() else null
         think { denied?.let { check(it) } }
     }
 
     /**
-     * A bare "no" means no to all that was asked and to nothing else, which takes no AI to understand. Null
+     * A bare "no" means no to all that was asked and to nothing else, which takes no AI to understand. So does
+     * "I eat everything" when that is what was asked. Null
      * when it does take one, and otherwise what went into the profile, in words.
      */
     private fun deny(): List<String>? {
@@ -298,6 +299,13 @@ private val BareNo = Regex("""(n|n[aã]o|nada|nenhum|nenhuma|nunca|nem)([\s,.!]+
 
 /** "Não", "nada não", "nenhum": says no to the question, and nothing else. */
 internal fun String.isBareNo() = BareNo.matches(trim())
+
+private val Food = listOf(Fields.Allergies, Fields.WillNotEat)
+
+private val Everything = Regex("""((nada|nenhuma)[\s,.!]+)?(eu )?como (de )?tudo[\s.!]*""")
+
+/** "Como de tudo", and nothing after it that could be an exception. */
+internal fun String.eatsEverything() = Everything.matches(trim().plain())
 
 /** What a "no" to the question of a field writes down, for the ones where it can only mean one thing. */
 private val Field<*>.no: JsonElement? get() = when {

@@ -155,7 +155,7 @@ object Fields {
     )
     val Loves = Field("loves", Topic.Taste, "Exercícios que ama", Words("Nenhum em especial"), "Que exercício tu ama fazer?")
     val Hates = Field("hates", Topic.Taste, "Exercícios que odeia", Words("Nenhum"), "E qual tu odeia?")
-    val Priority = Field("priorityMuscles", Topic.Taste, "Prioridade", Choices(Muscle.entries, max = 3), "Que músculo tu quer priorizar? Escolhe até três.")
+    val Priority = Field("priorityMuscles", Topic.Taste, "Prioridade", Choices(Muscle.entries, max = 5), "Que músculo tu quer priorizar? Escolhe até cinco.")
     val TargetWeight = Field(
         "targetWeightKg", Topic.Goal, "Peso que quer", Number(35.0..250.0, 0.5, start = 75.0, say = ::kilos), "Tem um peso em mente?",
         "Só um peso saudável pra altura.",

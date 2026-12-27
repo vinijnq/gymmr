@@ -183,6 +183,17 @@ class CoachTest {
         listOf("não sei", "não, mas operei o joelho", "nada de perna").forEach { assertFalse(it, it.isBareNo()) }
     }
 
+    @Test
+    fun eatingEverythingAnswersBothQuestionsAboutFood() {
+        begin(Person.screens().without(Fields.Allergies))
+        while (asking != listOf("allergies", "willNotEat")) coach.skip()
+        coach.answer("Como de tudo")
+        assertEquals(emptyList<String>(), profile[Fields.Allergies])
+        assertEquals(emptyList<String>(), profile[Fields.WillNotEat])
+        listOf("eu como de tudo!", "nada, como de tudo", "Como tudo").forEach { assertTrue(it, it.eatsEverything()) }
+        listOf("não como tudo", "como de tudo menos peixe", "não como de tudo").forEach { assertFalse(it, it.eatsEverything()) }
+    }
+
     /** The AI understands some of them, and even then it cannot spill over. */
     @Test
     fun aBareNoTheAiReadsStaysInTheQuestion() {
@@ -211,6 +222,9 @@ class CoachTest {
         hear("tenho que ir", stop = true)
         assertTrue(coach.conversation.finished)
         assertTrue(script.checked.last().open.isNotEmpty())
+        assertFalse(profile.complete())
+        val told = Briefing.toSay(coach.conversation, script.checked.last())
+        assertTrue("não fala de resumo" in told && "agora vem o resumo" !in told)
         val lines = coach.conversation.lines.size
         hear("valeu!")
         assertTrue(coach.conversation.finished)

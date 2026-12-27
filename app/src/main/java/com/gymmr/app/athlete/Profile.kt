@@ -141,12 +141,18 @@ data class Profile(
         else -> false
     }
 
+    /** Tapped "Como de tudo" back when the screen only kept half of it. What the AI wrote down is just about allergies. */
+    private val eatsEverything get() = get(Fields.Allergies)?.isEmpty() == true && facts[Fields.Allergies.id]?.by == Author.Athlete
+
     /**
      * What the chat still has to find out, the most important first.
      *
      * @param later whether it is already some other day.
      */
-    fun missing(later: Boolean = false) = Fields.Chat.filter { (later || !it.later) && !has(it) && !skipped(it) && !pointless(it) }
+    fun missing(later: Boolean = false) = Fields.Chat.filter { (later || !it.later) && !has(it) && !skipped(it) && !pointless(it) && !(it === Fields.WillNotEat && eatsEverything) }
+
+    /** Whether there is nothing left to ask, which is when the summary can be shown. It is the full bar of [settled]. */
+    fun complete(later: Boolean = false) = missing(later).isEmpty()
 
     /** From 0 to 1, how much of what the chat is for was answered or turned down. It is 1 when there is nothing left to ask. */
     fun settled(later: Boolean = false): Float {

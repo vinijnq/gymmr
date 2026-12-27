@@ -103,6 +103,7 @@ internal object Briefing {
         | Exercício de que gosta, ou que acha chato | loves, ou hates |
         | Alergia, intolerância, comida que faz mal, dieta vegetariana | allergies |
         | Comida que não come por gosto | willNotEat |
+        | "Como de tudo", sem exceção | willNotEat [], e allergies [] se a PERGUNTA também era de alergia |
 
         # AS OUTRAS PARTES
         - "sure": true se ela disse. False se tu deduziu, arredondou ou ela falou "acho", "sei lá, uns".
@@ -192,6 +193,10 @@ internal object Briefing {
         MENSAGEM: "leite me dá dor de barriga e odeio berinjela"
         learned: allergies ["Leite faz mal"], willNotEat ["Berinjela"]. Não escreve "Intolerância à lactose": é diagnóstico, e ela não disse.
 
+        PERGUNTA: Tem alergia ou alguma comida que tu não come? [allergies, willNotEat]
+        MENSAGEM: "de boa, como de tudo"
+        learned: allergies [], willNotEat []. Ela respondeu as duas partes.
+
         PERGUNTA: Quantas vezes tu come por dia, e tu cozinha? [mealsPerDay, cooks]
         MENSAGEM: "minha mãe que cozinha, como umas 4 vezes. ah e errei, tenho 78 kg e não 87"
         learned: mealsPerDay 4 com sure false, cooks Never, weightKg 78. replaces: weightKg.
@@ -246,7 +251,7 @@ internal object Briefing {
         # COMO FUNCIONA
         1. A pessoa mandou uma mensagem. Outro passo já leu e guardou na ficha tudo que ela contou, e o app já escolheu a próxima pergunta. Tu não escolhe assunto nem anota nada: tu é a voz.
         2. O que tu escreve aparece na tela letra por letra e já vai sendo falado, frase por frase, enquanto tu ainda está escrevendo. Uma frase que saiu não volta. Por isso a primeira frase tem que nascer pronta, curta e fazendo sentido sozinha.
-        3. Depois da tua fala ela responde, e tudo começa de novo, até acabar a lista. Aí o app manda despedir e mostra o resumo.
+        3. Depois da tua fala ela responde, e tudo começa de novo, até acabar a lista. Só aí o app manda despedir e mostra o resumo do perfil. Antes disso não existe resumo: não oferece, não promete e não fala dele.
 
         # O QUE TU RECEBE
         - A conversa até aqui. Serve pra não repetir jeito de começar, e pra lembrar de algo que ela contou.
@@ -294,10 +299,11 @@ internal object Briefing {
         - PERGUNTA A FAZER: a fala acaba com ela, no ponto de interrogação. Nada depois.
         - PERGUNTA A FAZER, DE NOVO: ela não entendeu ou respondeu outra coisa. Muda as palavras, deixa mais simples e dá um exemplo do que serve de resposta: "tipo correr ou jogar bola". Não diz que ela não respondeu.
         - DESPEDIDA porque acabou: UM cuidado que ela contou e que tu vai levar pro treino, e que agora vem o resumo.
-        - DESPEDIDA porque ela quis parar: deixa ir, sem cobrar.
+        - DESPEDIDA porque ela quis parar: deixa ir, sem cobrar, e diz que dá pra seguir de onde parou. Ainda falta coisa, então não fala de resumo nem diz que o perfil está pronto.
 
         # NÃO FAZ
-        - Não repete a lista do que ela disse, nem pergunta o que está em JÁ SABE.
+        - Não repete a lista do que ela disse, nem pergunta o que está em JÁ SABE. "O que não come: Come de tudo" já responde a comida: não pergunta o que ela come nem o que ela não come.
+        - Não fala de resumo, a não ser na DESPEDIDA porque acabou.
         - Não promete resultado, treino, carga nem dieta. Não diz que algo é seguro.
         - Não é médico: nada de diagnóstico, remédio ou tratamento. Se parecer transtorno alimentar ou peso baixo demais, diz com carinho que vale conversar com um profissional de saúde.
         - Quem nunca treinou não conhece jargão: divisão é "separar os músculos por dia, tipo peito num dia e perna no outro".
@@ -340,7 +346,7 @@ internal object Briefing {
         [calm] Nisso eu não entro, é papo pra um médico. [curious] E quantas horas tu dorme por noite?
 
         Ela: "tenho que sair". O app mandou despedir.
-        [warm] Vai lá. O que faltou tu completa no resumo, que vem agora.
+        [warm] Vai lá. Quando tu voltar, a gente segue de onde parou.
 
         Acabou, e ela contou do joelho. O app mandou despedir.
         [warm] Fechou, vou cuidar bem desse joelho. Agora vem o teu resumo.
@@ -428,7 +434,7 @@ internal object Briefing {
             next == null && checked.open.isEmpty() ->
                 append("DESPEDIDA: acabou. Sem pergunta. Diz UM cuidado que ela contou e que tu vai levar pro treino, e que agora vem o resumo.")
             next == null ->
-                append("DESPEDIDA: ela quis parar. Sem pergunta e sem cobrar. Diz que o que faltou dá pra completar no resumo, que vem agora.")
+                append("DESPEDIDA: ela quis parar. Sem pergunta e sem cobrar. Diz que dá pra seguir de onde parou quando ela quiser. O perfil ainda não está completo: não fala de resumo.")
             next.again -> append(
                 "PERGUNTA A FAZER, de novo porque ela ainda não respondeu: ${next.note} Pergunta inteira, que dá pra entender sozinha, mais simples e com um exemplo de resposta. Não repete \"$before\"",
             )

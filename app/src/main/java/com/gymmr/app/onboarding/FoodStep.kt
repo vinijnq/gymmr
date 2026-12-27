@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Cooks
 import com.gymmr.app.athlete.Fields
+import com.gymmr.app.athlete.Profile
 import com.gymmr.app.ui.Chip
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Track
@@ -31,6 +32,8 @@ private val Meals = listOf(2.0, 3.0, 4.0, 5.0, 6.0)
 internal fun FoodStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
     val known = remember { store.profile[Fields.Allergies] }
     var limits by remember { mutableStateOf(known) }
+    // "I eat everything" answers this one too, or the chat would ask it all over again.
+    var dislikes by remember { mutableStateOf(store.profile[Fields.WillNotEat]) }
     var meals by remember { mutableDoubleStateOf(store.profile[Fields.Meals] ?: 4.0) }
     var cooks by remember { mutableStateOf(store.profile[Fields.Cooking]) }
     val accent = Stage.Food.scene.accent
@@ -39,17 +42,22 @@ internal fun FoodStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> 
         Stage.Food, store.profile, "O que não pode?", "Alergia ou coisa que tu não come.", onBack,
         ready = limits != null && cooks != null,
         onNext = {
-            store.profile = store.profile.with(Fields.Allergies, limits.orEmpty()).with(Fields.Meals, meals).with(Fields.Cooking, cooks ?: Cooks.Sometimes)
+            store.profile = store.profile.eats(limits.orEmpty(), dislikes).with(Fields.Meals, meals).with(Fields.Cooking, cooks ?: Cooks.Sometimes)
             onNext()
         },
     ) {
         Column {
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-                Chip("Como de tudo", { limits = emptyList() }, selected = limits?.isEmpty() == true, accent = accent)
+                Chip("Como de tudo", {
+                    limits = emptyList()
+                    dislikes = emptyList()
+                }, selected = limits?.isEmpty() == true && dislikes.isNullOrEmpty(), accent = accent)
                 // Something the chat wrote down before stays, to be taken off here too.
                 (Limits + known.orEmpty()).distinct().forEach { limit ->
                     Chip(limit, {
                         val now = limits.orEmpty()
+                        // No longer somebody who eats everything, so what they do not like is open again.
+                        if (limits?.isEmpty() == true && dislikes?.isEmpty() == true) dislikes = null
                         limits = (if (limit in now) now - limit else now + limit).ifEmpty { null }
                     }, selected = limit in limits.orEmpty(), accent = accent)
                 }
@@ -62,6 +70,13 @@ internal fun FoodStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> 
             OneOf(Cooks.entries, { it.short }, cooks, accent) { cooks = it }
         }
     }
+}
+
+/** @param dislikes what they do not eat for the taste of it, or null when that was not said. With no [limits] either, they eat everything. */
+internal fun Profile.eats(limits: List<String>, dislikes: List<String>?): Profile {
+    val said = dislikes ?: if (limits.isEmpty()) emptyList() else null
+    val profile = with(Fields.Allergies, limits)
+    return if (said == this[Fields.WillNotEat]) profile else if (said == null) profile.without(Fields.WillNotEat) else profile.with(Fields.WillNotEat, said)
 }
 
 private val Cooks.short get() = when (this) {

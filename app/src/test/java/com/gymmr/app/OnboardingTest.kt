@@ -190,7 +190,11 @@ class OnboardingTest {
         tapBody("Peito")
         tapBody("Costas")
         tapBody("Quadríceps")
+        tapBody("Abdômen")
+        tapBody("Panturrilha")
         shot("focus")
+        // There is no room for a sixth.
+        tapBody("Glúteos")
         tap("Continuar")
         compose.onNodeWithContentDescription("Tempo de treino").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
         shot("experience")
@@ -253,7 +257,7 @@ class OnboardingTest {
         assertEquals(88.0, profile[Fields.TargetWeight])
         // Our own arithmetic, so it stays a guess until somebody agrees.
         assertTrue(profile.has(Fields.TargetDate) && !profile.sure(Fields.TargetDate))
-        assertEquals(listOf(Muscle.Chest, Muscle.Back, Muscle.Quads), profile[Fields.Priority])
+        assertEquals(listOf(Muscle.Chest, Muscle.Back, Muscle.Quads, Muscle.Abs, Muscle.Calves), profile[Fields.Priority])
         assertEquals(Lift(BigLift.BenchPress, 70.0, 8), profile[Fields.CurrentLifts]?.find { it.exercise == BigLift.BenchPress })
         assertEquals(4.0, profile[Fields.TimesPerWeek])
         assertEquals(listOf("Joelho direito, incomoda de leve", "Ombro direito, dói no treino"), profile[Fields.Injuries])
@@ -364,19 +368,48 @@ class OnboardingTest {
         assertEquals(6.0, saved.profile[Fields.Sleep])
     }
 
-    /** Whoever leaves early finds what is missing first thing in the summary, and can answer it there. */
+    /** The summary is for a profile that is complete. Whoever leaves early goes on without one. */
     @Test
-    fun stoppingEarlyLeavesTheRestInTheSummary() {
+    fun stoppingEarlyDoesNotOfferTheSummary() {
         store.profile = Person.screens()
         store.stage = Stage.Chat
-        brain.turns += Turn("Fechou, o que faltou tu completa no resumo.", stop = true)
+        brain.turns += Turn("Fechou, a gente segue de onde parou.", stop = true)
         open()
         compose.onNodeWithText("Faltam", substring = true).assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("tenho que ir")
         tapLabel("Enviar")
         compose.onNodeWithText("Responder o que falta").assertIsDisplayed()
         snap("chat-stopped")
+        compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
+        compose.onNodeWithText("Pronto").assertDoesNotExist()
+        tap("Continuar depois")
+        assertEquals(Stage.Gym, saved.stage)
+        // Back is the chat, and not a summary it never got to.
+        tapLabel("Voltar")
+        compose.onNodeWithText("Responder o que falta").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSummaryComesOnceNothingIsMissing() {
+        val left = Person.screens()
+        store.profile = left.missing().drop(1).fold(left) { profile, field -> profile.skip(field) }
+        store.stage = Stage.Chat
+        brain.turns += Turn("Fechou. Agora vem o teu resumo.")
+        open()
+        compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
+        tap("Pular")
+        compose.onNodeWithText("Tudo respondido").assertIsDisplayed()
+        snap("chat-complete")
         tap("Ver meu resumo")
+        compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+    }
+
+    /** What was left out can also be answered in the summary itself. */
+    @Test
+    fun whatIsMissingCanBeAnsweredInTheSummary() {
+        store.profile = Person.screens()
+        store.stage = Stage.Summary
+        open()
         compose.onNodeWithText("Ficaram faltando", substring = true).assertIsDisplayed()
         snap("summary-missing")
         tap("Divisão que já fez")
@@ -417,7 +450,8 @@ class OnboardingTest {
         compose.onNode(hasSetTextAction()).performTextInput("Meu joelho dói")
         tapLabel("Enviar")
         compose.onNodeWithText("Perdi a conexão", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Ver meu resumo").assertIsDisplayed()
+        compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
+        compose.onNodeWithText("Continuar depois").assertIsDisplayed()
         snap("chat-offline")
 
         brain.turns += Turn("Voltei. Dói quando?")
@@ -600,6 +634,7 @@ class OnboardingTest {
         compose.onNodeWithText("Nunca").performScrollTo().performClick()
         snap("large-text-food")
         tap("Continuar")
+        assertEquals("Come de tudo", saved.profile.say(Fields.WillNotEat))
         compose.onNodeWithText("Puxa forte").performScrollTo().performClick()
         tap("Continuar")
         compose.onNodeWithText("Leandro").performScrollTo().performClick()

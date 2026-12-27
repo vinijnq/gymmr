@@ -100,10 +100,12 @@ private val NightScene = Stage.Chat.scene
 /**
  * The conversation. The moon climbs as the profile fills in, and the dog listens.
  *
+ * @param onDone goes on to the summary, which is only offered once nothing is missing from the profile.
+ * @param onLeave the way out for whoever stops before that, or is left without the AI.
  * @param more whether it opens again after the onboarding, to ask what was left out.
  */
 @Composable
-fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Unit, more: Boolean = false) {
+fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Unit, onLeave: () -> Unit = onDone, more: Boolean = false) {
     val scope = rememberCoroutineScope()
     val coach = remember(store, ai) { Coach(store, ai.brain, ai.voice, scope) }
     var showProfile by rememberSaveable { mutableStateOf(false) }
@@ -122,9 +124,9 @@ fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Un
         BoxWithConstraints(Modifier.fillMaxSize().background(LocalGround.current)) {
             val roomy = maxHeight / LocalDensity.current.fontScale > 700.dp
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Header(store, coach, roomy, onBack, onDone, onProfile = { showProfile = true })
+                Header(store, coach, roomy, onBack, onDone, onLeave, onProfile = { showProfile = true })
                 Lines(coach, Modifier.weight(1f))
-                Column(Modifier.column().padding(bottom = 12.dp).animateContentSize()) { Reply(store.profile, coach, onDone) }
+                Column(Modifier.column().padding(bottom = 12.dp).animateContentSize()) { Reply(store.profile, coach, onDone, onLeave) }
             }
         }
     }
@@ -133,7 +135,7 @@ fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Un
 /** A strip of sky and one line about the profile, so that the conversation gets the rest of the screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: () -> Unit, onDone: () -> Unit, onProfile: () -> Unit) {
+private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: () -> Unit, onDone: () -> Unit, onLeave: () -> Unit, onProfile: () -> Unit) {
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val typing = WindowInsets.isImeVisible
     val height by animateDpAsState(if (typing || !roomy) 64.dp else 112.dp, tween(300), label = "view")
@@ -154,7 +156,8 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
                     { coach.mute(!store.muted) }, color = veil(),
                 )
             }
-            TextButton("Pronto", onDone, Modifier.background(veil(), CircleShape), color = Colors.White)
+            val complete = store.profile.complete(store.conversation.later)
+            TextButton(if (complete) "Pronto" else "Sair", if (complete) onDone else onLeave, Modifier.background(veil(), CircleShape), color = Colors.White)
         }
     }
     Row(
@@ -169,7 +172,7 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
             when {
                 left > 1 -> "Faltam $left perguntas"
                 left == 1 -> "Última pergunta"
-                store.profile.missing(store.conversation.later).isEmpty() -> "Tudo respondido"
+                store.profile.complete(store.conversation.later) -> "Tudo respondido"
                 else -> "Dá pra completar depois"
             },
             style = Type.Small.copy(color = NightScene.accent),
@@ -264,21 +267,24 @@ internal fun Thinking(accent: Color) {
 
 /** One line of things to tap, and the keyboard or the microphone. It never grows past that. */
 @Composable
-private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit) {
+private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit, onLeave: () -> Unit) {
     val conversation = coach.conversation
     coach.ear?.let { return Listening(it, NightScene.accent, coach::cancelListening, coach::finishListening) }
 
+    val complete = profile.complete(conversation.later)
     if (conversation.offline) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button("Tentar de novo", { coach.tryAgain() }, Modifier.weight(1f))
-            Button("Ver meu resumo", onDone, Modifier.weight(1f), outlined = true)
+            if (complete) Button("Ver meu resumo", onDone, Modifier.weight(1f), outlined = true) else Button("Continuar depois", onLeave, Modifier.weight(1f), outlined = true)
         }
         return
     }
     if (conversation.finished && !coach.thinking) {
-        Button("Ver meu resumo", onDone, Modifier.fillMaxWidth())
-        if (profile.missing(conversation.later).isNotEmpty()) {
-            TextButton("Responder o que falta", { coach.goOn() }, Modifier.align(Alignment.CenterHorizontally))
+        if (complete) {
+            Button("Ver meu resumo", onDone, Modifier.fillMaxWidth())
+        } else {
+            Button("Responder o que falta", { coach.goOn() }, Modifier.fillMaxWidth())
+            TextButton("Continuar depois", onLeave, Modifier.align(Alignment.CenterHorizontally))
         }
         Spacer(Modifier.height(10.dp))
     }

@@ -1,5 +1,6 @@
 package com.gymmr.app.athlete
 
+import com.gymmr.app.onboarding.eats
 import java.time.YearMonth
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -31,6 +32,27 @@ class ProfileTest {
         val profile = Profile().with(Fields.Injuries, emptyList())
         assertTrue(profile.has(Fields.Injuries))
         assertEquals("Nenhuma", profile.say(Fields.Injuries))
+    }
+
+    @Test
+    fun fiveMusclesCanComeFirstAndNotSix() {
+        val five = """["Chest", "Back", "Quads", "Abs", "Glutes"]"""
+        assertEquals(5, Fields.Priority.read(five)?.size)
+        assertNull(Fields.Priority.read(five.replace("]", """, "Biceps"]""")))
+    }
+
+    @Test
+    fun whoeverEatsEverythingIsNotAskedWhatTheyDoNotEat() {
+        val everything = Profile().eats(emptyList(), null)
+        assertEquals("Come de tudo", everything.say(Fields.WillNotEat))
+        // Tapped before the screen kept both, and then said in the chat about allergies alone.
+        assertFalse(Fields.WillNotEat in Profile().with(Fields.Allergies, emptyList()).missing())
+        assertTrue(Fields.WillNotEat in Profile().learn(Fields.Allergies, json("[]"), sure = true)!!.missing())
+
+        // Changing their mind opens it again, and nothing the chat wrote down is lost on the way.
+        assertTrue(Fields.WillNotEat in everything.eats(listOf("Lactose"), null).missing())
+        assertEquals(listOf("Jiló"), Profile().eats(emptyList(), listOf("Jiló"))[Fields.WillNotEat])
+        assertEquals(listOf("Jiló"), Profile().eats(listOf("Lactose"), listOf("Jiló"))[Fields.WillNotEat])
     }
 
     @Test

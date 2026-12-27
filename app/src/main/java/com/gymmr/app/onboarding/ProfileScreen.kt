@@ -193,7 +193,7 @@ fun <T : Any> FieldEditor(field: Field<T>, profile: Profile, accent: Color, onCl
         if (field.id == Fields.Priority.id) {
             var picked by remember { mutableStateOf(profile[Fields.Priority].orEmpty()) }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                MusclePicker(profile[Fields.SexField], picked, figureHeight(rest = 400.dp), accent) { picked = it }
+                MusclePicker(profile[Fields.SexField], picked, figureHeight(rest = 442.dp), accent) { picked = it }
                 Spacer(Modifier.height(12.dp))
                 Button("Salvar", { onChange(profile.with(Fields.Priority, picked)) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty())
             }
