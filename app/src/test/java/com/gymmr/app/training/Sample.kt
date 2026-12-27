@@ -96,6 +96,23 @@ object Sample {
         return Book(agreed = true, months = listOf(month, before), logs = logs)
     }
 
+    /** Four months of going up, with a light week now and then, and a leg that is new. */
+    fun history(day: LocalDate = Day): Book {
+        val start = monday(day).minusWeeks(16)
+        val lifted = listOf(50.0, 52.0, 52.0, 54.0, 48.0, 54.0, 56.0, 56.0, 58.0, 50.0, 58.0, 60.0, 60.0, 62.0, 54.0, 62.0, 64.0)
+        fun sets(kg: Double, reps: Int) = List(3) { DoneSet(kg, reps, Feel.Good) }
+        return Book(logs = lifted.mapIndexed { week, kg ->
+            val on = start.plusWeeks(week.toLong())
+            Log(
+                "h$week", null, on.toString(), on.toString(), "Peito", 50, End.Done,
+                listOf(
+                    Entry("bench-press", Planned(3, 8, kg), sets(kg, 8)), Entry("push-up", Planned(3, 10, 0.0), sets(0.0, 10 + week / 2)),
+                    Entry("stationary-bike", Planned(1, 10, 0.0), listOf(DoneSet(0.0, 10, Feel.Good))), Entry("squat", Planned(3, 8, 80.0), if (week == 16) sets(80.0, 8) else emptyList()),
+                ),
+            )
+        })
+    }
+
     /** Nine times on the scale in four weeks, going down slowly. */
     fun weighIns(day: LocalDate = Day) = listOf(0 to 80.4, 2 to 79.6, 5 to 80.1, 9 to 79.2, 13 to 79.5, 16 to 78.8, 20 to 78.9, 24 to 78.1, 27 to 78.3)
         .map { (after, kg) -> WeighIn(day.minusDays(27L - after).toString(), kg) }

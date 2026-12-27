@@ -237,7 +237,7 @@ fun AthleteStore.weighIn(context: Context, day: LocalDate, kg: Double?, today: L
 }
 
 @Composable
-private fun Figure(label: String, value: String, modifier: Modifier) {
+internal fun Figure(label: String, value: String, modifier: Modifier) {
     Column(modifier.card().semantics(mergeDescendants = true) {}.padding(16.dp, 14.dp)) {
         Text(label, style = Type.Small)
         FitText(value, Type.Title)

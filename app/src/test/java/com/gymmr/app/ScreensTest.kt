@@ -70,6 +70,7 @@ import com.gymmr.app.training.GymBrain
 import com.gymmr.app.training.LocalSprites
 import com.gymmr.app.training.MakeScreen
 import com.gymmr.app.training.Memory
+import com.gymmr.app.training.ProgressScreen
 import com.gymmr.app.training.Sample
 import com.gymmr.app.training.Session
 import com.gymmr.app.training.SessionScreen
@@ -78,6 +79,7 @@ import com.gymmr.app.training.Today
 import com.gymmr.app.training.Trainer
 import com.gymmr.app.training.TrainingServer
 import com.gymmr.app.training.Trouble
+import com.gymmr.app.training.Turn
 import com.gymmr.app.training.Week
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
@@ -267,6 +269,7 @@ class ScreensTest {
         openHome()
         tap("Treino")
         compose.onNodeWithText("Base forte").assertIsDisplayed()
+        compose.onNodeWithText("Tua evolução").assertExists()
         snap("training")
         compose.onNodeWithText("Costas e bíceps").performScrollTo().performClick()
         compose.onNodeWithText("Sobe 2\u00A0kg.").assertExists()
@@ -603,6 +606,66 @@ class ScreensTest {
         compose.onNodeWithText("Fechou").assertExists()
         assertEquals(End.Done, store.book.logs.last().end)
         assertEquals(1, store.book.unsent.size)
+    }
+
+    @Test
+    fun aWorkoutThatIsOverTakesOneMore() {
+        val over = Sample.session().let { all -> (1..all.totalSets).fold(all) { now, _ -> now.complete(now.current!!.kg, now.current!!.reps, Feel.Good, 0) } }
+        openSession(over, Scene.Dusk, object : GymBrain {
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit): String {
+                floor.apply(floor.changer.add(floor.session, "leg-extension", Turn.Last, 3, 12, 35.0))
+                return "Botei a extensora, três séries de 12 com 35 quilos."
+            }
+        })
+        compose.onNodeWithText("Treino feito.").assertIsDisplayed()
+        snap("session-one-more")
+        tap("Bora mais um exercício")
+        compose.onNodeWithText("Série 1 de 3").assertIsDisplayed()
+        snap("session-extra")
+        tap("Desfazer")
+        compose.onNodeWithText("Treino feito.").assertIsDisplayed()
+    }
+
+    private fun openProgress(book: Book) {
+        Sample.drawStandIns(compose.activity)
+        compose.setContent {
+            CompositionLocalProvider(LocalSprites provides Sprites(File(compose.activity.noBackupFilesDir, "exercises"), null)) {
+                ProgressScreen(book, Catalog.of(compose.activity), Sample.Day) {}
+            }
+        }
+    }
+
+    @Test
+    fun everyExerciseShowsHowItWentUpMonthByMonth() {
+        openProgress(Sample.history())
+        compose.onNodeWithText("Supino reto com barra foi o que mais subiu: +14\u00A0kg desde 17 de nov.").assertIsDisplayed()
+        snap("progress")
+        tap("Supino reto com barra")
+        compose.onNodeWithText("+14\u00A0kg desde 17 de nov.").assertIsDisplayed()
+        snap("progress-exercise")
+        compose.onNodeWithText("Mês a mês").performScrollTo()
+        compose.onNodeWithText("Novembro de 2025").assertExists()
+        compose.onNodeWithText("Cada treino").performScrollTo()
+        compose.onNodeWithText("Ver mais").performScrollTo()
+        snap("progress-months")
+        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+        compose.onNodeWithText("Tua evolução").assertExists()
+    }
+
+    @Test
+    fun withLittleTrainingItSaysWhatIsMissing() {
+        openProgress(Book())
+        compose.onNodeWithText("Depois do primeiro treino", substring = true).assertIsDisplayed()
+        snap("progress-empty")
+    }
+
+    @Test
+    fun oneTimeIsNothingToCompareWith() {
+        openProgress(Sample.history().let { it.copy(logs = it.logs.takeLast(1)) })
+        compose.onNodeWithText("Já guardei tuas primeiras cargas", substring = true).assertIsDisplayed()
+        tap("Agachamento livre")
+        compose.onNodeWithText("Feito uma vez, 9 de mar.", substring = true).assertIsDisplayed()
+        snap("progress-once")
     }
 
     @Test

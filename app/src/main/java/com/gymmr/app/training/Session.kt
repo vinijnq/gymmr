@@ -127,6 +127,13 @@ data class Session(
         return changed(words, blocks.flatMap { if (it.key != block.key) listOf(it) else listOfNotNull(it.closed(), other) }).copy(restUntil = 0)
     }
 
+    /** One more, that the plan did not have, so that it comes at [at] in the list. The rest and the set going on stay as they are. */
+    fun add(id: String, at: Int, sets: Int, reps: Int, kg: Double, rest: Int, words: String): Session {
+        val extra = Block(UUID.randomUUID().toString(), id, sets, reps, kg, lightKg = kg, rest, essential = false, why = "", swaps = emptyList(), planned = Planned(sets, reps, kg))
+        val after = changed(words, blocks.take(at) + extra + blocks.drop(at))
+        return if (after.current?.key == current?.key) after.copy(repsNow = repsNow) else after
+    }
+
     fun drop(gone: List<Block>, words: String) =
         changed(words, blocks.flatMap { one -> if (gone.none { it.key == one.key }) listOf(one) else listOfNotNull(one.closed()) })
 
