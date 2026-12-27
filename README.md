@@ -66,6 +66,8 @@ curl -X POST https://gymmr.vendua.com.br/push/send -H "Authorization: Bearer $PU
   -H "Content-Type: application/json" -d '{"title":"gymmr","body":"Bora treinar"}'
 ```
 
+**Testar o push:** no build de debug, o fim da aba Hoje tem o botão "Testar push em 30 segundos". Toca, fecha o app e espera. Quem conta os 30 segundos é o servidor (`POST /v1/push/test`), então vale como push de verdade. Vai só pro celular que tocou, um de cada vez. O Firebase confere o pedido na hora, sem entregar, e o botão diz o que tá no caminho: push desligado no servidor, servidor sem a rota (falta o redeploy), celular sem registro, notificação bloqueada ou recusa do Firebase. O envio, 30 segundos depois, sai no log como `push test sent`. Se o servidor reiniciar nesse meio, o teste se perde.
+
 ## Releases
 
 Cada push na `main` que mexe no app publica uma release com o APK (`v0.1.N`). Como o repositório é público, a release também é: nada de chave dentro do APK.
