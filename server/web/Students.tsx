@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { Footer } from "./App";
 import { Phone, type Shot } from "./Phone";
-import { accent, colors } from "./theme";
+import { CLOSED, STRIP } from "./strip";
 
 const steps: { shot: Shot; alt: string; title: string; text: string }[] = [
   {
@@ -46,6 +47,7 @@ export function Students({ header }: { header: ReactNode }) {
   }, []);
   return (
     <>
+      <Strip />
       <main>
         <section className="hero">
           <div className="place" aria-hidden="true">
@@ -67,7 +69,6 @@ export function Students({ header }: { header: ReactNode }) {
             <Phone shot="today" alt="Treino de hoje no gymmr, perna completa, com a carga de cada exercício" eager />
           </figure>
         </section>
-        <Owners />
         <section className="month">
           <h2>Antes do primeiro treino, ele te conhece</h2>
           <div>
@@ -139,39 +140,30 @@ export function Students({ header }: { header: ReactNode }) {
   );
 }
 
-/** Calls whoever has a gym. The equipment goes through the colors once, since any gym can have its own. */
-function Owners() {
-  const [turn, setTurn] = useState(0);
-  const banner = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let clock: ReturnType<typeof setInterval> | undefined;
-    const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry!.isIntersecting) return;
-        seen.disconnect();
-        clock = setInterval(() => setTurn((now) => (now + 1 < colors.length ? now + 1 : (clearInterval(clock), 0))), 1500);
-      },
-      { threshold: 0.5 },
-    );
-    seen.observe(banner.current!);
-    return () => {
-      seen.disconnect();
-      clearInterval(clock);
-    };
-  }, []);
+/** One line above everything, for whoever has a gym. Once closed, it stays closed in this browser. */
+function Strip() {
   return (
-    <a ref={banner} className="tour-room owners" href="/academias" style={accent(colors[turn]![1])}>
-      <span className="whole-room">
-        <img src="/assets/sala.webp" alt="" width="2000" height="1000" loading="lazy" />
-        <i className="tint" style={{ maskImage: "url(/assets/sala-tint.webp)" }} />
-      </span>
-      <span className="invite">
-        <strong>Essa academia é sua?</strong>
-        <span className="offer">O app pode ter o nome e a cor dela.</span>
-        <span className="button">Conhecer o gymmr para academias</span>
-      </span>
-    </a>
+    <aside className="strip" aria-label="Para donos de academia">
+      <a href="/academias">
+        Você é dono de academia?
+        <span>
+          Conheça<i> o gymmr para academias</i>
+        </span>
+      </a>
+      <button
+        aria-label="Fechar aviso"
+        onClick={() => {
+          document.documentElement.classList.add(CLOSED);
+          try {
+            localStorage.setItem(STRIP, "1");
+          } catch {
+            /* It comes back on the next visit. */
+          }
+        }}
+      >
+        <X aria-hidden="true" />
+      </button>
+    </aside>
   );
 }
 

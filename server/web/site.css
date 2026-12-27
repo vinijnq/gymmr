@@ -379,6 +379,63 @@ a.tour {
   background: #ffffff22;
 }
 
+/* ---- the strip above the first page ---- */
+
+.site.index {
+  --strip: 44px;
+  --least: 560px;
+}
+.no-strip .site.index {
+  --strip: 0px;
+}
+.strip {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: var(--strip);
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+}
+.no-strip .strip {
+  display: none;
+}
+.strip a {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding-inline: 44px;
+  font-size: 0.95rem;
+  font-weight: 520;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.strip span {
+  font-weight: 620;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+.strip i {
+  font-style: normal;
+}
+.strip button {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.strip svg {
+  width: 18px;
+  height: 18px;
+}
+.strip :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+
 /* ---- the first screen ---- */
 
 .hero {
@@ -387,7 +444,7 @@ a.tour {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto 1fr;
-  height: max(680px, min(100svh, 66vw));
+  height: max(var(--least, 680px), 100svh - var(--strip, 0px));
   overflow: hidden;
 }
 .hero .top {
@@ -403,7 +460,7 @@ a.tour {
 .place > * {
   position: absolute;
   inset: auto auto -4% 50%;
-  width: max(105%, 1.68 * max(680px, min(100svh, 66vw)));
+  width: max(105%, 1.68 * max(680px, 100svh));
   height: auto;
   aspect-ratio: 1.6;
   translate: -50%;
@@ -533,11 +590,12 @@ a.tour {
   display: none;
 }
 .hero figure {
-  --phone: clamp(270px, min(24vw, 43vh), 420px);
+  /* All of the phone, with some room above and below it. */
+  --phone: clamp(230px, min(27vw, (100svh - var(--strip, 0px) - 124px) / 2.17), 480px);
   position: relative;
-  align-self: start;
+  align-self: center;
   width: var(--phone);
-  margin: clamp(0px, 1.5vh, 24px) clamp(40px, 11.5vw, 230px) 0 0;
+  margin: 0 clamp(40px, 11.5vw, 230px) 28px 0;
 }
 .hero figure::before {
   content: "";
@@ -549,19 +607,35 @@ a.tour {
 }
 .act p {
   max-width: 23em;
+  text-wrap: balance;
   font-size: 0.92rem;
   line-height: 1.4;
   color: #3f4246;
 }
+@media (max-width: 599px) {
+  .strip a {
+    padding-inline: 12px 48px;
+  }
+  .strip i {
+    display: none;
+  }
+}
 @media (max-width: 899px) {
   .hero {
-    display: block;
+    display: flex;
+    flex-direction: column;
     height: auto;
+    min-height: 100svh;
+  }
+  /* The first page fits in the screen, and the phone comes up from its bottom edge. */
+  .index .hero {
+    height: max(520px, 100svh - var(--strip, 0px));
+    min-height: 0;
   }
   .place > * {
-    inset: auto auto 0 0;
-    width: 1000px;
-    translate: -560px;
+    inset: auto auto 0 50%;
+    width: max(1000px, 205vw);
+    translate: -75.5%;
   }
   .place {
     background: var(--plaster);
@@ -599,10 +673,15 @@ a.tour {
     width: 44px;
   }
   .hero figure {
-    --phone: min(66vw, 280px);
-    height: 118vw;
-    max-height: 520px;
-    margin: 2.2rem auto 0;
+    --phone: clamp(230px, min(66vw, 38svh), 400px);
+    flex: 1 0 min(118vw, 520px);
+    align-self: center;
+    margin: 2.2rem 0 0;
+  }
+  .index .hero figure {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-top: clamp(1rem, 3svh, 2.2rem);
   }
   .act {
     flex-direction: column;
@@ -1298,39 +1377,13 @@ details p {
   margin-right: clamp(0px, 8vw, 160px);
 }
 
-/* The first page lets the banner for gyms show at the bottom of the screen. */
-.index .hero {
-  height: max(640px, min(100svh - 144px, 64vw));
-}
-.index .place > * {
-  width: max(105%, 1.68 * max(640px, min(100svh - 144px, 64vw)));
-}
-.index .hero figure {
-  --phone: clamp(260px, min(23vw, 35svh), 400px);
-}
 .index .pitch h1 {
   font-size: clamp(2.4rem, 5.4vw, 6.6rem);
 }
 .index .act p {
   max-width: 17em;
 }
-.owners .tint {
-  transition-duration: 0.9s;
-}
-.owners .invite {
-  gap: 0;
-  padding-top: clamp(24px, 2.6vw, 50px);
-}
-.owners .invite strong {
-  max-width: none;
-  font-size: clamp(2.5rem, 5.6vw, 6.6rem);
-  color: #232527;
-  text-shadow: 0.04em 0.04em 0.05em #1415164d;
-}
-.owners .offer {
-  margin: 0.8rem 0 1.3rem;
-  font-size: 1.16rem;
-}
+
 @media (max-width: 899px) {
   .heavy,
   .price,
@@ -1414,41 +1467,25 @@ details p {
     margin: -38px 0 0 calc(50vw - 420px);
     clip-path: inset(38px 0 0);
   }
-  .index .hero {
-    height: auto;
-  }
   .index .pitch h1 {
-    font-size: clamp(2.6rem, 12.6vw, 4rem);
+    font-size: clamp(2.2rem, min(11.8vw, 6.6svh), 4rem);
   }
+  .index .act p {
+    max-width: none;
+  }
+  .index .act {
+    max-width: 440px;
+  }
+  /* On a low screen the equipment goes down, away from the words. */
   .index .place > * {
-    width: 1000px;
+    bottom: min(0px, 100svh - 880px);
   }
-  .index .hero figure {
-    --phone: min(66vw, 280px);
-    height: 96vw;
+  /* The strip already calls the owner of a gym. */
+  html:not(.no-strip) .index .tour {
+    display: none;
   }
-  /* The banner keeps its words on the wall, and shows the middle of the room. */
-  .owners {
-    display: block;
-    height: 560px;
-  }
-  .owners .whole-room {
-    position: absolute;
-    bottom: -84px;
-    left: 50%;
-    width: 1400px;
-    margin: 0;
-    clip-path: none;
-    translate: -50%;
-  }
-  .owners .invite {
-    position: absolute;
-    justify-items: center;
-    padding-block: 2.4rem 0;
-    text-align: center;
-  }
-  .owners .invite strong {
-    max-width: 7em;
+  html:not(.no-strip) .index .sign-in {
+    margin-left: auto;
   }
   .steps {
     display: block;

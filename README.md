@@ -152,7 +152,7 @@ O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter
 
 O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página de quem treina abre em `/`, a das academias em `/academias` e a sala em `/sala`. Os endereços antigos continuam valendo: `/alunos` leva pra `/`, `/guia` pra `/sala`, e um link com o nome de uma academia em `/` pra `/academias`. O login do aplicativo continua separado, em `/v1`.
 
-- **`/`** é a página de quem treina e quer o app direto com a gente. Logo depois do topo, um banner chama o dono de academia.
+- **`/`** é a página de quem treina e quer o app direto com a gente. Uma faixa fina acima do cabeçalho chama o dono de academia, e quem fecha não vê de novo.
 - **`/academias`** é a página para donos de academia. O nome e a cor escolhidos ali mudam a prévia do app e o estofado dos aparelhos nas fotos. "Copiar link com esse nome" gera um endereço como `/academias?academia=CT%20Leão&cor=1f56b3`, que já abre com a cara daquela academia. As telas são prints de verdade do app (`app/src/test/screenshots`), menos a do topo, que é uma prévia, porque a versão com marca própria ainda não existe.
 - **`/sala`** monta a sala com os 14 aparelhos, na foto ou na lista. Ela lê o mesmo `catalog/exercises.json` do app e só conta exercício que tem tudo o que precisa ali. Embaixo ficam o preço e as perguntas do dono.
 
