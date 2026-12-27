@@ -1,34 +1,33 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Footer } from "./App";
-import { Phone, type Shot } from "./Phone";
+import { ProgressScreen } from "./phone/Growth";
+import { Phone } from "./phone/Phone";
+import { Setup } from "./phone/Setup";
+import { AppScreens } from "./phone/Tabs";
 import { CLOSED, STRIP } from "./strip";
 
-const steps: { shot: Shot; alt: string; title: string; text: string }[] = [
+/** Each phone shows what the words next to it say, and answers when it is touched. */
+const steps: { title: string; text: string; label: string; screen: ReactNode }[] = [
   {
-    shot: "training", alt: "O mês no gymmr, com quatro semanas e o treino de cada dia",
     title: "Quatro semanas, nos dias que tu pode",
     text: "Teu tempo, teus aparelhos e o que tu odeia entram na conta. Toda semana ele olha o que tu fez e ajeita a próxima.",
+    label: "O mês de treino no gymmr, semana por semana", screen: <AppScreens tab="Treino" />,
   },
   {
-    shot: "session-coach", alt: "O coach baixou o agachamento de 80 para 72 kg e aumentou o descanso",
     title: "Pesou? Fala que ele muda",
     text: "Escreve ou manda voz no meio da série. Ele mexe na carga e no descanso, e tu desfaz se não curtir.",
+    label: "Um treino no gymmr, com o coach", screen: <AppScreens going hint="talk" />,
   },
   {
-    shot: "food", alt: "Diário de comida do gymmr, com as calorias que sobram no dia",
-    title: "Comeu? Tira uma foto",
-    text: "Ou conta o que foi. As calorias saem da tabela brasileira de alimentos, e tu corrige a porção.",
+    title: "Comeu? Conta ou tira uma foto",
+    text: "As calorias saem da tabela brasileira de alimentos, e tu corrige a porção se ele errar.",
+    label: "O diário de comida do gymmr", screen: <AppScreens tab="Dieta" />,
   },
   {
-    shot: "training-review", alt: "Resumo do mês no gymmr, com o corpo pintado pelos músculos que ficaram mais fortes",
-    title: "No fim do mês, tu vê o que subiu",
-    text: "Músculo por músculo, o que ficou mais forte e o que parou. O próximo mês sai daí.",
-  },
-  {
-    shot: "week-zero", alt: "Semana 0 no gymmr, com adaptação e medidas",
-    title: "Tá começando? Tem a semana zero",
-    text: "Pra anotar teu peso, conhecer a academia e pegar o jeito. Os treinos dela são opcionais.",
+    title: "Cada quilo que sobe fica anotado",
+    text: "Tu abre o exercício e vê a carga treino por treino. No fim do mês, ele resume o que cada músculo ganhou.",
+    label: "A evolução de cada exercício no gymmr", screen: <ProgressScreen />,
   },
 ];
 
@@ -66,7 +65,9 @@ export function Students({ header }: { header: ReactNode }) {
             </div>
           </div>
           <figure>
-            <Phone shot="today" alt="Treino de hoje no gymmr, perna completa, com a carga de cada exercício" eager />
+            <Phone label="O gymmr, pra mexer: treino, mês e dieta" eager>
+              <AppScreens />
+            </Phone>
           </figure>
         </section>
         <section className="month">
@@ -75,39 +76,45 @@ export function Students({ header }: { header: ReactNode }) {
             <article>
               <h3>Tua semana</h3>
               <p>Tu marca os dias que dá, os que talvez dê e quantas vezes quer treinar. O mês se encaixa nisso.</p>
-              <Phone shot="week" alt="O gymmr pergunta como é a semana, dia por dia, e quantos treinos cabem nela" />
+              <Phone label="Tua semana no gymmr">
+                <Setup from="week" />
+              </Phone>
             </article>
             <article>
               <h3>Teu corpo</h3>
               <p>Tu toca onde dói e conta quando. O treino já nasce desviando do que machuca.</p>
-              <Phone shot="pain" alt="O gymmr mostra o corpo pra marcar onde dói, aqui com joelho e ombro direitos" />
+              <Phone label="Onde dói, no gymmr">
+                <Setup from="pain" />
+              </Phone>
             </article>
             <article>
               <h3>Tua academia</h3>
               <p>Tu diz o que tem lá, e só entra exercício que dá pra fazer com aqueles aparelhos.</p>
-              <Phone shot="gym-list" alt="Lista de aparelhos no gymmr, pra marcar o que a academia tem" />
+              <Phone label="Os aparelhos da academia no gymmr">
+                <Setup from="gym" />
+              </Phone>
             </article>
           </div>
         </section>
         <section className="steps">
           <div ref={list}>
-            {steps.map(({ shot, alt, title, text }, i) => (
-              <article key={shot} data-step={i} data-now={i === at}>
+            {steps.map(({ title, text, label, screen }, i) => (
+              <article key={title} data-step={i} data-now={i === at}>
                 <h2>{title}</h2>
                 <p>{text}</p>
-                <Phone shot={shot} alt={alt} />
+                <Phone label={label}>{screen}</Phone>
               </article>
             ))}
           </div>
-          {/* On a wide screen one phone stays and changes its screen. The pictures are the ones described above. */}
-          <figure aria-hidden="true">
-            <div className="phone">
-              <div className="screen">
-                {steps.map(({ shot }, i) => (
-                  <img key={shot} src={`/assets/${shot}.webp`} width="720" height="1562" alt="" loading="lazy" data-now={i === at} />
-                ))}
-              </div>
-            </div>
+          {/* On a wide screen one phone stays and changes its screen. On a small one each has its own, above. */}
+          <figure>
+            <Phone label={steps[at]!.label}>
+              {steps.map(({ title, screen }, i) => (
+                <div key={title} data-shown={i === at}>
+                  {screen}
+                </div>
+              ))}
+            </Phone>
           </figure>
         </section>
         <section className="join">

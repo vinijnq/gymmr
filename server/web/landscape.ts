@@ -78,7 +78,8 @@ export type Actor = "athlete" | "dog" | null;
 /** @param sun how high the sun stands, from 0 to 1. @param pose of whoever is in the picture, from 0 to 1. */
 export type PaintLandscape = (pen: Pen, frame: number, sun: number, pose: number, keep?: (x: number, y: number) => boolean) => void;
 
-export function landscape(scene: Scene, w: number, h: number, actor: Actor, propAt = 0.73): PaintLandscape {
+/** @param ceiling what the sun stays under, in squares, for whatever lies on top of the sky. */
+export function landscape(scene: Scene, w: number, h: number, actor: Actor, propAt = 0.73, ceiling = 0): PaintLandscape {
   const horizon = Math.round(h * (scene.water ? 0.66 : 0.74));
   const sunRadius = Math.max(4, Math.min(w * 0.105, h * 0.17));
   const mirrored = scene.sunX > 0.5;
@@ -252,7 +253,7 @@ export function landscape(scene: Scene, w: number, h: number, actor: Actor, prop
   const stage = performer(scene, w, h, propX, dogX, floor, unit, sunSide);
   return (pen, frame, sun, pose, keep) => {
     const ridge = hills[0]!.top[Math.trunc(sunX)]!;
-    const sunY = lerp(ridge, Math.min(ridge - sunRadius * 0.4, Math.max(sunRadius * 1.6, h * 0.24)), sun);
+    const sunY = lerp(ridge, Math.min(ridge - sunRadius * 0.4, Math.max(sunRadius * 1.6, h * 0.24, ceiling + sunRadius)), sun);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         if (keep && !keep(x, y)) continue;
@@ -386,7 +387,7 @@ function performer(scene: Scene, w: number, h: number, propX: number, dogX: numb
       if (scene.prop === "bars") pullUp(pose);
       if (scene.prop === "rack") squat(pose);
     } else if (scene.prop === "bench") barEnd(15.8, 23.4);
-    if (actor === "dog" || scene.prop === "palms" || scene.prop === "hammock") {
+    if (actor === "dog" || (actor && (scene.prop === "palms" || scene.prop === "hammock"))) {
       origin = dogX;
       facing = -sunSide;
       dog(Math.sin(pose * Math.PI * 4) * 0.8);
