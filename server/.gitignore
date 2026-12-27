@@ -3,3 +3,4 @@ node_modules/
 data/
 sprites/
 __pycache__/
+dist/

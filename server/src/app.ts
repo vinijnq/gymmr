@@ -17,6 +17,7 @@ import { Sessions } from "./session";
 import { secondsOf, transcribe } from "./speech";
 import { Store } from "./store";
 import { sprites, training } from "./training";
+import { website } from "./website";
 import { VOICE_NAMES } from "./voices";
 
 /** OpenRouter takes up to 25 MB, and the recording grows by a third on the way there. */
@@ -107,6 +108,7 @@ export function createApp(
     await next();
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
+  app.route("/", website(store));
   app.use(bodyLimit({ maxSize: 100 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));

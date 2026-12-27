@@ -148,6 +148,20 @@ Pra testar com o celular, configura `server.url` com o endereço HTTPS do servid
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
+### Site do gymmr
+
+O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página das academias abre em `/`, a sala em `/sala` e a dos alunos em `/alunos`. O endereço antigo `/guia` leva pra `/sala`. O login do aplicativo continua separado, em `/v1`.
+
+- **`/`** é a página para donos de academia. O nome e a cor escolhidos ali mudam a prévia do app e o estofado dos aparelhos nas fotos. "Copiar link com esse nome" gera um endereço como `/?academia=CT%20Leão&cor=1f56b3`, que já abre com a cara daquela academia. As telas são prints de verdade do app (`app/src/test/screenshots`), menos a do topo, que é uma prévia, porque a versão com marca própria ainda não existe.
+- **`/sala`** monta a sala com os 14 aparelhos, na foto ou na lista. Ela lê o mesmo `catalog/exercises.json` do app e só conta exercício que tem tudo o que precisa ali. Embaixo ficam o preço e as perguntas do dono.
+- **`/alunos`** é a página para quem quer o app por conta própria.
+
+As fotos da academia são feitas no Blender com os aparelhos do app, em `art/site`. Cada aparelho é uma camada, com a sombra e o estofado separados, e as posições ficam em `web/layers.json`. A paisagem da prévia vem do app (`PixelScene.kt` e `Stage.kt`) em `web/landscape.ts`. A letra é a Mona Sans só com os caracteres daqui, com outro nome porque a licença pede.
+
+Para rodar localmente, use `bun install --frozen-lockfile` e `bun run dev` em `server/`, com o ambiente do servidor configurado. Depois de editar a interface, rode `bun run build` para atualizar `dist/`. O simulador em `web/rate.ts` dá um desconto maior nas primeiras matrículas. Entre 1 e 149 alunos, o preço em reais por pessoa é `5 + 5 × ((150 − alunos) / 149)²`, arredondado em centavos, com mínimo de R$ 5,01. A partir de 150 alunos, o preço fica em R$ 5. O total mensal é o preço individual arredondado vezes o número de alunos.
+
+O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O nome, a cor e a logo da prévia ficam no navegador. Para consultar os pedidos, rode `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não libera o login automaticamente.
+
 ### Voz
 
 São seis vozes brasileiras, em `server/src/voices.ts`: Larissa, Lívia, Juliana, Enzo, Leandro e Davi. Cada uma tem a da Inworld e a do Fish que entra na reserva. A pessoa ouve e escolhe no cadastro, e troca depois em "Voz do treinador", no menu da conta.

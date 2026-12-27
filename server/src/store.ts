@@ -30,6 +30,14 @@ export class Store {
     this.db.run(`CREATE TABLE IF NOT EXISTS weight (person TEXT NOT NULL, day TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (person, day))`);
     this.db.run(`CREATE TABLE IF NOT EXISTS meal (person TEXT NOT NULL, id TEXT NOT NULL, day TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, id))`);
     this.db.run(`CREATE TABLE IF NOT EXISTS diet (person TEXT PRIMARY KEY, body TEXT NOT NULL)`);
+    this.db.run(`CREATE TABLE IF NOT EXISTS contact (
+      email TEXT NOT NULL, audience TEXT NOT NULL, name TEXT NOT NULL, gym TEXT, created TEXT NOT NULL,
+      PRIMARY KEY (email, audience))`);
+  }
+
+  saveContact(audience: string, name: string, email: string, gym: string | null) {
+    this.db.query("INSERT OR IGNORE INTO contact (email, audience, name, gym, created) VALUES (?, ?, ?, ?, ?)")
+      .run(email, audience, name, gym, new Date().toISOString());
   }
 
   athlete(person: string): Athlete | null {
