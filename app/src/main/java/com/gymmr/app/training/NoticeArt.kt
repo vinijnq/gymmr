@@ -44,8 +44,12 @@ class NoticeArt(private val context: Context, private val scene: Scene, private 
         words(R.id.notice_title, board.title, 15f, 18f)
         words(R.id.notice_text, board.brief, 13f, 16f)
         clock(board.until, 24f, 28f)
-        val height = if (framed) 48f else 64f
-        setImageViewBitmap(R.id.notice_scene, picture(dp(if (board.until > 0) 52f else 68f), dp(height), melting = true))
+        val timed = board.until > 0
+        val scene = if (timed) 52f else 68f
+        val words = dp(config.smallestScreenWidthDp - (if (framed) 132f else 16f) - scene - 20) - if (timed) width("00:00", 24f, 28f) + dp(12f) else 0
+        // The words come first where there is only room for them.
+        if (words < width("Descanso", 15f, 18f)) setViewVisibility(R.id.notice_scene, View.GONE)
+        else setImageViewBitmap(R.id.notice_scene, picture(dp(scene), dp(if (framed) 48f else 64f), melting = true))
     }
 
     /** Open, with a button for each of [presses]. */
@@ -64,14 +68,17 @@ class NoticeArt(private val context: Context, private val scene: Scene, private 
             setViewVisibility(R.id.notice_dots, View.VISIBLE)
             setImageViewBitmap(R.id.notice_dots, dots(board.done, board.sets))
         }
-        presses.forEach { (move, press) -> addView(R.id.notice_buttons, button(move, press)) }
+        val labels = presses.keys.filter { it != Move.Undo }
+        val room = dp(wide - 24 - 8 * (presses.size - 1) - 12 * labels.size - if (Move.Undo in presses) 48 else 0)
+        val squeeze = (room / labels.sumOf { width(it.label, 14f, 16f) }.coerceAtLeast(1).toFloat()).coerceAtMost(1f)
+        presses.forEach { (move, press) -> addView(R.id.notice_buttons, button(move, press, squeeze)) }
         setViewVisibility(R.id.notice_buttons, if (presses.isEmpty()) View.GONE else View.VISIBLE)
 
         // The scene gets what the words leave of the little there is.
         val text = maxOf(size(title, title * MOST) * LINE * lines(board.name, title) + size(14f, 14f * MOST) * LINE * lines(board.aim, 14f) + dp(2f), if (timed) size(CLOCK, CLOCK_MOST) * LINE else 0f)
         val left = dp(TALLEST) - dp(8f + 3 + 12) - size(13f, 13f * MOST) * LINE - text - if (presses.isEmpty()) 0 else dp(58f)
         val tall = left.coerceAtMost(dp(84f).toFloat()).toInt()
-        if (tall < dp(28f)) setViewVisibility(R.id.notice_scene, View.GONE) else setImageViewBitmap(R.id.notice_scene, picture(dp(wide), tall, melting = false))
+        if (tall < dp(28f)) setViewVisibility(R.id.notice_scene, View.GONE) else setImageViewBitmap(R.id.notice_scene, picture(dp(wide + 40), tall, melting = false))
     }
 
     private fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
@@ -79,10 +86,13 @@ class NoticeArt(private val context: Context, private val scene: Scene, private 
         else setInt(R.id.notice_card, "setBackgroundColor", ground)
     }
 
-    private fun button(move: Move, press: PendingIntent) = when (move) {
+    private fun button(move: Move, press: PendingIntent, squeeze: Float) = when (move) {
         Move.Undo -> RemoteViews(context.packageName, R.layout.notice_undo).apply { setContentDescription(R.id.notice_press, move.label) }
         else -> RemoteViews(context.packageName, if (move == Move.Ready || move == Move.Start) R.layout.notice_button_main else R.layout.notice_button)
-            .apply { words(R.id.notice_press, move.label, 14f, 16f) }
+            .apply {
+                words(R.id.notice_press, move.label, 14f, 16f)
+                setTextViewTextSize(R.id.notice_press, TypedValue.COMPLEX_UNIT_PX, size(14f, 16f) * squeeze)
+            }
     }.apply { setOnClickPendingIntent(R.id.notice_press, press) }
 
     private fun RemoteViews.words(id: Int, words: String, sp: Float, most: Float, color: Int? = null) {

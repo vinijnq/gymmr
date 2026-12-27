@@ -113,7 +113,7 @@ class WorkoutService : Service() {
         val presses = board.moves.associateWith { press(it, session?.doneSets ?: 0) }
         val art = NoticeArt(this, scene, session?.sun ?: 0f)
         return Notification.Builder(this, Notices.WORKOUT)
-            .setSmallIcon(R.drawable.ic_mark)
+            .setSmallIcon(R.drawable.ic_notice)
             .setContentTitle(board.title)
             .setContentText(board.text)
             .setCustomContentView(art.small(board))

@@ -67,6 +67,6 @@
             android:value="push" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_mark" />
+            android:resource="@drawable/ic_notice" />
     </application>
 </manifest>

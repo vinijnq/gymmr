@@ -53,7 +53,7 @@ object Notices {
         if (!allowed(context)) return
         createChannels(context)
         val notification = Notification.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_mark)
+            .setSmallIcon(R.drawable.ic_notice)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(open(context))
@@ -73,7 +73,7 @@ object Notices {
     fun ring(context: Context, title: String, body: String, small: RemoteViews, big: RemoteViews) {
         createChannels(context)
         val notification = Notification.Builder(context, REST)
-            .setSmallIcon(R.drawable.ic_mark)
+            .setSmallIcon(R.drawable.ic_notice)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(open(context))

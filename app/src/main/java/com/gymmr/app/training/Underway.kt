@@ -94,10 +94,9 @@ class Underway private constructor(context: Context, private val store: AthleteS
             app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(Notices.Buzz, -1))
             return
         }
-        val (title, body) = session.call(coach.catalog)
-        val board = session.board(coach.catalog, clock()).copy(brief = body, kicker = title, moves = emptyList())
+        val board = session.ringing(coach.catalog, clock())
         val art = NoticeArt(app, scene, session.sun)
-        Notices.ring(app, title, body, art.small(board.copy(title = title)), art.big(board))
+        Notices.ring(app, board.title, board.text, art.small(board), art.big(board))
         // The voice comes after the sound, and not on top of it.
         delay(RING_MILLIS)
     }

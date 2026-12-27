@@ -41,12 +41,11 @@ fun Session.board(catalog: Catalog, now: Long): Board {
     val exercise = catalog[block.id] ?: return Board(title, "Toca aqui pra continuar.")
     val set = "série ${block.done.size + 1} de ${block.sets}"
     val aim = aim(exercise, block)
-    val load = if (exercise.load == Load.Body || block.kg == 0.0) "" else " com ${kilos(block.kg)}"
-    val few = exercise.count(repsNow ?: block.reps) + if (exercise.cardio || exercise.timed || load.isNotEmpty()) load else " repetições"
+    val few = few(exercise, block)
     val board = when {
         restUntil > now -> Board(
             "Descanso", "Depois: ${exercise.name}, ${if (exercise.cardio) "" else "$set, "}$aim.", restUntil, listOf(Move.Ready, Move.More, Move.Undo),
-            brief = "Depois: ${exercise.name}", kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = few,
+            brief = exercise.name, kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = few,
         )
         !exercise.cardio -> set.replaceFirstChar(Char::uppercase).let {
             Board(exercise.name, "$it, $aim. Fez? Toca como foi.", moves = Feels, brief = "$it, $few", kicker = it, aim = "$few. Fez? Toca como foi.")
@@ -67,6 +66,23 @@ fun Session.call(catalog: Catalog): Pair<String, String> {
         exercise.cardio -> "Bora, ${exercise.name}" to aim(exercise, block)
         else -> "Bora, série ${block.done.size + 1} de ${block.sets}" to "${exercise.name}, ${aim(exercise, block)}"
     }
+}
+
+/** What shows when the time is up, with the words of [call]. The buttons are on the notification that stays. */
+fun Session.ringing(catalog: Catalog, now: Long): Board {
+    val (title, body) = call(catalog)
+    val exercise = current?.let { catalog[it.id] }
+    val aim = current?.takeIf { since == null }?.let { block -> exercise?.let { few(it, block) } }
+    return board(catalog, now).copy(
+        title = title, text = body, moves = emptyList(), kicker = title,
+        brief = if (aim != null && exercise != null) "$aim, ${exercise.name}" else body, aim = aim ?: "Diz como foi.",
+    )
+}
+
+/** "8 com 62 kg", for where there is little room. */
+private fun Session.few(exercise: Exercise, block: Block): String {
+    val reps = repsNow ?: block.reps
+    return if (exercise.load == Load.Body || block.kg == 0.0) exercise.spelled(reps) else "${exercise.count(reps)} com ${kilos(block.kg)}"
 }
 
 /** "8 repetições com 62 kg" */

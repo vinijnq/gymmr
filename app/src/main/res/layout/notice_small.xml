@@ -7,7 +7,6 @@
     android:layout_height="wrap_content"
     android:background="@drawable/notice_card"
     android:clipToOutline="true"
-    android:foreground="@drawable/notice_edge"
     android:minHeight="48dp"
     tools:targetApi="31">
 

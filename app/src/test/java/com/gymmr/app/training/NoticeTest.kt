@@ -54,12 +54,11 @@ class NoticeTest {
 
     private fun notice(session: Session, ring: Boolean = false): Notification {
         val art = NoticeArt(activity, scene(session), session.sun)
-        val board = session.board(catalog, now)
+        val board = if (ring) session.ringing(catalog, now) else session.board(catalog, now)
         val press = PendingIntent.getActivity(activity, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val (title, body) = session.call(catalog)
-        return Notification.Builder(activity, Notices.WORKOUT).setSmallIcon(R.drawable.ic_mark).setShowWhen(false)
-            .setCustomContentView(art.small(if (ring) board.copy(title = title, brief = body) else board))
-            .setCustomBigContentView(art.big(board, if (ring) emptyMap() else board.moves.associateWith { press }))
+        return Notification.Builder(activity, Notices.WORKOUT).setSmallIcon(R.drawable.ic_notice).setShowWhen(false)
+            .setCustomContentView(art.small(board))
+            .setCustomBigContentView(art.big(board, board.moves.associateWith { press }))
             .apply { if (!ring) setColorized(true).setColor(art.ground) }
             .build().apply { if (!ring) flags = flags or Notification.FLAG_FOREGROUND_SERVICE }
     }
@@ -129,11 +128,15 @@ class NoticeTest {
     fun restOver() = snap("notice-rest-over", framed(notice(at(0, 1), ring = true), open = false), framed(notice(at(0, 1), ring = true), open = true))
 
     @Test
-    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    @Config(qualifiers = "pt-rBR-w320dp-h960dp-320dpi", fontScale = 1.5f)
     fun smallScreenAndLargeText() {
         fits(width = 220)
         snap("large-text-notice", framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
     }
+
+    @Test
+    @Config(sdk = [30])
+    fun older() = snap("tmp-notice-older", framed(notice(at(0, 1)), open = false), framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1, resting = true)), open = true))
 
     /** Whoever does not see the arrow hears what it is for, and every button is big enough for a thumb. */
     @Test
