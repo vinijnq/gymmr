@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -78,6 +79,8 @@ import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import java.io.File
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -179,8 +182,8 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
     // Nobody who turned the numbers off is asked for one.
     val withoutNumbers = store.off != null
     LaunchedEffect(withoutNumbers) { if (withoutNumbers) Reminders.Weight.clear(context) }
-    val scene = store.going.session?.workout?.let { id -> store.book.months.firstNotNullOfOrNull { month -> month.weeks.flatMap { it.workouts }.find { it.id == id } } }?.scene(catalog)
-        ?: today?.workout?.scene(catalog) ?: Scene.Sunset
+    val scene = store.going.session?.workout?.let { id -> store.book.months.firstNotNullOfOrNull { month -> month.calendar.flatMap { it.workouts }.find { it.id == id } } }?.scene(catalog)
+        ?: today?.workout?.scene(catalog) ?: if (today?.adapting == true) Scene.Beach else Scene.Sunset
     val home = { page = Page.Home }
     val actions = ReadyActions(
         onMake = { page = Page.Make },
@@ -225,15 +228,18 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
         if (!withoutNumbers) WeightCard(store.pantry.scale, day, food.onWeight, food.onWeigh)
         FoodCard(store, day, onFood)
     }
+    val homeState = rememberSaveableStateHolder()
     when (page) {
-        Page.Home -> HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food) }) { tab, onFood ->
-            when {
-                today == null -> ReadyTab(tab, store.profile, store.gym, account, actions) { rest(onFood) }
-                tab == Tab.Today -> TodayTab(
-                    today, store.going.session, catalog, account,
-                    onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
-                ) { rest(onFood) }
-                else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) })
+        Page.Home -> homeState.SaveableStateProvider(Page.Home) {
+            HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food) }) { tab, onFood ->
+                when {
+                    today == null -> ReadyTab(tab, store.profile, store.gym, account, actions) { rest(onFood) }
+                    tab == Tab.Today -> TodayTab(
+                        today, store.going.session, catalog, account,
+                        onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
+                    ) { rest(onFood) }
+                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) })
+                }
             }
         }
         Page.Workout -> if (store.going.session != null) SessionScreen(store, trainer, ai, scene, online, home) else LaunchedEffect(Unit) { home() }
@@ -279,6 +285,12 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
 @Composable
 private fun rememberDay(): LocalDate {
     var day by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(day) {
+        val now = ZonedDateTime.now()
+        val midnight = day.plusDays(1).atStartOfDay(now.zone)
+        delay((midnight.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()).coerceAtLeast(1))
+        day = LocalDate.now()
+    }
     LifecycleResumeEffect(Unit) {
         day = LocalDate.now()
         onPauseOrDispose {}

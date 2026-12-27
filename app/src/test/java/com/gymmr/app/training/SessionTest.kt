@@ -4,6 +4,7 @@ import com.gymmr.app.athlete.Fields
 import com.gymmr.app.gym.Equipment
 import com.gymmr.app.gym.Has
 import java.io.File
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -218,13 +219,38 @@ class SessionTest {
     }
 
     @Test
+    fun practiceBelongsToWeekZeroAndNeverCountsAsMissedOrAsWeekOne() {
+        val plan = Sample.month()
+        val start = LocalDate.parse(plan.start)
+        val first = plan.weeks.first()
+        val practice = first.workouts.last().copy(id = "practice", day = 5)
+        val zero = Week(0, start.minusWeeks(1).toString(), "Adaptação e medidas", workouts = listOf(practice))
+        val month = plan.copy(number = 1, adaptation = zero)
+        val book = Book(months = listOf(month))
+        val saturday = Today.of(book, start.minusDays(2))!!
+        assertTrue(saturday.isToday(5))
+        assertEquals(practice, saturday.workout)
+        val sunday = Today.of(book, start.minusDays(1))!!
+        assertFalse(sunday.missed(practice))
+        assertNull(sunday.workout)
+        val log = Session.of(practice, saturday.week, saturday.day, 0).did().log(1000)
+        assertEquals(zero.start, log.week)
+        val monday = Today.of(book.with(log), start)!!
+        assertEquals(first, monday.week)
+        assertEquals(first.workouts.first(), monday.workout)
+        assertNull(monday.done(first.workouts.last()))
+        assertEquals(4, month.weekOf(start.plusDays(27))!!.number)
+        assertTrue(month.over(start.plusDays(28)))
+    }
+
+    @Test
     fun theDayPicksTheWorkout() {
         val book = Sample.book()
         fun on(day: Long) = Today.of(book, monday(Sample.Day).plusDays(day))!!
-        assertEquals("Perna completa", on(2).workout.title)
-        assertEquals("Rest days look ahead", 4, on(3).workout.day)
+        assertEquals("Perna completa", on(2).workout!!.title)
+        assertEquals("Rest days look ahead", 4, on(3).workout!!.day)
         val sunday = monday(Sample.Day).plusDays(6)
-        assertEquals("And back once nothing is ahead", "w2-0", Today.of(book.copy(logs = emptyList()), sunday)!!.workout.id)
+        assertEquals("And back once nothing is ahead", "w2-0", Today.of(book.copy(logs = emptyList()), sunday)!!.workout!!.id)
         assertTrue(Today.of(book, Sample.Day.plusWeeks(8))!!.over)
         assertFalse(Today.of(book.copy(months = book.months.take(1)), Sample.Day.minusWeeks(3))!!.started)
         assertNull(Today.of(Book(), Sample.Day))

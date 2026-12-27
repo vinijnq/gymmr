@@ -329,10 +329,25 @@ function weekTool(room: Room, withNote: boolean): Tool {
 
 const abort = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20 * 60_000)]);
 
-/** The Monday a month made today starts on: this week if there is still a day to train, or the next. */
-export function firstMonday(athlete: Athlete, today: string): string {
+/** A first plan needs a full week. A replacement for an active plan can use the days left. */
+export function firstMonday(athlete: Athlete, today: string, firstPlan: boolean): string {
   const monday = mondayOf(today);
+  if (firstPlan) return today === monday ? monday : addDays(monday, 7);
   return trainingDays(athlete).days.some((day) => addDays(monday, day) >= today) ? monday : addDays(monday, 7);
+}
+
+/** Reuse the checked movements and light loads. Even with no days left, there is time for measurements. */
+function adaptation(first: Week, today: string): Week {
+  const start = mondayOf(today);
+  const workouts = first.workouts.filter((one) => addDays(start, one.day) >= today).flatMap((one) => {
+    const items = one.items.filter((item) => item.essential && !exercise(item.id)?.cardio).map((item) => ({
+      ...item, sets: Math.min(2, item.sets), kg: item.lightKg, swaps: [],
+      why: "Testa o movimento com calma e termina com força de sobra.",
+    }));
+    if (!items.length) return [];
+    return [{ ...one, id: randomUUID(), items, minutes: minutesOf(items), why: "Treino leve e opcional pra conhecer os exercícios e testar as cargas." }];
+  });
+  return { number: 0, start, focus: "Adaptação e medidas", workouts };
 }
 
 const spoken = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/-/g, " ");
@@ -431,7 +446,11 @@ export async function makeMonth(ai: Ai, facts: Facts, start: string, onStep: Pro
       { signal: until, effort: "medium", rounds: 5, onThought: look, onInput: look },
     );
   }
-  return { id: randomUUID(), number: (facts.months[0]?.number ?? 0) + 1, start, title: draft.head!.titulo, why: draft.head!.porque, weeks };
+  const number = (facts.months[0]?.number ?? 0) + 1;
+  return {
+    id: randomUUID(), number, start, title: draft.head!.titulo, why: draft.head!.porque, weeks,
+    adaptation: number === 1 && facts.today < start ? adaptation(weeks[0]!, facts.today) : undefined,
+  };
 }
 
 /** Has the AI read the week that ended and set the next one right. */

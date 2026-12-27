@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.food.FoodHistory
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.onboarding.Stage
@@ -54,6 +55,7 @@ class AthleteStore(context: Context, email: String) {
 
     /** Weight, meals and diet. */
     var pantry by Saved("pantry", Pantry.serializer(), shelf) { Pantry() }
+    var foodHistory by Saved("foodHistory", FoodHistory.serializer(), shelf) { FoodHistory() }
 
     /** The server still has to forget this account. Nothing else goes there until it has. */
     var erasing by Saved("erasing", Boolean.serializer()) { false }

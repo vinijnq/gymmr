@@ -1,6 +1,5 @@
 package com.gymmr.app.food
 
-import android.os.Build
 import android.util.Log as Console
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +34,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What went wrong with the food, in words for the person. */
@@ -53,12 +52,15 @@ enum class Hitch(val text: String) {
 }
 
 /** @param mine whether the person said it. @param photo whether a picture went along, which is not kept. */
+@Serializable
 data class Line(val text: String, val mine: Boolean, val photo: Boolean = false)
 
 /** A conversation about food, for as long as the app is open. What came of it is in the [Pantry]. */
-class Table(val skill: Skill) {
-    var lines by mutableStateOf<List<Line>>(emptyList())
+class Table(val skill: Skill, val chat: FoodChat? = null) {
+    var lines by mutableStateOf(chat?.lines.orEmpty())
         internal set
+    var ideasOnly by mutableStateOf(chat?.ideasOnly == true)
+    var draft by mutableStateOf("")
 
     /** What the answer reads so far, or null when none is on its way. */
     var saying by mutableStateOf<String?>(null)
@@ -81,6 +83,7 @@ class Table(val skill: Skill) {
     /** Leaves nothing of what was said. What came of it stays. */
     internal fun clear() {
         lines = emptyList()
+        draft = ""
         saying = null
         doing = null
         hitch = null
@@ -99,7 +102,8 @@ class Table(val skill: Skill) {
  * @param line held by whoever is telling the server something, so that nothing goes there while it is erasing.
  */
 class Kitchen(private val store: AthleteStore, private val server: FoodServer?, private val line: Mutex, private val scope: CoroutineScope) {
-    val log = Table(Skill.Log)
+    val chats = FoodChats(store)
+    val log get() = chats.current(LocalDate.now(), store.off != null)
     val build = Table(Skill.Build)
     val review = Table(Skill.Review)
     val hasServer get() = server != null
@@ -226,15 +230,15 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
 
     // --- Asking the AI ---
 
-    /** @param photo a JPEG in base64. @param about what the AI should know and the person need not see. */
-    fun say(table: Table, text: String, photo: String? = null, about: String = "") {
+    /** @param photo a JPEG in base64, kept only until the request succeeds or is discarded. */
+    fun say(table: Table, text: String, photo: String? = null, ideasOnly: Boolean = table.ideasOnly) {
         val words = text.trim().take(MOST_LETTERS)
-        if (table.thinking || (words.isEmpty() && photo == null)) return
+        if (!store.pantry.agreed || table.thinking || (words.isEmpty() && photo == null)) return
         val mine = Line(words, mine = true, photo = photo != null)
         val before = table.lines.takeLast(MEMORY).dropWhile { !it.mine }.map { Said(if (it.mine) "user" else "assistant", it.text.ifEmpty { PHOTO }) }
-        val said = Said("user", listOf(about, words.ifEmpty { PHOTO }).filter(String::isNotEmpty).joinToString("\n"))
+        val said = Said("user", words.ifEmpty { PHOTO })
         table.lines += mine
-        ask(table, Question(UUID.randomUUID().toString(), table.skill.id, before + said, photo), mine)
+        ask(table, Question(UUID.randomUUID().toString(), table.skill.id, before + said, photo, table.chat?.day, ideasOnly), mine)
     }
 
     /** A new conversation, unless one is still going on. */
@@ -244,6 +248,7 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
 
     /** The same again, which the server knows by its id. */
     fun retry(table: Table) {
+        if (!store.pantry.agreed || table.thinking) return
         val (question, mine) = table.failed ?: return
         table.lines += mine
         ask(table, question, mine)
@@ -259,19 +264,22 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
                 val server = server ?: throw NoServer()
                 // It answers from what the server has, so the weight of this morning has to be there.
                 exchange()
+                if (!store.pantry.agreed || (table.chat != null && table.chat.hidden != (store.off != null))) throw Refused("changed")
                 follow(table, server, question)
                 table.saying?.takeIf(String::isNotBlank)?.let { table.lines += Line(it.trim(), mine = false) }
+                chats.save(table)
                 table.saying = null
                 exchange()
             } catch (e: IOException) {
                 if (table.saying == null) return@launch
                 Console.w(TAG, "The answer did not come: ${e.message}")
                 table.hitch = e.hitch()
-                table.failed = (if (e is Answered) question.again() else question) to mine
+                table.failed = (if (e is Answered) question.copy(id = UUID.randomUUID().toString()) else question) to mine
                 table.lines = table.lines.dropLast(1)
                 table.saying = null
             } finally {
                 table.doing = null
+                if (jobs[table] == coroutineContext[Job]) jobs.remove(table)
             }
         }
     }
@@ -311,13 +319,12 @@ class Kitchen(private val store: AthleteStore, private val server: FoodServer?, 
 
     /** Lets go of everything, for when the person erases their data. */
     fun forget() {
-        jobs.values.forEach { it.cancel() }
+        jobs.values.toList().forEach { it.cancel() }
         jobs.clear()
-        listOf(log, build, review).forEach { it.clear() }
+        chats.clear()
+        listOf(build, review).forEach { it.clear() }
         hitch = null
     }
-
-    private fun Question.again() = Question(UUID.randomUUID().toString(), skill, messages, photo)
 
     /** What to tell somebody whose search went nowhere. */
     private class Looking(text: String) : Exception(text)

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 val ChipShape = RoundedCornerShape(24.dp)
 
 @Composable
-fun Chip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, accent: Color = Colors.White, quiet: Boolean = false) {
+fun Chip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, accent: Color = Colors.White, quiet: Boolean = false, fit: Boolean = false) {
     Box(
         modifier
             .pressable(shape = ChipShape, role = Role.Button, onClick = onClick)
@@ -36,10 +36,11 @@ fun Chip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selec
             .background(if (selected) accent else if (quiet) Color.Transparent else Colors.Card)
             .border(1.dp, if (selected || quiet) Color.Transparent else Colors.Border, ChipShape)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = if (fit) 8.dp else 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.Strong.copy(color = if (selected) Colors.Black else if (quiet) Colors.Gray else Colors.White))
+        val style = Type.Strong.copy(color = if (selected) Colors.Black else if (quiet) Colors.Gray else Colors.White)
+        if (fit) FitText(text, style) else Text(text, style = style)
     }
 }
 

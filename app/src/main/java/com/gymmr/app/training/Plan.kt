@@ -54,9 +54,16 @@ data class Evolution(val muscle: Muscle, val sets: Double, val before: Double, v
 data class Review(val text: String, val done: Int, val planned: Int, val muscles: List<Evolution>)
 
 @Serializable
-data class Month(val id: String, val number: Int, val start: String, val title: String, val why: String, val weeks: List<Week>, val review: Review? = null) {
-    /** The week that [day] is in, or null before it starts and after it is over. */
-    fun weekOf(day: LocalDate): Week? = weeks.getOrNull(Math.floorDiv(ChronoUnit.DAYS.between(LocalDate.parse(start), day), 7L).toInt())
+data class Month(
+    val id: String, val number: Int, val start: String, val title: String, val why: String, val weeks: List<Week>,
+    val review: Review? = null, val adaptation: Week? = null,
+) {
+    /** Week 0 can be empty. It precedes the four training weeks and doesn't move the end of the month. */
+    val calendar get() = listOfNotNull(adaptation) + weeks
+    fun weekOf(day: LocalDate): Week? {
+        val index = Math.floorDiv(ChronoUnit.DAYS.between(LocalDate.parse(start), day), 7L).toInt()
+        return if (index == -1) adaptation else weeks.getOrNull(index)
+    }
     fun over(day: LocalDate) = day >= LocalDate.parse(start).plusWeeks(weeks.size.toLong())
 }
 
