@@ -43,6 +43,7 @@ import com.gymmr.app.coach.Brain
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.Learned
+import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.coach.Checked
 import com.gymmr.app.coach.Notes
 import com.gymmr.app.coach.Person
@@ -371,6 +372,7 @@ class OnboardingTest {
     fun stoppingEarlyDoesNotOfferTheSummary() {
         store.profile = Person.screens()
         store.conversation = store.conversation.copy(accepted = true)
+        store.noticed = NOTICE
         store.stage = Stage.Chat
         brain.turns += Turn("Fechou, a gente segue de onde parou.", stop = true)
         open()
