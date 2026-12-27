@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ask, type ContactRow, count, dateOf, type GymRow, useAsk } from "./api";
-import { Dialog, Loading, Switch } from "./parts";
+import { type AccountRow, ask, type ContactRow, count, dateOf, type GymRow, useAsk } from "./api";
+import { Dialog, Loading, WORTH_SEARCHING } from "./parts";
 
 type Draft = { id?: string; name: string; owner: string };
 
@@ -14,16 +14,7 @@ export function Gyms({ changed }: { changed: () => void }) {
     started = undefined;
     return from;
   });
-  const [turning, setTurning] = useState<GymRow>();
-  const [trouble, setTrouble] = useState(false);
   if (!data) return <Loading failed={failed} again={again} />;
-
-  async function turn(gym: GymRow, app: boolean) {
-    setTurning(undefined);
-    setTrouble(false);
-    await ask(`/admin/gyms/${gym.id}`, "PATCH", { app }).catch(() => setTrouble(true));
-    await again();
-  }
   return (
     <>
       <div className="title">
@@ -32,7 +23,6 @@ export function Gyms({ changed }: { changed: () => void }) {
           Criar academia
         </button>
       </div>
-      {trouble && <p role="alert">Não deu para mudar. Tenta de novo.</p>}
       {data.gyms.length ? (
         <table className="list rows">
           <thead>
@@ -40,7 +30,6 @@ export function Gyms({ changed }: { changed: () => void }) {
               <th>Academia</th>
               <th>Dono</th>
               <th>Alunos</th>
-              <th>App dos alunos</th>
               <th>
                 <span className="hidden">Editar</span>
               </th>
@@ -53,10 +42,7 @@ export function Gyms({ changed }: { changed: () => void }) {
                 <td className="email" data-label="Dono">{gym.owner}</td>
                 <td>
                   {count(gym.students, "aluno", "alunos")}
-                  <small>{count(gym.joined, "já entrou", "já entraram")}</small>
-                </td>
-                <td>
-                  <Switch on={gym.app} label={`App para os alunos de ${gym.name}`} onChange={(on) => (on ? setTurning(gym) : void turn(gym, false))} />
+                  <small>{count(gym.joined, "confirmou", "confirmaram")}</small>
                 </td>
                 <td className="act-on">
                   <button className="link" onClick={() => setDraft(gym)} aria-label={`Editar ${gym.name}`}>
@@ -70,7 +56,6 @@ export function Gyms({ changed }: { changed: () => void }) {
       ) : (
         <p className="empty">Nenhuma academia ainda. Cria a primeira com o nome dela e o e-mail do Google do dono.</p>
       )}
-      <p className="note">Com o app desligado, os alunos entram no site, mas não no app, e não gastam a tua IA.</p>
       {draft && (
         <Edit
           draft={draft}
@@ -80,19 +65,6 @@ export function Gyms({ changed }: { changed: () => void }) {
             changed();
           }}
         />
-      )}
-      {turning && (
-        <Dialog title={`Ligar o app para ${turning.name}?`} close={() => setTurning(undefined)}>
-          <p>
-            {turning.students
-              ? `${count(turning.students, "aluno passa", "alunos passam")} a poder usar o app, e quem o dono cadastrar depois também.`
-              : "Quem o dono cadastrar passa a poder usar o app."}{" "}
-            O que eles usarem de IA sai do teu crédito.
-          </p>
-          <button className="button" onClick={() => void turn(turning, true)}>
-            Ligar o app
-          </button>
-        </Dialog>
       )}
     </>
   );
@@ -123,7 +95,7 @@ function Edit({ draft, close, done }: { draft: Draft; close: () => void; done: (
           E-mail do Google do dono
           <input name="owner" type="email" defaultValue={draft.owner} maxLength={254} autoComplete="off" required />
         </label>
-        <small>{draft.id ? "Se trocar o e-mail, o dono de antes perde o acesso na hora." : "O dono entra com essa conta e cadastra os alunos. O app começa desligado."}</small>
+        <small>{draft.id ? "Se trocar o e-mail, o dono de antes perde o acesso na hora." : "O dono entra com essa conta e cadastra os alunos. Cada aluno cadastrado usa o app sem escolher plano."}</small>
         {state === "failed" && <div role="alert">Não foi. Confere o nome e o e-mail e tenta de novo.</div>}
         <button className="button" disabled={state === "sending"}>
           {draft.id ? "Salvar" : "Criar academia"}
@@ -150,7 +122,7 @@ export function Contacts() {
               <th>Quem é</th>
               <th>Pedido em</th>
               <th>
-                <span className="hidden">Criar academia</span>
+                <span className="hidden">O que fazer</span>
               </th>
             </tr>
           </thead>
@@ -184,6 +156,49 @@ export function Contacts() {
       ) : (
         <p className="empty">Ninguém preencheu o formulário do site ainda.</p>
       )}
+    </>
+  );
+}
+
+/** Everybody who signed up. */
+export function Accounts() {
+  const { data, failed, again } = useAsk<{ accounts: AccountRow[] }>("/admin/accounts");
+  const [find, setFind] = useState("");
+  if (!data) return <Loading failed={failed} again={again} />;
+  const shown = data.accounts.filter(({ email }) => email.includes(find.trim().toLowerCase()));
+  return (
+    <>
+      <div className="title">
+        <h1>Contas</h1>
+        {data.accounts.length >= WORTH_SEARCHING && (
+          <input type="search" aria-label="Procurar conta pelo e-mail" placeholder="Procurar pelo e-mail" value={find} onChange={(event) => setFind(event.target.value)} />
+        )}
+      </div>
+      {data.accounts.length ? (
+        <table className="list rows">
+          <thead>
+            <tr>
+              <th>E-mail</th>
+              <th>Plano</th>
+              <th>Criada em</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(({ email, plan, gyms, created }) => (
+              <tr key={email + created}>
+                <th scope="row" className="email">
+                  {email}
+                </th>
+                <td data-label="Plano">{[plan, ...gyms].filter(Boolean).join(", ") || <span className="soft">Não escolheu</span>}</td>
+                <td data-label="Criada em">{dateOf(created)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="empty">Ninguém criou conta ainda.</p>
+      )}
+      {data.accounts.length > 0 && !shown.length && <p className="empty">Nenhuma conta com esse e-mail.</p>}
     </>
   );
 }

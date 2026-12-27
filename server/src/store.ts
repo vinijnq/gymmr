@@ -1,11 +1,15 @@
 import { Database } from "bun:sqlite";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { Accounts } from "./accounts";
 import type { Entry, Weight } from "../food/ferramentas/ferramentas";
 import type { Athlete, Log, Month } from "./data";
 import { Gyms } from "./gyms";
 import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
+
+/** Where the things of a person are. Erasing goes through all of them. */
+const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet"] as const;
 
 /**
  * What each account has here: profile, gym, plans, workouts, how every muscle has been doing, weight, meals and
@@ -14,6 +18,7 @@ import type { MuscleWeek } from "./numbers";
  */
 export class Store {
   private readonly db: Database;
+  readonly accounts: Accounts;
   readonly gyms: Gyms;
 
   constructor(file: string) {
@@ -39,6 +44,7 @@ export class Store {
     if (!this.db.query("SELECT 1 FROM pragma_table_info('athlete') WHERE name = 'email'").get()) {
       this.db.run("ALTER TABLE athlete ADD COLUMN email TEXT NOT NULL DEFAULT ''");
     }
+    this.accounts = new Accounts(this.db);
     this.gyms = new Gyms(this.db);
   }
 
@@ -158,9 +164,14 @@ export class Store {
     this.db.query("INSERT INTO diet (person, body) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET body = excluded.body").run(person, JSON.stringify(diet));
   }
 
+  /** Whether there is anything of theirs to erase. */
+  holds(person: string): boolean {
+    return OWN.some((table) => this.db.query(`SELECT 1 FROM ${table} WHERE person = ? LIMIT 1`).get(person) !== null);
+  }
+
   erase(person: string) {
     this.db.transaction(() => {
-      for (const table of ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet"]) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
+      for (const table of OWN) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
       this.gyms.forget(person);
     })();
     // The log of changes still has what was erased until it is folded in.

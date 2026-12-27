@@ -48,7 +48,7 @@ for (const page of Object.keys(pages) as Page[]) {
 }
 
 // Behind the sign-in there is nothing to show before the server says who is there.
-for (const [page, title] of [["entrar", "Entrar"], ["painel", "Painel"]] as const) {
+for (const [page, title] of [["entrar", "Entrar"], ["cadastro", "Criar conta"], ["plano", "Plano"], ["app", "Baixar o app"], ["painel", "Painel"]] as const) {
   await Bun.write(
     `dist/${page}.html`,
     `<!doctype html>
@@ -57,7 +57,7 @@ for (const [page, title] of [["entrar", "Entrar"], ["painel", "Painel"]] as cons
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="${page === "painel" ? "#ffffff" : "#c9c8c5"}">
 <title>${title} | gymmr</title>
 <link rel="icon" href="/assets/logo.svg">
 <link rel="preload" href="/assets/sans.woff2" as="font" type="font/woff2" crossorigin>

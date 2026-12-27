@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type Me = {
-  email: string; admin: boolean; app: boolean;
+  email: string; admin: boolean;
+  /** What is missing for the app to open. */
+  state: "ok" | "no_account" | "no_plan";
+  account: boolean;
+  /** What their own plan is called. */
+  plan: string | null;
+  plans: { id: string; name: string; cents: number }[];
+  /** There is something of theirs on the server. */
+  kept: boolean;
   gyms: { id: string; name: string }[];
-  memberships: { gym: string; name: string; app: boolean; shares: boolean }[];
+  memberships: { gym: string; name: string; joined: boolean; shares: boolean }[];
 };
-export type GymRow = { id: string; name: string; owner: string; app: boolean; students: number; joined: number };
+export type GymRow = { id: string; name: string; owner: string; students: number; joined: number };
 export type ContactRow = { created: string; audience: "academia" | "aluno"; name: string; gym: string | null; email: string };
+export type AccountRow = { email: string; created: string; plan: string | null; gyms: string[] };
 export type Student = { id: string; email: string; joined: string | null; presence: { days: number; last: string | null } | null };
-export type OwnGym = { id: string; name: string; app: boolean; month: string; students: Student[] };
+export type OwnGym = { id: string; name: string; month: string; students: Student[] };
 
 export class Refused extends Error {
   constructor(readonly status: number, readonly reason: string) {
@@ -23,7 +32,7 @@ export async function ask<T>(path: string, method = "GET", body?: unknown): Prom
     ...(method !== "GET" && { headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }),
   });
   const said = await answer.json().catch(() => ({}));
-  if (answer.status === 401 && location.pathname !== "/entrar") {
+  if (answer.status === 401 && location.pathname.startsWith("/painel")) {
     location.replace("/entrar");
     return new Promise(() => {});
   }

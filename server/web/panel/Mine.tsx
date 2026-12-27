@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Measure, Mine as Data } from "../../src/mine";
 import { ask, count, dayOf, type Me, said, useAsk } from "./api";
+import { device, download } from "./Download";
+import { Erase } from "./Erase";
 import { Loading, Switch } from "./parts";
 import { WeightChart } from "./Weight";
 
@@ -11,42 +13,99 @@ export function Mine({ me, changed }: { me: Me; changed: () => void }) {
   const { data, failed, again } = useAsk<Data>("/mine");
   if (!data) return <Loading failed={failed} again={again} />;
   const { month, progress, weight, diet, numbersOff } = data;
-  const nothing = !month && !progress.length && !weight && !diet;
+  const now = month ? Math.max(0, month.weeks.findLastIndex((week) => week.start <= data.today)) : 0;
+  const next = month?.weeks[now]?.workouts.find((workout) => !workout.done);
+  const [ours, theirs] = [me.memberships.filter(({ joined }) => joined), me.memberships.filter(({ joined }) => !joined)];
   return (
     <>
-      <div className="title">
-        <h1>{month?.title ?? "Meu treino"}</h1>
-      </div>
-      {month && <p className="lede">{month.why}</p>}
-      {nothing && (
-        <p className="lede">
-          {me.app
-            ? "Ainda não tem nada teu aqui. Entra no app com esta mesma conta e monta teu treino: ele aparece nesta página."
-            : "O app ainda não foi liberado para a tua conta. Quando a tua academia avisar, entra nele com este mesmo e-mail."}
-        </p>
+      {theirs.map(({ gym, name }) => (
+        <Question key={gym} gym={gym} name={name} changed={changed} />
+      ))}
+      {next ? (
+        <section className="next">
+          <p className="soft">Próximo treino</p>
+          <h1>{next.title}</h1>
+          <p>
+            {DAYS[next.day]}, {next.minutes} min
+          </p>
+          <Items of={next} />
+        </section>
+      ) : (
+        <div className="title">
+          <h1>{month ? "Semana fechada" : "Meu treino"}</h1>
+        </div>
       )}
-      {month && <Weeks month={month} today={data.today} />}
+      {!month && (
+        <>
+          <p className="lede">
+            Teu treino aparece aqui depois que tu monta no app. Entra nele com <b className="email">{me.email}</b>.
+          </p>
+          <App />
+        </>
+      )}
+      {month && <Weeks month={month} now={now} />}
       {progress.length > 0 && <Evolution all={progress} />}
       {weight && <Weight {...weight} />}
       {diet && <Diet {...diet} />}
       {numbersOff && <p className="note">Peso, calorias e metas ficam escondidos aqui, do mesmo jeito que no app.</p>}
-      {me.memberships.length > 0 && <Sharing me={me} changed={changed} />}
-      <p className="note">Aqui é só para ver. Para mudar o treino, anotar comida ou apagar teus dados, usa o app.</p>
+      {ours.length > 0 && <Sharing gyms={ours} changed={changed} />}
+      {month && device !== "apple" && (
+        <section>
+          <h2>O app no celular</h2>
+          <App />
+        </section>
+      )}
+      <section className="yours">
+        <h2>Conta</h2>
+        {!me.admin && <p>{me.plan ? `Plano ${me.plan}. Nada é cobrado por enquanto.` : `Plano da ${ours.concat(theirs)[0]?.name}.`}</p>}
+        <p>Aqui é só para ver. Treino, comida e peso tu muda no app.</p>
+        <Erase word="Apagar minha conta" />
+      </section>
     </>
+  );
+}
+
+const App = () => (
+  <div className="app">
+    {download.act}
+    <p>{download.hint}</p>
+  </div>
+);
+
+/** A gym put them on its list, and is told nothing until they say it is theirs. */
+function Question({ gym, name, changed }: { gym: string; name: string; changed: () => void }) {
+  const [trouble, setTrouble] = useState(false);
+  const answer = async (mine: boolean) => {
+    setTrouble(false);
+    await ask(`/mine/gyms/${gym}`, "PUT", { mine }).catch(() => setTrouble(true));
+    changed();
+  };
+  return (
+    <aside className="question">
+      <p>
+        <b>{name}</b> colocou teu e-mail na lista de alunos. Tu treina lá?
+        {trouble && <span role="alert"> Não foi. Tenta de novo.</span>}
+      </p>
+      <button className="button small" onClick={() => void answer(true)}>
+        Treino lá
+      </button>
+      <button className="link" onClick={() => void answer(false)}>
+        Não é a minha
+      </button>
+    </aside>
   );
 }
 
 type Month = NonNullable<Data["month"]>;
 type Workout = Month["weeks"][number]["workouts"][number];
 
-function Weeks({ month, today }: { month: Month; today: string }) {
-  const now = month.weeks.findLastIndex((week) => week.start <= today);
-  const [at, setAt] = useState(Math.max(0, now));
+function Weeks({ month, now }: { month: Month; now: number }) {
+  const [at, setAt] = useState(now);
   const week = month.weeks[at]!;
-  const next = week.workouts.find((workout) => !workout.done)?.id;
   return (
     <section className="weeks">
-      <h2 className="hidden">Treinos do mês</h2>
+      <h2>{month.title}</h2>
+      <p className="focus">{month.why}</p>
       <div className="tabs" role="group" aria-label="Semana">
         {month.weeks.map(({ number, start }, i) => (
           <button key={start} aria-pressed={i === at} onClick={() => setAt(i)}>
@@ -56,10 +115,10 @@ function Weeks({ month, today }: { month: Month; today: string }) {
         ))}
       </div>
       <p className="focus">{week.focus}</p>
-      {/* The key opens the right workout again when the week changes. */}
+      {/* The key closes them again when the week changes. */}
       <div key={at}>
         {week.workouts.map((workout) => (
-          <details key={workout.id} open={workout.id === next}>
+          <details key={workout.id}>
             <summary>
               <span>
                 {workout.title}
@@ -235,7 +294,7 @@ function Diet({ goals, menu }: NonNullable<Data["diet"]>) {
   );
 }
 
-function Sharing({ me, changed }: { me: Me; changed: () => void }) {
+function Sharing({ gyms, changed }: { gyms: Me["memberships"]; changed: () => void }) {
   const [trouble, setTrouble] = useState(false);
   async function share(gym: string, shares: boolean) {
     setTrouble(false);
@@ -250,7 +309,7 @@ function Sharing({ me, changed }: { me: Me; changed: () => void }) {
         Tu desliga quando quiser, e ela para de ver na hora.
       </p>
       <ul>
-        {me.memberships.map(({ gym, name, shares }) => (
+        {gyms.map(({ gym, name, shares }) => (
           <li key={gym}>
             <span>Mostrar os dias que eu treino para {name}</span>
             <Switch on={shares} label={`Mostrar os dias que eu treino para ${name}`} onChange={(on) => void share(gym, on)} />

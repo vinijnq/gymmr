@@ -57,6 +57,10 @@ class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Htt
             when {
                 it.isSuccessful -> read(it)
                 it.code == 404 -> throw OldServer()
+                it.code == 403 -> {
+                    door.barred(decode(Problem.serializer(), it.body.string()).error)
+                    throw IOException("The server does not open for this account")
+                }
                 it.code == 409 || it.code == 429 -> throw Refused(decode(Problem.serializer(), it.body.string()).error)
                 else -> throw IOException("The server answered ${it.code}")
             }

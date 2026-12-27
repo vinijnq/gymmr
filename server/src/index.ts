@@ -4,7 +4,7 @@ import { Sessions } from "./session";
 
 const config = readConfig(process.env);
 if (!config.ALLOWED_EMAILS.size) {
-  console.warn("ALLOWED_EMAILS is empty: there is no admin, and only students of gyms with the app on can sign in.");
+  console.warn("ALLOWED_EMAILS is empty: there is no admin, so nobody can open the panel that makes the gyms.");
 }
 
 const app = createApp(config);

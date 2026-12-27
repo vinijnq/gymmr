@@ -2,10 +2,7 @@ import { useState, type FormEvent } from "react";
 import { money } from "../Price";
 import { rate } from "../rate";
 import { ask, count, dateOf, dayOf, type OwnGym, Refused, type Student, useAsk } from "./api";
-import { Dialog, Loading } from "./parts";
-
-/** With fewer than this the list fits on the screen. */
-const WORTH_SEARCHING = 12;
+import { Dialog, Loading, WORTH_SEARCHING } from "./parts";
 
 export function Owner({ id }: { id: string }) {
   const { data: gym, failed, again } = useAsk<OwnGym>(`/gyms/${id}`);
@@ -28,7 +25,6 @@ export function Owner({ id }: { id: string }) {
       <div className="title">
         <h1>{gym.name}</h1>
       </div>
-      <p className="lede">{gym.app ? "O app está ligado para os seus alunos." : "O app ainda está desligado. Os alunos já podem entrar no site, e o app abre quando a gente liberar."}</p>
       <section className="bill" aria-label="Conta do mês">
         <p>
           <strong>{total}</strong>
@@ -52,7 +48,7 @@ export function Owner({ id }: { id: string }) {
             <thead>
               <tr>
                 <th>E-mail</th>
-                <th>Entrou em</th>
+                <th>Confirmou em</th>
                 <th>Treinos neste mês</th>
                 <th>
                   <span className="hidden">Remover</span>
@@ -65,7 +61,7 @@ export function Owner({ id }: { id: string }) {
                   <th scope="row" className="email">
                     {student.email}
                   </th>
-                  <td data-label="Entrou em">{student.joined ? dateOf(student.joined) : <span className="soft">Ainda não</span>}</td>
+                  <td data-label="Confirmou em">{student.joined ? dateOf(student.joined) : <span className="soft">Ainda não</span>}</td>
                   <td data-label="Treinos neste mês">
                     <Presence of={student} />
                   </td>
@@ -123,7 +119,7 @@ function Enroll({ id, done }: { id: string; done: () => void }) {
       setText(wrong.join("\n"));
       setNote({
         text: [
-          added ? `${count(added, "aluno cadastrado", "alunos cadastrados")}.` : "Ninguém novo.",
+          added ? `${count(added, "aluno cadastrado", "alunos cadastrados")}. O site não manda aviso, então peça para criarem a conta aqui com esse mesmo e-mail.` : "Ninguém novo.",
           repeated ? `${count(repeated, "já estava na lista", "já estavam na lista")}.` : "",
           wrong.length ? `${count(wrong.length, "e-mail está errado e ficou", "e-mails estão errados e ficaram")} aí para você corrigir.` : "",
         ].filter(Boolean).join(" "),

@@ -115,7 +115,7 @@ const questions = [
   ],
   [
     "Como o aluno entra?",
-    "Com a conta Google dele. Você cadastra o e-mail de cada um no seu painel, e quem você remove perde o acesso na hora. Hoje essa lista não conversa com catraca nem com sistema de gestão. Se você usa algum, conte para a gente qual é.",
+    "Com a conta Google dele. Você cadastra o e-mail de cada um no seu painel, e ele cria a conta neste site com o mesmo e-mail, sem escolher plano. Quem você remove perde na hora o acesso que tinha pela academia. Hoje essa lista não conversa com catraca nem com sistema de gestão. Se você usa algum, conte para a gente qual é.",
   ],
   [
     "Precisa de internet na sala?",
@@ -123,7 +123,7 @@ const questions = [
   ],
   [
     "Eu vejo os dados dos alunos?",
-    "Não. Exercício, carga, peso, comida, dor e conversa com o coach ficam na conta de cada um e nunca aparecem para a academia. No seu painel aparecem o e-mail do aluno e quando ele entrou. Se ele aceitar, aparecem também os dias em que treinou no mês, e ele desliga isso quando quiser. Ele apaga os dados dele no app, em “Apagar meus dados”. Se você já removeu o acesso dele, ele pede para a gente apagar.",
+    "Não. Exercício, carga, peso, comida, dor e conversa com o coach ficam na conta de cada um e nunca aparecem para a academia. No seu painel aparecem o e-mail do aluno e quando ele confirmou que treina aí. Se ele aceitar, aparecem também os dias em que treinou no mês, e ele desliga isso quando quiser. Ele apaga os dados dele quando quiser, no app ou neste site, mesmo depois que você remove o acesso.",
   ],
   [
     "O que vai para a IA?",

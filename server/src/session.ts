@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 import type { Config } from "./config";
-import type { Who } from "./gyms";
+import type { Who } from "./accounts";
 
 const LIFETIME = "90d";
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));

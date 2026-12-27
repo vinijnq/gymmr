@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addDays, NOTICE } from "../src/data";
 import { progress } from "../src/mine";
+import { plans } from "../src/plans";
 import { Store } from "../src/store";
 import { website } from "../src/website";
 import { fresh, google, MONDAY, start, world } from "./world";
@@ -26,23 +27,36 @@ function site(store = new Store(":memory:"), changes: Record<string, string> = A
   const send = (path: string, method: string, headers: Record<string, string>, body?: unknown) =>
     fetch(api + path, { method, headers, ...(body !== undefined && { body: JSON.stringify(body) }) });
   /** @param claims what is different in what Google says. */
-  async function login(who: string, claims: Record<string, unknown> = {}, audience?: string) {
+  async function login(who: string, claims: Record<string, unknown> = {}, audience?: string, signup?: boolean) {
     const page = await send("/login", "GET", {});
     const { nonce } = (await page.json()) as { nonce: string };
     const cookie = jar(cookiesOf(page));
     const credential = await google(who, { nonce, ...claims }, audience);
-    return { answer: await send("/login", "POST", { ...OURS, cookie }, { credential }), cookie, credential };
+    return { answer: await send("/login", "POST", { ...OURS, cookie }, { credential, signup }), cookie, credential };
   }
-  async function enter(who: string): Promise<Call & { cookie: string }> {
-    const { answer } = await login(who);
+  async function enter(who: string, signup?: boolean): Promise<Call & { cookie: string }> {
+    const { answer } = await login(who, {}, undefined, signup);
     expect(answer.status).toBe(200);
     const cookie = `__Host-gymmr=${cookiesOf(answer)["__Host-gymmr"]}`;
     return Object.assign((method: string, path: string, body?: unknown) => send(path, method, { ...OURS, cookie }, body), { cookie });
   }
-  return { ...server, store, gyms: store.gyms, send, login, enter };
+  /** The app with a session of its own, saying its version as it does since there are accounts. */
+  const phone = async (who: string) => {
+    const opened = await fetch(`${server.url}/v1/session`, { method: "POST", body: JSON.stringify({ googleIdToken: await google(who) }) });
+    const { token } = (await opened.json()) as { token: string };
+    return (method: string, path: string, body?: unknown, headers: Record<string, string> = { "x-app": "200" }) =>
+      fetch(`${server.url}/v1${path}`, { method, headers: { ...headers, authorization: `Bearer ${token}` }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+  };
+  return { ...server, store, gyms: store.gyms, send, login, enter, phone };
 }
 
-/** Two gyms that have nothing to do with each other. */
+/** Somebody who signed up, on the plan they chose or on none. */
+const sign = (store: Store, who: string, plan: string | null = null) => {
+  store.accounts.create({ person: `google:${who}`, email: `${who}@example.com` });
+  store.accounts.choose(`google:${who}`, plan);
+};
+
+/** Two gyms that have nothing to do with each other. Everybody in Atlas has signed up, and nobody in Vila. */
 function two() {
   const all = site();
   const { gyms } = all;
@@ -50,6 +64,7 @@ function two() {
   const vila = gyms.create("Vila", "marcos@example.com");
   gyms.enroll(atlas, ["ana@example.com", "bia@example.com"]);
   gyms.enroll(vila, ["caio@example.com"]);
+  for (const who of ["ana", "bia"]) sign(all.store, who);
   const student = (gym: string, who: string) => gyms.students(gym).find(({ email }) => email === `${who}@example.com`)!;
   return { ...all, atlas, vila, student };
 }
@@ -88,16 +103,14 @@ test("signing in takes a Google answer made for that very page, once", async () 
   expect((await login("dona", { email_verified: false })).answer.status).toBe(401);
 });
 
-test("only who has a place here gets in, and nobody else is told why", async () => {
-  const { login, gyms } = site();
-  const gym = gyms.create("Atlas", "dona@example.com");
-  gyms.enroll(gym, ["ana@example.com"]);
-  for (const who of ["admin", "dona", "ana"]) expect((await login(who)).answer.status).toBe(200);
-  expect((await login("DONA")).answer.status).toBe(200);
-  const { answer } = await login("stranger");
-  expect(answer.status).toBe(403);
-  expect(await answer.json()).toEqual({ error: "no_access" });
-  expect(cookiesOf(answer)["__Host-gymmr"]).toBeUndefined();
+test("anybody Google vouches for gets in, and that alone is no account and opens nothing", async () => {
+  const { enter, store } = two();
+  const stranger = await enter("stranger");
+  expect(await json(stranger("GET", "/me"))).toEqual({
+    email: "stranger@example.com", admin: false, state: "no_account", account: false, plan: null, plans: [{ id: "individual", name: "Individual", cents: 1990 }], kept: false, gyms: [], memberships: [],
+  });
+  expect(await json(stranger("GET", "/mine"))).toEqual({ error: "no_account" });
+  expect(store.accounts.of("google:stranger")).toBeNull();
 });
 
 test("without the Google client nobody gets in", async () => {
@@ -163,8 +176,9 @@ test("each account only opens what is its own", async () => {
     ["GET", "/me", undefined, [200, 200, 200, 200, 401]],
     ["GET", "/admin/gyms", undefined, [200, 403, 403, 403, 401]],
     ["GET", "/admin/contacts", undefined, [200, 403, 403, 403, 401]],
+    ["GET", "/admin/accounts", undefined, [200, 403, 403, 403, 401]],
     ["POST", "/admin/gyms", { name: "Nova", owner: "x@example.com" }, [200, 403, 403, 403, 401]],
-    ["PATCH", `/admin/gyms/${vila}`, { app: false }, [200, 403, 403, 403, 401]],
+    ["PATCH", `/admin/gyms/${vila}`, { name: "Vila Nova" }, [200, 403, 403, 403, 401]],
     ["GET", `/gyms/${atlas}`, undefined, [404, 200, 404, 404, 401]],
     ["GET", `/gyms/${vila}`, undefined, [404, 404, 200, 404, 401]],
     ["GET", "/gyms/nothing", undefined, [404, 404, 404, 404, 401]],
@@ -173,8 +187,14 @@ test("each account only opens what is its own", async () => {
     ["DELETE", `/gyms/${vila}/students/${caio}`, undefined, [404, 404, 200, 404, 401]],
     ["DELETE", `/gyms/${atlas}/students/${student(atlas, "bia").id}`, undefined, [404, 200, 404, 404, 401]],
     ["GET", "/mine", undefined, [200, 403, 403, 200, 401]],
-    ["PUT", `/mine/presence/${atlas}`, { shares: true }, [404, 404, 404, 200, 401]],
-    ["PUT", `/mine/presence/${vila}`, { shares: true }, [404, 404, 404, 404, 401]],
+    ["PUT", `/mine/gyms/${atlas}`, { mine: true }, [404, 403, 403, 200, 401]],
+    ["PUT", `/mine/gyms/${vila}`, { mine: true }, [404, 403, 403, 404, 401]],
+    ["PUT", `/mine/presence/${atlas}`, { shares: true }, [404, 403, 403, 200, 401]],
+    ["PUT", `/mine/presence/${vila}`, { shares: true }, [404, 403, 403, 404, 401]],
+    // Anybody may sign up, and close what is their own.
+    ["PUT", "/account/plan", { plan: "individual" }, [403, 403, 403, 200, 401]],
+    ["POST", "/account", undefined, [200, 200, 200, 200, 401]],
+    ["DELETE", "/account", undefined, [200, 200, 200, 200, 401]],
   ];
   for (const [method, path, body, expected] of routes) {
     // Whoever may goes last, or there would be nothing left for the others to try.
@@ -198,41 +218,51 @@ test("a role that is gone is gone on the next request", async () => {
   const [admin, dona, ana, bia] = [await enter("admin"), await enter("dona"), await enter("ana"), await enter("bia")];
   expect(await status(dona("GET", `/gyms/${atlas}`))).toBe(200);
   expect(await status(admin("PATCH", `/admin/gyms/${atlas}`, { owner: "nova@example.com" }))).toBe(200);
-  expect(await status(dona("GET", `/gyms/${atlas}`))).toBe(401);
+  expect(await status(dona("GET", `/gyms/${atlas}`))).toBe(404);
   const nova = await enter("nova");
   expect(await status(ana("GET", "/mine"))).toBe(200);
   expect(await status(nova("DELETE", `/gyms/${atlas}/students/${student(atlas, "ana").id}`))).toBe(200);
-  expect(await status(ana("GET", "/mine"))).toBe(401);
+  expect(await status(ana("GET", "/mine"))).toBe(403);
   expect(await status(bia("GET", "/mine"))).toBe(200);
-  // Being back on the list does not bring the old session back.
   gyms.enroll(atlas, ["ana@example.com"]);
-  expect(await status(ana("GET", "/mine"))).toBe(401);
+  expect(await status(ana("GET", "/mine"))).toBe(200);
   // The admin's list is on the server, which starts again when it changes.
   const later = site(store, { ALLOWED_EMAILS: "other@example.com" });
-  expect(await status(later.send("/admin/gyms", "GET", { cookie: admin.cookie }))).toBe(401);
+  expect(await status(later.send("/admin/gyms", "GET", { cookie: admin.cookie }))).toBe(403);
 });
 
 test("nobody becomes the admin through the site", async () => {
   const { enter, atlas } = two();
-  const dona = await enter("dona");
-  expect(await status(dona("PATCH", `/admin/gyms/${atlas}`, { app: true }))).toBe(403);
-  await dona("POST", `/gyms/${atlas}/students`, { emails: ["dona@example.com"], app: true, admin: true });
-  expect(await json(dona("GET", "/me"))).toMatchObject({ admin: false, app: false });
+  const dona = await enter("dona", true);
+  expect(await status(dona("PATCH", `/admin/gyms/${atlas}`, { name: "Minha" }))).toBe(403);
+  await dona("POST", `/gyms/${atlas}/students`, { emails: ["dona@example.com"], admin: true });
+  await dona("PUT", "/account/plan", { plan: "individual", admin: true });
+  await dona("POST", "/account", { admin: true, email: "admin@example.com" });
+  expect(await json(dona("GET", "/me"))).toMatchObject({ email: "dona@example.com", admin: false });
 });
 
 // --- The gym ---
 
-test("the admin makes gyms that start with the app off, and sees who wrote", async () => {
-  const { enter, store } = site();
+test("the admin makes gyms, sees who wrote and who signed up", async () => {
+  const { enter, store, gyms } = site();
   const admin = await enter("admin");
   store.saveContact("academia", "Maria", "m@example.org", "Atlas");
   expect((await json(admin("GET", "/admin/contacts"))).contacts).toMatchObject([{ name: "Maria", gym: "Atlas", email: "m@example.org" }]);
   const { id } = await json(admin("POST", "/admin/gyms", { name: " Atlas ", owner: " Dona@Example.com " }));
-  expect(await json(admin("GET", "/admin/gyms"))).toEqual({ gyms: [{ id, name: "Atlas", owner: "dona@example.com", app: false, students: 0, joined: 0 }] });
-  expect(await status(admin("PATCH", `/admin/gyms/${id}`, { app: true }))).toBe(200);
-  expect((await json(admin("GET", "/admin/gyms"))).gyms[0]).toMatchObject({ name: "Atlas", owner: "dona@example.com", app: true });
+  expect(await json(admin("GET", "/admin/gyms"))).toEqual({ gyms: [{ id, name: "Atlas", owner: "dona@example.com", students: 0, joined: 0 }] });
+  expect(await status(admin("PATCH", `/admin/gyms/${id}`, { name: "Atlas Centro" }))).toBe(200);
+  expect((await json(admin("GET", "/admin/gyms"))).gyms[0]).toMatchObject({ name: "Atlas Centro", owner: "dona@example.com" });
   for (const wrong of [{ name: "A", owner: "dona@example.com" }, { name: "Atlas", owner: "dona" }, {}]) expect(await status(admin("POST", "/admin/gyms", wrong))).toBe(400);
-  expect(await status(admin("PATCH", "/admin/gyms/nothing", { app: true }))).toBe(404);
+  expect(await status(admin("PATCH", "/admin/gyms/nothing", { name: "Atlas" }))).toBe(404);
+
+  sign(store, "leo", "individual");
+  sign(store, "ana");
+  gyms.enroll(id, ["ana@example.com"]);
+  const { accounts } = await json(admin("GET", "/admin/accounts"));
+  expect(accounts).toEqual([
+    { email: "ana@example.com", created: expect.any(String), plan: null, gyms: ["Atlas Centro"] },
+    { email: "leo@example.com", created: expect.any(String), plan: "Individual", gyms: [] },
+  ]);
 });
 
 test("a list of students goes in at once, and the owner is told only about it", async () => {
@@ -242,10 +272,29 @@ test("a list of students goes in at once, and the owner is told only about it", 
   expect(await json(dona("POST", `/gyms/${atlas}/students`, { emails: [" Caio@Example.com", "caio@example.com", "ana@example.com", "wrong@"] }))).toEqual({ added: 1, repeated: 1, wrong: ["wrong@"] });
   const { students } = await json(dona("GET", `/gyms/${atlas}`));
   expect(students.map((one: any) => [one.email, one.joined, one.presence])).toEqual([["ana@example.com", null, null], ["bia@example.com", null, null], ["caio@example.com", null, null]]);
-  await enter("ana");
-  expect((await json(dona("GET", `/gyms/${atlas}`))).students[0].joined).toBeString();
   expect((await json((await enter("marcos"))("GET", `/gyms/${vila}`))).students).toHaveLength(1);
   expect(await status(dona("POST", `/gyms/${atlas}/students`, { emails: Array.from({ length: 1001 }, (_, i) => `a${i}@example.com`) }))).toBe(400);
+});
+
+test("a gym learns that somebody uses gymmr only from them", async () => {
+  const { enter, phone, atlas, gyms } = two();
+  const [dona, ana] = [await enter("dona"), await enter("ana")];
+  const seen = async () => (await json(dona("GET", `/gyms/${atlas}`))).students.map(({ email, joined, presence }: any) => [email, joined, presence]);
+  const nothing = [["ana@example.com", null, null], ["bia@example.com", null, null]];
+  // Ana has an account, trains and comes back. Bia could be nobody at all, and the gym cannot tell one from the other.
+  await (await phone("ana"))("PUT", "/training/athlete", athlete());
+  await ana("GET", "/mine");
+  expect(await seen()).toEqual(nothing);
+  // Sharing comes after saying that it is theirs.
+  expect(await status(ana("PUT", `/mine/presence/${atlas}`, { shares: true }))).toBe(404);
+  await ana("PUT", `/mine/gyms/${atlas}`, { mine: true });
+  expect(await seen()).toEqual([["ana@example.com", expect.any(String), null], nothing[1]!]);
+  await ana("PUT", `/mine/presence/${atlas}`, { shares: true });
+  // A no takes everything back, looks like no answer at all and takes the plan along.
+  await ana("PUT", `/mine/gyms/${atlas}`, { mine: false });
+  expect(await seen()).toEqual(nothing);
+  expect(gyms.students(atlas)[0]!.shares).toBeNull();
+  expect(await json(ana("GET", "/me"))).toMatchObject({ state: "no_plan", memberships: [] });
 });
 
 test("a gym sees the days somebody trains only while they want it to, and nothing else ever", async () => {
@@ -257,6 +306,7 @@ test("a gym sees the days somebody trains only while they want it to, and nothin
   const seen = async () => (await json(dona("GET", `/gyms/${atlas}`))).students.find((one: any) => one.email === "ana@example.com");
 
   expect((await seen()).presence).toBeNull();
+  await ana("PUT", `/mine/gyms/${atlas}`, { mine: true });
   await ana("PUT", `/mine/presence/${atlas}`, { shares: true });
   // Only this month, up to today, and a day with two workouts is one day.
   expect(await seen()).toEqual({ id: student(atlas, "ana").id, email: "ana@example.com", joined: expect.any(String), presence: { days: 2, last: MONDAY } });
@@ -273,26 +323,207 @@ test("a gym sees the days somebody trains only while they want it to, and nothin
   expect(store.logs("google:ana")).toHaveLength(5);
 });
 
+// --- Signing up ---
+
+test("signing up is an account, then a plan, and only then the app opens", async () => {
+  const { enter, phone, url } = site();
+  const app = await phone("leo");
+  const opens = async () => [await status(app("GET", "/access")), (await json(app("GET", "/training"))).error];
+  expect(await opens()).toEqual([403, "no_account"]);
+
+  const leo = await enter("leo", true);
+  expect(await json(leo("GET", "/me"))).toMatchObject({ state: "no_plan", account: true, plan: null });
+  expect(await opens()).toEqual([403, "no_plan"]);
+  for (const plan of ["", "gratis", "toString", null, undefined]) expect(await status(leo("PUT", "/account/plan", { plan }))).toBe(400);
+  expect(await opens()).toEqual([403, "no_plan"]);
+  expect(await status(leo("PUT", "/account/plan", { plan: "individual" }))).toBe(200);
+  expect(await json(leo("GET", "/me"))).toMatchObject({ state: "ok", account: true, plan: "Individual" });
+  // The same session of the app, which did not have to start over.
+  expect(await opens()).toEqual([200, undefined]);
+  expect(await status(leo("GET", "/mine"))).toBe(200);
+  // Signing up twice, or signing in from now on, takes nothing away.
+  await enter("leo", true);
+  expect(await opens()).toEqual([200, undefined]);
+  // It is about who Google says it is, and not about the address.
+  const other = await fetch(`${url}/v1/session`, { method: "POST", body: JSON.stringify({ googleIdToken: await google("someone", { email: "leo@example.com" }) }) });
+  const { token } = (await other.json()) as { token: string };
+  expect(await status(fetch(`${url}/v1/access`, { headers: { authorization: `Bearer ${token}` } }))).toBe(403);
+});
+
+test("whoever came in with no account makes one, and a plan does not come before it", async () => {
+  const { enter } = site();
+  const leo = await enter("leo");
+  expect(await json(leo("PUT", "/account/plan", { plan: "individual" }))).toEqual({ error: "no_account" });
+  expect(await status(leo("POST", "/account"))).toBe(200);
+  expect(await status(leo("PUT", "/account/plan", { plan: "individual" }))).toBe(200);
+  expect(await json(leo("GET", "/me"))).toMatchObject({ state: "ok" });
+});
+
+test("the plan is the one on the public pages", async () => {
+  const [{ cents }] = plans;
+  const price = `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
+  const { pages } = await import("../web/pages");
+  expect(Object.values(pages).map(({ description }) => description).join(" ")).toContain(price);
+  expect(await Bun.file("web/Students.tsx").text()).toContain(price);
+});
+
 // --- The app ---
 
-test("being on a gym's list opens the app only while the gym has it", async () => {
-  const { url, gyms, atlas, student, store } = two();
-  const open = async () => fetch(`${url}/v1/session`, { method: "POST", body: JSON.stringify({ googleIdToken: await google("ana") }) });
-  expect((await open()).status).toBe(401);
-  gyms.change(atlas, { app: true });
-  const { token } = (await (await open()).json()) as { token: string };
-  const use = () => status(fetch(`${url}/v1/training`, { headers: { authorization: `Bearer ${token}` } }));
-  expect(await use()).toBe(200);
-  // A token of the app is not one of the site, nor the other way around.
-  expect(await status(fetch(`${url}/painel/api/me`, { headers: { cookie: `__Host-gymmr=${token}` } }))).toBe(401);
-  gyms.change(atlas, { app: false });
-  expect(await use()).toBe(401);
-  gyms.change(atlas, { app: true });
-  expect(await use()).toBe(200);
+const everything = [
+  ["GET", "/access"], ["GET", "/training"], ["PUT", "/training/athlete", athlete()], ["POST", "/training/month"], ["POST", "/training/logs", { logs: [day("b", MONDAY, 20)] }],
+  ["GET", "/food"], ["POST", "/food/talk", {}], ["DELETE", "/food/meals/r1"], ["POST", "/push/token", { token: "t" }], ["GET", "/exercises/bench/open"],
+  ["GET", "/audio/lines"], ["GET", "/audio/live"], ["POST", "/audio/speech", { input: "oi", voice: "x" }], ["POST", "/audio/transcriptions", {}],
+  ["POST", "/chat/completions", { messages: [{ role: "user", content: "oi" }], tool_choice: "none" }], ["GET", "/anything"],
+] as const;
+
+test("without an account or a plan nothing of the app answers or spends, and it says which one is missing", async () => {
+  const { phone, store } = site();
+  sign(store, "bia");
+  for (const [who, error] of [["leo", "no_account"], ["bia", "no_plan"]] as const) {
+    const app = await phone(who);
+    for (const [method, path, body] of everything) {
+      const answer = await app(method, path, body);
+      expect([who, path, answer.status, await answer.json()]).toEqual([who, path, 403, { error }]);
+    }
+    expect(store.athlete(`google:${who}`)).toBeNull();
+    expect(store.logs(`google:${who}`)).toEqual([]);
+  }
+  expect(world.asked).toEqual([]);
+});
+
+test("an app from before there were accounts reads what to do in the coach's words", async () => {
+  const { phone, store, url } = site();
+  sign(store, "bia");
+  const chat = { messages: [{ role: "user", content: "oi" }], tool_choice: "none" };
+  const host = new URL(url).host;
+  for (const [who, page] of [["leo", "cadastro"], ["bia", "plano"]] as const) {
+    const app = await phone(who);
+    const answer = await app("POST", "/chat/completions", chat, {});
+    expect(answer.status).toBe(200);
+    const said = (await answer.text()).split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(6));
+    expect(JSON.parse(said[0]!).choices[0].delta.content).toContain(`${host}/${page}`);
+    expect(said[1]).toBe("[DONE]");
+    // It had nowhere to put words when it asked for something else.
+    const tools = [{ type: "function", function: { name: "anotar" } }];
+    expect(await status(app("POST", "/chat/completions", { ...chat, tools, tool_choice: "required" }, {}))).toBe(403);
+    expect(await status(app("GET", "/training", undefined, {}))).toBe(403);
+  }
+  expect(world.asked).toEqual([]);
+});
+
+test("a gym's list is a plan for whoever signed up, while it lasts", async () => {
+  const { phone, enter, gyms, atlas, vila, student, store } = two();
+  const [ana, caio] = [await phone("ana"), await phone("caio")];
+  expect(await status(ana("GET", "/training"))).toBe(200);
+  // On a list with no account of his own, which is his to make.
+  expect(await json(caio("GET", "/training"))).toEqual({ error: "no_account" });
+  await enter("caio", true);
+  expect(await status(caio("GET", "/training"))).toBe(200);
+
   store.saveLog("google:ana", day("a", MONDAY, 14));
   gyms.remove(atlas, student(atlas, "ana").id);
-  expect([await use(), (await open()).status]).toEqual([401, 401]);
+  expect(await json(ana("GET", "/training"))).toEqual({ error: "no_plan" });
   expect(store.logs("google:ana")).toHaveLength(1);
+  // A plan of her own opens it again, with everything still there.
+  await (await enter("ana"))("PUT", "/account/plan", { plan: "individual" });
+  expect((await json(ana("GET", "/training"))).logs).toHaveLength(1);
+  // And whoever has one does not lose it with the gym.
+  await (await enter("caio"))("PUT", "/account/plan", { plan: "individual" });
+  gyms.remove(vila, student(vila, "caio").id);
+  expect(await status(caio("GET", "/training"))).toBe(200);
+});
+
+test("the admin needs no account and no plan", async () => {
+  const { enter, phone, store } = site();
+  expect(await status((await phone("admin"))("GET", "/training"))).toBe(200);
+  expect(await json((await enter("admin"))("GET", "/me"))).toMatchObject({ admin: true, state: "ok", account: false });
+  expect(store.accounts.all()).toEqual([]);
+});
+
+// --- Erasing ---
+
+/** Somebody who trained with the app and then lost it. */
+async function gone() {
+  const all = two();
+  sign(all.store, "leo", "individual");
+  const [app, web] = [await all.phone("leo"), await all.enter("leo")];
+  await app("PUT", "/training/athlete", athlete({ weightKg: 71 }));
+  for (const who of ["leo", "ana"]) all.store.saveLog(`google:${who}`, day("a", MONDAY, 14));
+  all.store.saveWeights("google:leo", [{ day: MONDAY, kg: 71.3 }]);
+  all.store.accounts.choose("google:leo", null);
+  const left = () => [all.store.athlete("google:leo"), all.store.logs("google:leo"), all.store.weights("google:leo")];
+  return { ...all, app, web, left };
+}
+const nothingLeft = [null, [], []];
+
+test("whoever lost the plan can still erase everything on the site, and sees nothing else there", async () => {
+  const { enter, store, atlas, web, app, left } = await gone();
+  for (const leo of [web, await enter("leo")]) {
+    expect(await json(leo("GET", "/me"))).toMatchObject({ state: "no_plan", kept: true, admin: false, gyms: [], memberships: [] });
+    for (const [method, path, body] of [
+      ["GET", "/mine"], ["GET", "/admin/gyms"], ["GET", "/admin/contacts"], ["GET", "/admin/accounts"], ["PUT", `/mine/presence/${atlas}`, { shares: true }], ["PUT", `/mine/gyms/${atlas}`, { mine: true }],
+    ] as const) expect([path, await status(leo(method, path, body))]).toEqual([path, 403]);
+    expect(await status(leo("GET", `/gyms/${atlas}`))).toBe(404);
+  }
+  expect(await status(web("DELETE", "/account"))).toBe(200);
+  expect(left()).toEqual(nothingLeft);
+  // Only theirs, with the account and every session along.
+  expect(store.logs("google:ana")).toHaveLength(1);
+  expect(store.accounts.of("google:leo")).toBeNull();
+  expect(await status(web("GET", "/me"))).toBe(401);
+  expect(await json(app("GET", "/access"))).toEqual({ error: "no_account" });
+});
+
+test("whoever lost the plan can still erase from the phone, and the account stays", async () => {
+  const { app, phone, store, left } = await gone();
+  // With the token from before, and with a new one.
+  for (const one of [app, await phone("leo")]) {
+    store.saveLog("google:leo", day("a", MONDAY, 14));
+    expect(await status(one("DELETE", "/training/logs"))).toBe(403);
+    expect(await status(one("DELETE", "/training"))).toBe(200);
+    expect(left()).toEqual(nothingLeft);
+  }
+  expect(store.accounts.of("google:leo")).not.toBeNull();
+});
+
+test("whoever never signed up erases what is from before there were accounts", async () => {
+  const { phone, enter, store } = site();
+  store.saveLog("google:leo", day("a", MONDAY, 14));
+  expect(await status((await phone("leo"))("DELETE", "/training"))).toBe(200);
+  expect(store.logs("google:leo")).toEqual([]);
+  store.saveLog("google:leo", day("a", MONDAY, 14));
+  expect(await status((await enter("leo"))("DELETE", "/account"))).toBe(200);
+  expect(store.logs("google:leo")).toEqual([]);
+});
+
+test("a phone that still had something to send cannot put it back once the account is closed", async () => {
+  const { enter, phone, store, gyms, atlas } = two();
+  const [ana, app] = [await enter("ana"), await phone("ana")];
+  await ana("PUT", `/mine/gyms/${atlas}`, { mine: true });
+  await ana("PUT", `/mine/presence/${atlas}`, { shares: true });
+  await app("PUT", "/training/athlete", athlete());
+  await ana("DELETE", "/account");
+  expect(await json(app("PUT", "/training/athlete", athlete()))).toEqual({ error: "no_account" });
+  expect(await json(app("POST", "/training/logs", { logs: [day("a", MONDAY, 14)] }))).toEqual({ error: "no_account" });
+  expect([store.athlete("google:ana"), store.logs("google:ana")]).toEqual([null, []]);
+  // The gym keeps its list, and is back to knowing nothing.
+  expect(gyms.students(atlas)[0]).toMatchObject({ email: "ana@example.com", joined: null, shares: null });
+});
+
+test("from outside, somebody with an account, somebody on a list and somebody who never was here look the same", async () => {
+  const { send, url } = await gone();
+  const outside = async (who: string) => {
+    // Knowing the address is not being the person: this is all there is without Google's word.
+    const forged = await google(who, {}, "another-app");
+    const web = await send("/login", "POST", OURS, { credential: forged, signup: true });
+    const phone = await fetch(`${url}/v1/session`, { method: "POST", body: JSON.stringify({ googleIdToken: forged }) });
+    const erase = await fetch(`${url}/v1/training`, { method: "DELETE", headers: { authorization: `Bearer ${forged}` } });
+    return Promise.all([web, phone, erase].map(async (one) => [one.status, await one.text()]));
+  };
+  const [left, listed, never] = [await outside("leo"), await outside("caio"), await outside("nobody")];
+  expect(left).toEqual(never);
+  expect(listed).toEqual(never);
+  expect(never.map(([code]) => code)).toEqual([401, 401, 401]);
 });
 
 test("a session of the site does not open the app", async () => {
@@ -303,8 +534,7 @@ test("a session of the site does not open the app", async () => {
 });
 
 test("on Sundays nothing is spent on whoever lost the app", async () => {
-  const { as, coach, gyms, atlas, store } = two();
-  gyms.change(atlas, { app: true });
+  const { as, coach, gyms, atlas, student, store } = two();
   const ana = await as("ana");
   await ana("PUT", "/athlete", { ...athlete(), gym: { id: "g", equipment: { Dumbbells: "Yes" }, saved: true } });
   await ana("GET");
@@ -312,10 +542,10 @@ test("on Sundays nothing is spent on whoever lost the app", async () => {
   store.markPlanned("google:ana", MONDAY);
   store.saveLog("google:ana", day("a", MONDAY, 14));
   world.clock = new Date("2027-01-10T23:30:00Z");
-  gyms.change(atlas, { app: false });
+  gyms.remove(atlas, student(atlas, "ana").id);
   await coach.tick();
   expect(world.asked).toHaveLength(0);
-  gyms.change(atlas, { app: true });
+  gyms.enroll(atlas, ["ana@example.com"]);
   await coach.tick();
   expect(world.asked.length).toBeGreaterThan(0);
 });
@@ -344,8 +574,8 @@ test("the numbers of an exercise are the ones of the app", () => {
 
 test("erasing everything in the app also ends the site's session and what a gym could see", async () => {
   const { as, enter, gyms, atlas, store } = two();
-  gyms.change(atlas, { app: true });
   const [app, web] = [await as("ana"), await enter("ana")];
+  await web("PUT", `/mine/gyms/${atlas}`, { mine: true });
   await web("PUT", `/mine/presence/${atlas}`, { shares: true });
   store.saveLog("google:ana", day("a", MONDAY, 14));
   expect(await status(app("DELETE"))).toBe(200);
@@ -380,6 +610,7 @@ test("a file from before keeps everything in it", () => {
       expect(store.weights("google:ana")).toEqual([{ dia: MONDAY, kg: 71.3 }]);
       expect(store.contacts()).toHaveLength(1);
       expect(store.gyms.all()).toEqual([]);
+      expect(store.accounts.all()).toEqual([]);
       store.close();
     }
     // The version from before still writes to it, in case it has to come back.
@@ -407,11 +638,14 @@ test("the log never says who", async () => {
   }
 });
 
-test("the pages behind the sign-in run only what is ours, and Google's button only where it is", async () => {
+test("the pages behind the sign-in run only what is ours", async () => {
   const app = website(new Store(":memory:"));
-  const policy = async (path: string) => (await app.request(path)).headers.get("content-security-policy")!;
-  expect(await policy("/painel")).toContain("script-src 'self';");
-  expect(await policy("/painel")).not.toContain("google");
-  expect(await policy("/entrar")).toContain("script-src 'self' https://accounts.google.com/gsi/client;");
-  for (const path of ["/painel", "/entrar"]) expect(await policy(path)).toContain("frame-ancestors 'none'");
+  for (const path of ["/entrar", "/cadastro", "/plano", "/app", "/painel"]) {
+    const answer = await app.request(path);
+    const policy = answer.headers.get("content-security-policy")!;
+    expect(policy).toStartWith("default-src 'none'; script-src 'self'; style-src 'self';");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toMatch(/http|unsafe|data:/);
+    expect((await app.request(path + "/")).headers.get("location")).toBe(path);
+  }
 });

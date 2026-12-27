@@ -3,11 +3,12 @@ import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import type { Access, Who } from "./accounts";
 import type { Config } from "./config";
 import { localTime } from "./data";
 import type { Dietitian } from "./diet";
-import type { Access, Who } from "./gyms";
 import { mine } from "./mine";
+import { planOf, plans } from "./plans";
 import { Name } from "./website";
 import type { Sessions } from "./session";
 import type { Store } from "./store";
@@ -18,7 +19,7 @@ type Env = { Variables: { who: Who } };
 const COOKIE = "__Host-gymmr";
 const NONCE = "__Host-gymmr-login";
 const kept = { path: "/", secure: true, httpOnly: true, sameSite: "Strict" } as const;
-/** How long the sign-in page may stay open before it has to be loaded again. */
+/** How long somebody may take on Google's pages. */
 const LOGIN_SECONDS = 60 * 60;
 const MOST_STUDENTS = 5_000;
 /** The gyms are all here, and so is the month they pay for. */
@@ -26,7 +27,7 @@ const ZONE = "America/Sao_Paulo";
 
 const Email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const NewGym = z.object({ name: Name, owner: Email });
-const Change = z.object({ name: Name, owner: Email, app: z.boolean() }).partial();
+const Change = NewGym.partial();
 const Students = z.object({ emails: z.array(z.string().max(300)).min(1).max(1_000) });
 
 /**
@@ -47,8 +48,8 @@ const ours: MiddlewareHandler = async (c, next) => {
  * What the pages behind the sign-in ask for. Each route checks by itself what the account may do, going by what is
  * true now and not when it signed in. A gym's owner never gets what a student trains, weighs, eats, feels or says.
  */
-export function panel(config: Config, sessions: Sessions, store: Store, access: Access, dietitian: Dietitian, now: () => Date) {
-  const { gyms } = store;
+export function panel(config: Config, sessions: Sessions, store: Store, access: Access, dietitian: Dietitian, erase: (person: string) => void, now: () => Date) {
+  const { accounts, gyms } = store;
   const app = new Hono<Env>();
   const sent = async <T>(c: Context, shape: z.ZodType<T>) => shape.safeParse(await c.req.json().catch(() => null));
 
@@ -65,17 +66,20 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     return c.json({ clientId: config.GOOGLE_WEB_CLIENT_ID, nonce });
   });
 
+  /**
+   * Whoever Google vouches for gets in, since being in opens nothing by itself. Only signing up makes an account, and not
+   * having one is what they are told, about themselves and nobody else.
+   */
   app.post("/login", async (c) => {
-    const login = await sent(c, z.object({ credential: z.string().min(1).max(8_192) }));
+    const login = await sent(c, z.object({ credential: z.string().min(1).max(8_192), signup: z.boolean().default(false) }));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
     const nonce = getCookie(c, NONCE);
     deleteCookie(c, NONCE, kept);
     const who = nonce ? await sessions.google(login.data.credential, nonce) : null;
     if (!who) return c.json({ error: "unauthorized" }, 401);
-    if (!access.site(who.email)) return c.json({ error: "no_access" }, 403);
     const before = getCookie(c, COOKIE);
     if (before) gyms.close(before);
-    gyms.joined(who.email);
+    if (login.data.signup) accounts.create(who);
     const { token, seconds } = gyms.open(who, now().getTime());
     setCookie(c, COOKIE, token, { ...kept, maxAge: seconds });
     return c.json({ ok: true });
@@ -92,8 +96,7 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
   app.use(async (c, next) => {
     const token = getCookie(c, COOKIE);
     const who = token ? gyms.who(token, now().getTime()) : null;
-    if (!who || !access.site(who.email)) {
-      if (token) gyms.close(token);
+    if (!who) {
       deleteCookie(c, COOKIE, kept);
       return c.json({ error: "unauthorized" }, 401);
     }
@@ -102,21 +105,53 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
   });
 
   app.get("/me", (c) => {
-    const { email } = c.var.who;
+    const { person, email } = c.var.who;
+    const account = accounts.of(person);
     return c.json({
-      email, admin: access.admin(email), app: access.app(email), gyms: gyms.owned(email).map(({ id, name }) => ({ id, name })), memberships: gyms.memberships(email),
+      email, admin: access.admin(c.var.who), state: access.state(c.var.who), account: account !== null, plan: planOf(account?.plan ?? null)?.name ?? null, plans,
+      gyms: gyms.owned(email).map(({ id, name }) => ({ id, name })), kept: store.holds(person), memberships: gyms.memberships(email),
     });
+  });
+
+  // --- Signing up ---
+
+  app.post("/account", (c) => {
+    accounts.create(c.var.who);
+    return c.json({ ok: true });
+  });
+
+  app.put("/account/plan", async (c) => {
+    const choice = await sent(c, z.object({ plan: z.string().refine((id) => planOf(id)) }));
+    if (!choice.success) return c.json({ error: "bad_request" }, 400);
+    return accounts.choose(c.var.who.person, choice.data.plan) ? c.json({ ok: true }) : c.json({ error: "no_account" }, 403);
+  });
+
+  /** Everything of theirs goes, the account too. It is open to anybody who is in, whatever they lost. */
+  app.delete("/account", (c) => {
+    const { person, email } = c.var.who;
+    // The account goes first, so that a phone cannot send back what is being erased.
+    accounts.close(person);
+    gyms.leave(email);
+    // It ends the sessions too, on every computer.
+    erase(person);
+    deleteCookie(c, COOKIE, kept);
+    return c.json({ ok: true });
   });
 
   // --- The admin ---
 
   app.use("/admin/*", async (c, next) => {
-    if (!access.admin(c.var.who.email)) return c.json({ error: "forbidden" }, 403);
+    if (!access.admin(c.var.who)) return c.json({ error: "forbidden" }, 403);
     await next();
   });
 
   app.get("/admin/gyms", (c) => c.json({ gyms: gyms.all() }));
   app.get("/admin/contacts", (c) => c.json({ contacts: store.contacts() }));
+  app.get("/admin/accounts", (c) =>
+    c.json({
+      accounts: accounts.all().map(({ email, plan, created }) => ({ email, created, plan: planOf(plan)?.name ?? null, gyms: gyms.memberships(email).map(({ name }) => name) })),
+    }),
+  );
 
   app.post("/admin/gyms", async (c) => {
     const gym = await sent(c, NewGym);
@@ -140,7 +175,7 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     if (!gym) return c.json({ error: "not_found" }, 404);
     const today = localTime(now(), ZONE).day;
     return c.json({
-      id: gym.id, name: gym.name, app: gym.app, month: today.slice(0, 7),
+      id: gym.id, name: gym.name, month: today.slice(0, 7),
       students: gyms.students(gym.id).map(({ id, email, joined, shares }) => {
         const days = shares ? store.daysTrained(shares, `${today.slice(0, 7)}-01`, today) : null;
         return { id, email, joined, presence: days && { days: days.length, last: days.at(-1) ?? null } };
@@ -167,11 +202,19 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
 
   // --- Whoever trains ---
 
-  const trains = (email: string) => access.admin(email) || gyms.memberships(email).length > 0;
+  app.use("/mine/*", async (c, next) => {
+    const state = access.state(c.var.who);
+    if (state !== "ok") return c.json({ error: state }, 403);
+    await next();
+  });
 
-  app.get("/mine", (c) => {
-    const { person, email } = c.var.who;
-    return trains(email) ? c.json(mine(store, dietitian, person, now())) : c.json({ error: "forbidden" }, 403);
+  app.get("/mine", (c) => c.json(mine(store, dietitian, c.var.who.person, now())));
+
+  /** Whether that is their gym, for whoever a gym put on its list. */
+  app.put("/mine/gyms/:gym", async (c) => {
+    const choice = await sent(c, z.object({ mine: z.boolean() }));
+    if (!choice.success) return c.json({ error: "bad_request" }, 400);
+    return gyms.answer(c.req.param("gym"), c.var.who.email, choice.data.mine) ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
   /** Whether a gym sees the days they train. It is theirs to give and to take back. */

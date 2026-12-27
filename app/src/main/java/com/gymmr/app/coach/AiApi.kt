@@ -1,7 +1,10 @@
 package com.gymmr.app.coach
 
+import android.util.Log
 import com.gymmr.app.BuildConfig
 import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.training.Backend
+import com.gymmr.app.training.OldServer
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
@@ -44,6 +47,12 @@ interface Door {
 
     /** The token was turned down, so the next one has to be new. */
     fun expired() = Unit
+
+    /** The server knows who it is, and does not open the app for them. @param why what is missing, see [com.gymmr.app.auth.Gate]. */
+    fun barred(why: String) = Unit
+
+    /** Asks whether the app opens for whoever is signed in. Without an answer everything stays as it was. */
+    suspend fun check() = Unit
 }
 
 /** The server or the AI turned it down. @param why one of the reasons in `server/src/ai.ts` or `server/src/app.ts`. */
@@ -128,12 +137,15 @@ class AiApi(private val door: Door, private val http: OkHttpClient = Http) {
     }
 
     private suspend fun <T> send(path: String, body: RequestBody, read: suspend (Response) -> T): T {
-        val request = Request.Builder().url(door.url + path).header("Authorization", "Bearer ${door.token()}").post(body).build()
+        val request = Request.Builder().url(door.url + path).header("Authorization", "Bearer ${door.token()}")
+            // With it the server knows that this app has a screen for whoever is barred, and does not need the coach to say it.
+            .header("X-App", BuildConfig.VERSION_CODE.toString()).post(body).build()
         return withContext(Dispatchers.IO) {
             http.newCall(request).await().use { response ->
                 try {
                     if (response.isSuccessful) return@use read(response)
                     val why = Json.parseToJsonElement(response.body.string()).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+                    if (why != null && response.code == 403) door.barred(why)
                     throw if (why == null) IOException("$path answered ${response.code}") else AiRefused(why)
                 } catch (e: SerializationException) {
                     throw IOException("$path sent something unreadable", e)
@@ -167,6 +179,21 @@ class AiApi(private val door: Door, private val http: OkHttpClient = Http) {
 class ServerDoor(override val url: String, private val session: SessionStore, private val http: OkHttpClient) : Door {
     override fun expired() {
         session.serverToken = null
+    }
+
+    override fun barred(why: String) = session.gated(why)
+
+    override suspend fun check() {
+        try {
+            // Having got this far is the answer. What it says no to goes to [barred].
+            Backend(this, http).run { text(request("/v1/access")) }
+            session.gated(null)
+        } catch (e: OldServer) {
+            // It let the question through, and only does not know it.
+            session.gated(null)
+        } catch (e: IOException) {
+            Log.i("Door", "Could not ask whether the app opens: ${e.message}")
+        }
     }
 
     override suspend fun token(): String {

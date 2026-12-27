@@ -1,6 +1,9 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
+/** With fewer than this a list fits on the screen. */
+export const WORTH_SEARCHING = 12;
+
 export function Loading({ failed, again }: { failed: boolean; again: () => void }) {
   return (
     <div className="waiting" role="status">

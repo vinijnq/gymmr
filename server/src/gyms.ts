@@ -1,12 +1,11 @@
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import type { Config } from "./config";
+import type { Who } from "./accounts";
 
-export type Gym = { id: string; name: string; owner: string; app: boolean };
+export type Gym = { id: string; name: string; owner: string };
 export type Student = { id: string; email: string; joined: string | null; shares: string | null };
-export type Membership = { gym: string; name: string; app: boolean; shares: boolean };
-/** Somebody Google vouched for. What people keep goes by `person`, and what they may open by `email`. */
-export type Who = { person: string; email: string };
+/** @param joined whether they said it is their gym. */
+export type Membership = { gym: string; name: string; joined: boolean; shares: boolean };
 
 /** Long enough not to be a nuisance, short enough for a computer at a front desk. */
 const SESSION_DAYS = 7;
@@ -15,12 +14,12 @@ const hashOf = (token: string) => createHash("sha256").update(token).digest("hex
 /** The gyms, who is a student of each, and who is signed in on the site. */
 export class Gyms {
   constructor(private readonly db: Database) {
-    // `app` says whether the students may use the app, which spends on the AI. It is off until the admin says so.
-    db.run(`CREATE TABLE IF NOT EXISTS gym (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, app INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL)`);
-    // `shares` is the person who agreed to show the gym the days they train, or nothing.
+    db.run("CREATE TABLE IF NOT EXISTS gym (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, created TEXT NOT NULL)");
+    // `joined` is when they said it is their gym, and `declined` that they said it is not. `shares` is the person who
+    // agreed to show the gym the days they train, or nothing.
     db.run(`CREATE TABLE IF NOT EXISTS member (
-      id TEXT PRIMARY KEY, gym TEXT NOT NULL, email TEXT NOT NULL, added TEXT NOT NULL, joined TEXT, shares TEXT, UNIQUE (gym, email))`);
+      id TEXT PRIMARY KEY, gym TEXT NOT NULL, email TEXT NOT NULL, added TEXT NOT NULL, joined TEXT, declined INTEGER NOT NULL DEFAULT 0, shares TEXT,
+      UNIQUE (gym, email))`);
     db.run("CREATE INDEX IF NOT EXISTS member_email ON member (email)");
     // Only what the token hashes to, so that reading the file signs nobody in.
     db.run("CREATE TABLE IF NOT EXISTS web_session (hash TEXT PRIMARY KEY, person TEXT NOT NULL, email TEXT NOT NULL, until INTEGER NOT NULL)");
@@ -29,10 +28,9 @@ export class Gyms {
   // --- Gyms ---
 
   all(): (Gym & { students: number; joined: number })[] {
-    return this.db.query<Omit<Gym, "app"> & { app: number; students: number; joined: number }, []>(`
-      SELECT gym.id, name, owner, app, COUNT(member.id) AS students, COUNT(member.joined) AS joined
-      FROM gym LEFT JOIN member ON member.gym = gym.id GROUP BY gym.id ORDER BY name COLLATE NOCASE`).all()
-      .map((row) => ({ ...row, app: row.app === 1 }));
+    return this.db.query<Gym & { students: number; joined: number }, []>(`
+      SELECT gym.id, name, owner, COUNT(member.id) AS students, COUNT(member.joined) AS joined
+      FROM gym LEFT JOIN member ON member.gym = gym.id GROUP BY gym.id ORDER BY name COLLATE NOCASE`).all();
   }
 
   create(name: string, owner: string): string {
@@ -42,14 +40,12 @@ export class Gyms {
   }
 
   /** Whether there was such a gym. */
-  change(id: string, { name, owner, app }: Partial<Omit<Gym, "id">>): boolean {
-    return this.db.query("UPDATE gym SET name = COALESCE(?, name), owner = COALESCE(?, owner), app = COALESCE(?, app) WHERE id = ?")
-      .run(name ?? null, owner ?? null, app === undefined ? null : Number(app), id).changes > 0;
+  change(id: string, { name, owner }: Partial<Omit<Gym, "id">>): boolean {
+    return this.db.query("UPDATE gym SET name = COALESCE(?, name), owner = COALESCE(?, owner) WHERE id = ?").run(name ?? null, owner ?? null, id).changes > 0;
   }
 
   owned(email: string): Gym[] {
-    return this.db.query<Omit<Gym, "app"> & { app: number }, [string]>("SELECT id, name, owner, app FROM gym WHERE owner = ? ORDER BY name COLLATE NOCASE").all(email)
-      .map((row) => ({ ...row, app: row.app === 1 }));
+    return this.db.query<Gym, [string]>("SELECT id, name, owner FROM gym WHERE owner = ? ORDER BY name COLLATE NOCASE").all(email);
   }
 
   // --- Students ---
@@ -70,23 +66,25 @@ export class Gyms {
     return this.db.query("DELETE FROM member WHERE gym = ? AND id = ?").run(gym, id).changes > 0;
   }
 
+  /** The gyms that have them on the list, but for those they said are not theirs. */
   memberships(email: string): Membership[] {
-    return this.db.query<{ gym: string; name: string; app: number; shares: string | null }, [string]>(`
-      SELECT gym, name, app, shares FROM member JOIN gym ON gym.id = member.gym WHERE email = ? ORDER BY name COLLATE NOCASE`).all(email)
-      .map((row) => ({ ...row, app: row.app === 1, shares: row.shares !== null }));
+    return this.db.query<{ gym: string; name: string; joined: string | null; shares: string | null }, [string]>(`
+      SELECT gym, name, joined, shares FROM member JOIN gym ON gym.id = member.gym WHERE email = ? AND NOT declined ORDER BY name COLLATE NOCASE`).all(email)
+      .map((row) => ({ ...row, joined: row.joined !== null, shares: row.shares !== null }));
   }
 
-  opensApp(email: string): boolean {
-    return this.db.query("SELECT 1 FROM member JOIN gym ON gym.id = member.gym WHERE email = ? AND app = 1 LIMIT 1").get(email) !== null;
-  }
-
-  joined(email: string) {
-    this.db.query("UPDATE member SET joined = ? WHERE email = ? AND joined IS NULL").run(new Date().toISOString(), email);
+  /**
+   * Whether that is a gym of theirs, in their own words. Until they say it is, the gym is told nothing, or anybody could
+   * write down an address to find out who uses gymmr. For the same reason it is not told about a no.
+   */
+  answer(gym: string, email: string, yes: boolean): boolean {
+    return this.db.query("UPDATE member SET joined = CASE WHEN ? THEN COALESCE(joined, ?) END, declined = ?, shares = CASE WHEN ? THEN shares END WHERE gym = ? AND email = ?")
+      .run(yes, new Date().toISOString(), !yes, yes, gym, email).changes > 0;
   }
 
   /** Whether that is a gym of theirs. */
   share(gym: string, { person, email }: Who, on: boolean): boolean {
-    return this.db.query("UPDATE member SET shares = ? WHERE gym = ? AND email = ?").run(on ? person : null, gym, email).changes > 0;
+    return this.db.query("UPDATE member SET shares = ? WHERE gym = ? AND email = ? AND joined IS NOT NULL").run(on ? person : null, gym, email).changes > 0;
   }
 
   // --- Who is signed in on the site ---
@@ -107,19 +105,14 @@ export class Gyms {
     this.db.query("DELETE FROM web_session WHERE hash = ?").run(hashOf(token));
   }
 
-  /** For whoever erased everything. Being on a gym's list is up to the gym. */
+  /** For whoever closed their account. Being on a gym's list is up to the gym, which goes back to being told nothing. */
+  leave(email: string) {
+    this.db.query("UPDATE member SET joined = NULL, shares = NULL WHERE email = ?").run(email);
+  }
+
+  /** For whoever erased everything. */
   forget(person: string) {
     this.db.query("UPDATE member SET shares = NULL WHERE shares = ?").run(person);
     this.db.query("DELETE FROM web_session WHERE person = ?").run(person);
   }
-}
-
-/** What an account may do. It is looked up on every request, so whoever loses a role loses it right there. */
-export class Access {
-  constructor(private readonly config: Config, private readonly gyms: Gyms) {}
-
-  /** The list only changes on the server. Nothing on the site makes an admin. */
-  admin = (email: string) => this.config.ALLOWED_EMAILS.has(email);
-  app = (email: string) => this.admin(email) || this.gyms.opensApp(email);
-  site = (email: string) => this.admin(email) || this.gyms.owned(email).length > 0 || this.gyms.memberships(email).length > 0;
 }

@@ -1,6 +1,7 @@
 package com.gymmr.app
 
 import android.Manifest
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -34,6 +35,7 @@ import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
 import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.entry.EntryScreen
+import com.gymmr.app.entry.GateScreen
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
 import com.gymmr.app.food.FoodCard
@@ -108,10 +110,17 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
         val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope, ai.food) }
         val online = remember { Connection.watch(context) }
         val kitchen = remember(trainer) { Kitchen(store, ai.food, trainer.line, scope) }
-        LaunchedEffect(trainer) { trainer.run(online) }
-        LaunchedEffect(kitchen) { kitchen.run(online) }
+        val gate = session.gate
+        // They start over when the gate opens, since all they had to tell or to ask was turned down until then.
+        LaunchedEffect(trainer, gate) { trainer.run(online) }
+        LaunchedEffect(kitchen, gate) { kitchen.run(online) }
         // Once per start: the server may have lost the phone's address, or Firebase given it a new one.
-        LaunchedEffect(account.email) { Push.register(context) }
+        LaunchedEffect(account.email, gate) { if (gate == null) Push.register(context) }
+        // Whoever went to the site comes back this way, and so does whoever lost the plan in the meantime.
+        LifecycleResumeEffect(account.email) {
+            val asking = scope.launch { ai.door?.check() }
+            onPauseOrDispose { asking.cancel() }
+        }
         val signOut = {
             WorkoutService.stop(context)
             Reminders.clearAll(context)
@@ -121,7 +130,10 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
             Unit
         }
         CompositionLocalProvider(LocalSprites provides trainer.sprites) {
-            if (store.outdated) {
+            // Whoever is in the middle of a workout finishes it first. All of it is on the phone.
+            if (gate != null && store.going.session == null) {
+                GateScreen(gate, account, ai.door?.url.orEmpty(), onRetry = { ai.door?.check() }, onSignOut = signOut, onErase = { erase(context, kitchen, trainer, ai) })
+            } else if (store.outdated) {
                 ChangedNotice(onAccept = { store.noticed = NOTICE }, onDecline = store::withoutAi)
             } else if (store.stage == Stage.Done) {
                 val connected by online.collectAsState(true)
@@ -150,7 +162,12 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
             error = null
             scope.launch {
                 when (val result = auth.signIn(context)) {
-                    is SignInResult.Success -> session.signIn(result.account, result.idToken)
+                    is SignInResult.Success -> {
+                        // Asked before going in, so that nobody sees the app for a moment and then is taken out of it.
+                        session.arriving(result.idToken)
+                        ai.door?.check()
+                        session.signIn(result.account, result.idToken)
+                    }
                     is SignInResult.Failure -> error = result.message
                     SignInResult.Cancelled -> Unit
                 }
@@ -164,6 +181,14 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
 private fun connectedAi(session: SessionStore): Ai {
     val context = LocalContext.current
     return remember(session) { Ai.connect(context.applicationContext, session) }
+}
+
+/** Leaves nothing about this account on the phone nor on the server. */
+private fun erase(context: Context, kitchen: Kitchen, trainer: Trainer, ai: Ai) {
+    kitchen.forget()
+    trainer.erase()
+    Reminders.Weight.clear(context)
+    ai.voice?.forget()
 }
 
 private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice, Weight, Health, Build, Review, Progress }
@@ -193,12 +218,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
         onCheckGym = { page = Page.CheckGym },
         onProfile = { page = Page.Profile },
         onChat = { page = if (ai.brain != null) Page.Chat else Page.Profile },
-        onErase = {
-            kitchen.forget()
-            trainer.erase()
-            Reminders.Weight.clear(context)
-            ai.voice?.forget()
-        },
+        onErase = { erase(context, kitchen, trainer, ai) },
         onSignOut = onSignOut,
         onVoice = { page = Page.Voice }.takeIf { voice != null },
     )

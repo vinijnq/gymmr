@@ -1,15 +1,15 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
+import { Access, type State } from "./accounts";
 import { Ai, AiError, forPhone, nameOf, troubleOf } from "./ai";
 import { Bank } from "./bank";
 import { Coach } from "./coach";
 import type { Config } from "./config";
 import { Dietitian } from "./diet";
 import { food } from "./food";
-import { Access } from "./gyms";
 import { LINES, PICKS } from "./lines";
 import { Mouth } from "./live";
 import { panel } from "./panel";
@@ -72,6 +72,19 @@ const Speech = z.object({ input: z.string().min(1).max(MOST_SPEECH), voice: z.en
 const Live = z.union([z.object({ voice: z.enum(VOICE_NAMES) }), z.object({ text: z.string().min(1).max(MOST_SPEECH) }), z.object({ end: z.literal(true) })]);
 /** No answer takes longer than this to be thought of, written and heard. */
 const LONGEST_LIVE_MS = 5 * 60_000;
+
+/** What whoever cannot get in reads as if the coach had said it, in an app from before it had a screen for this. */
+const barred = (state: Exclude<State, "ok">, host: string) =>
+  state === "no_account"
+    ? `Pra treinar comigo, primeiro cria tua conta em ${host}/cadastro e escolhe o plano. Depois volta aqui e me escreve de novo.`
+    : `Falta escolher teu plano em ${host}/plano. Depois volta aqui e me escreve de novo.`;
+
+const tell = (c: Context, content: string) =>
+  streamSSE(c, async (stream) => {
+    await stream.writeSSE({ data: JSON.stringify({ choices: [{ delta: { content } }] }) });
+    await stream.writeSSE({ data: "[DONE]" });
+  });
+
 type Line = { onMessage: (data: string, ws: Bun.ServerWebSocket<Line>) => void; onClose: () => void };
 
 /** For `Bun.serve`, next to the app itself. Each line that is open brings what to do with it. */
@@ -99,10 +112,17 @@ export function createApp(
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
   const push = new Push(config);
-  const access = new Access(config, store.gyms);
+  const access = new Access(config, store.accounts, store.gyms);
   const coach = new Coach(ai, store, (person, title, body) => push.send(title, body, person), now, access.app);
 
   const dietitian = new Dietitian(ai, store, (person, title, body) => push.send(title, body, person), now);
+
+  /** Everything of somebody, wherever they asked for it. First goes whatever may still write something. */
+  function erase(person: string) {
+    dietitian.forget(person);
+    push.forget(person);
+    coach.erase(person);
+  }
 
   const app = new Hono<{ Variables: { person: string } }>();
 
@@ -112,7 +132,7 @@ export function createApp(
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
   app.route("/", website(store));
-  app.route("/painel/api", panel(config, sessions, store, access, dietitian, now));
+  app.route("/painel/api", panel(config, sessions, store, access, dietitian, erase, now));
   app.use(bodyLimit({ maxSize: 100 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));
@@ -121,8 +141,8 @@ export function createApp(
     const login = Login.safeParse(await c.req.json().catch(() => null));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
     const who = await sessions.google(login.data.googleIdToken);
-    if (!who || !access.app(who.email)) return c.json({ error: "unauthorized" }, 401);
-    store.gyms.joined(who.email);
+    if (!who) return c.json({ error: "unauthorized" }, 401);
+    // It only says who somebody is. Whether the app opens for them is asked again on every request.
     return c.json({ token: await sessions.issue(who) });
   });
 
@@ -139,11 +159,24 @@ export function createApp(
   app.use("/v1/*", async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     const who = token && (await sessions.read(token));
-    if (!who || !access.app(who.email)) return c.json({ error: "unauthorized" }, 401);
+    if (!who) return c.json({ error: "unauthorized" }, 401);
+    const state = access.state(who);
+    // Whoever lost the app may still erase what they left here.
+    if (state !== "ok" && !(c.req.method === "DELETE" && c.req.path === "/v1/training")) {
+      // A phone that says its version knows what to do with the reason. The ones from before only show what the coach says.
+      if (!c.req.header("x-app") && c.req.path === "/v1/chat/completions") {
+        const chat = Chat.safeParse(await c.req.json().catch(() => null));
+        if (chat.data?.tool_choice === "none") return tell(c, barred(state, c.req.header("host") ?? ""));
+      }
+      return c.json({ error: state }, 403);
+    }
     store.knownAs(who.person, who.email);
     c.set("person", who.person);
     await next();
   });
+
+  /** Whether the app opens for them. The answer is in the check above. */
+  app.get("/v1/access", (c) => c.json({ ok: true }));
 
   app.post("/v1/push/token", async (c) => {
     if (!push.on) return c.json({ error: "push_off" }, 503);
@@ -155,10 +188,7 @@ export function createApp(
 
   app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), {
     changed: (person, athlete) => dietitian.learned(person, athlete),
-    forget: (person) => {
-      dietitian.forget(person);
-      push.forget(person);
-    },
+    erase,
   }));
   app.route("/v1/food", food(store, dietitian, new Quota(config.DAILY_MEALS), new Quota(config.DAILY_DIETS)));
   app.route("/v1/exercises", sprites(config.SPRITES));

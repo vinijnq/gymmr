@@ -144,7 +144,7 @@ cp .env.example .env    # preenche as chaves da Agnes e do OpenRouter, o segredo
 docker compose up
 ```
 
-Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclui a tua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin no site. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclui a tua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin, e entra no app sem criar conta. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
@@ -160,33 +160,40 @@ As fotos da academia são feitas no Blender com os aparelhos do app, em `art/sit
 
 Para rodar localmente, use `bun install --frozen-lockfile` e `bun run dev` em `server/`, com o ambiente do servidor configurado. Depois de editar a interface, rode `bun run build` para atualizar `dist/`. O simulador em `web/rate.ts` dá um desconto maior nas primeiras matrículas. Entre 1 e 149 alunos, o preço em reais por pessoa é `5 + 5 × ((150 − alunos) / 149)²`, arredondado em centavos, com mínimo de R$ 5,01. A partir de 150 alunos, o preço fica em R$ 5. O total mensal é o preço individual arredondado vezes o número de alunos.
 
-O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O nome, a cor e a logo da prévia ficam no navegador. Quem consulta os pedidos é o admin, em "Contatos" no painel, ou `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não libera o login automaticamente.
+O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O nome, a cor e a logo da prévia ficam no navegador. Quem consulta os pedidos é o admin, em "Contatos" no painel, ou `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não cria conta.
 
 ### Login e painéis
 
 <p>
-  <img src="docs/site/painel-dono.png" width="400" alt="Painel do dono de academia">
-  <img src="docs/site/painel-aluno.png" width="400" alt="Painel do aluno">
+  <img src="docs/site/entrar-celular.png" width="180" alt="Tela de entrar no celular">
+  <img src="docs/site/plano-celular.png" width="180" alt="Escolha do plano no celular">
+  <img src="docs/site/painel-dono.png" width="300" alt="Painel do dono de academia">
+  <img src="docs/site/painel-aluno.png" width="300" alt="Painel do aluno">
 </p>
 
-`/entrar` usa a mesma conta do Google e o mesmo `GOOGLE_WEB_CLIENT_ID` do app, e `/painel` mostra o que a conta pode ver. As telas estão em `web/panel` e as regras em `src/panel.ts` e `src/gyms.ts`.
+O cadastro é no site, com a mesma conta do Google do app: `/cadastro` cria a conta, `/plano` escolhe o plano e `/app` baixa o APK. Quem já tem conta usa `/entrar`, e `/painel` mostra o que ela pode ver. As telas estão em `web/panel` e as regras em `src/accounts.ts`, `src/gyms.ts` e `src/panel.ts`.
 
 | Quem | Como vira | O que vê e faz |
 |---|---|---|
-| Admin | está em `ALLOWED_EMAILS`, no servidor | cria academias, define o e-mail do dono, liga ou desliga o app de cada uma, lê os contatos do formulário |
-| Dono | é o e-mail definido pelo admin | só a própria academia: cadastra e remove alunos, vê quem já entrou e quanto fica o mês |
-| Aluno | foi cadastrado por um dono | os próprios treinos, evolução, peso e dieta, só pra ler |
+| Admin | está em `ALLOWED_EMAILS`, no servidor | usa o app sem conta nem plano, cria academias, define o e-mail do dono, vê quem criou conta e lê os contatos do formulário |
+| Dono | é o e-mail definido pelo admin | só a própria academia: cadastra e remove alunos, vê quem confirmou e quanto fica o mês |
+| Aluno | criou a conta e tem plano, ou está na lista de uma academia | o app, e no site os próprios treinos, evolução, peso e dieta, só pra ler |
 
-**Pra ligar no Google**, uma vez só: no [Google Cloud Console](https://console.cloud.google.com/auth/clients), abre o cliente do tipo **Aplicativo da Web** e põe `https://gymmr.vendua.com.br` em **Origens JavaScript autorizadas**, sem barra no fim. Pra testar no computador, soma `http://localhost` e `http://localhost:8787`. O site só pede nome, e-mail e foto, e pra isso o Google deixa qualquer conta entrar [mesmo com o app em modo de teste](https://support.google.com/cloud/answer/15549945).
+**Pra ligar no Google**, uma vez só: no [Google Cloud Console](https://console.cloud.google.com/auth/clients), abre o cliente do tipo **Aplicativo da Web** e põe `https://gymmr.vendua.com.br/entrar` em **URIs de redirecionamento autorizados**. Pra testar no computador, soma `http://localhost:8787/entrar`. O site só pede nome, e-mail e foto, e pra isso o Google deixa qualquer conta entrar [mesmo com o app em modo de teste](https://support.google.com/cloud/answer/15549945).
 
-- **O acesso ao app** de quem é aluno nasce desligado, porque cada pessoa usando gasta IA. Com ele desligado, o aluno entra no site e não entra no app. Quem está em `ALLOWED_EMAILS` entra sempre. Se a pessoa perde o acesso, o ajuste de domingo dela também para.
-- **`ALLOWED_EMAILS` agora é a lista de admins.** Pra um amigo testar o app, cria uma academia, liga o app dela e cadastra o amigo como aluno.
-- **O papel é conferido no servidor em cada pedido**, pelo que vale naquela hora. Quem sai da lista perde o acesso no pedido seguinte. A academia de outro dono responde igual a uma que não existe.
-- **O dono nunca recebe** exercício, carga, peso, comida, dor nem conversa. Os dias de treino do mês só aparecem se o aluno ligar isso no painel dele, e ele desliga quando quiser. O texto do site diz a mesma coisa, e um teste confere os dois.
-- **Remover um aluno** tira o acesso e o aceite dele, e não apaga o que ele treinou. Depois disso ele não entra mais no app pra usar "Apagar meus dados", então precisa pedir pra gente.
+- **Quem entra no app:** o servidor confere em cada pedido de `/v1`. Sem conta responde 403 `no_account`, e com conta e sem plano, 403 `no_plan`. O app mostra o que falta, abre a página certa do site e confere de novo quando a pessoa volta. APK antigo não tem essa tela, então o coach é que fala o endereço. Entrar com o Google, sozinho, não abre nada.
+- **Planos:** estão em `src/plans.ts`. Hoje só tem o individual, R$ 19,90 por mês. Escolher anota a escolha e abre o app, sem cobrar. **Não existe pagamento.**
+- **Aluno de academia** não escolhe plano, vale o da academia. Pra ela aparece "Ainda não" até o próprio aluno dizer que treina lá, e um "não" também fica como "Ainda não". Se não fosse assim, daria pra descobrir quem usa o gymmr só cadastrando e-mails.
+- **`ALLOWED_EMAILS` é a lista de admins**, e só muda no servidor. Um amigo que quer testar cria a conta no site.
+- **O papel é conferido no servidor em cada pedido**, pelo que vale naquela hora. A academia de outro dono responde igual a uma que não existe.
+- **O dono nunca recebe** exercício, carga, peso, comida, dor nem conversa. Os dias de treino do mês só aparecem se o aluno ligar isso no painel dele, e ele desliga quando quiser. O texto do site diz a mesma coisa.
+- **Remover um aluno** tira o acesso que ele tinha pela academia, e não apaga o que ele treinou.
+- **Apagar** funciona mesmo pra quem perdeu o plano ou a academia. No site vai tudo, com a conta e as sessões. No app vão os dados, e a conta fica.
+- **O login** vai pra página do Google e volta pra `/entrar` com o token depois do `#`, que o navegador não manda pra servidor nenhum e que sai do endereço na hora. O token só vale com o cookie da página que pediu, uma vez. O Google recomenda o script dele pra isso. Aqui não roda, porque sem script de fora a página aceita só código nosso e o botão pode ser desenhado dentro das [regras da marca](https://developers.google.com/identity/branding-guidelines).
 - **A sessão** dura 7 dias, num cookie `HttpOnly`, `Secure` e `SameSite=Strict`, e "Sair" acaba com ela no servidor. O banco guarda só o hash. Mudança só é aceita de uma página nossa.
-- **Preço:** o painel mostra a conta de `web/rate.ts` pra quem está cadastrado hoje. Não cobra nada.
-- **Banco:** três tabelas novas (`gym`, `member`, `web_session`) e uma coluna nova em `athlete`, com o e-mail da conta. Nada do que existia muda, e a versão anterior do servidor ainda abre o arquivo.
+- **Baixar o app:** `/app` aponta pra `releases/latest/download/gymmr-release.apk`, então pega sempre a última release. No computador mostra um QR feito aqui (`web/panel/qr.ts`), e no iPhone diz que não tem.
+- **Preço da academia:** o painel mostra a conta de `web/rate.ts` pra quem está cadastrado hoje. Não cobra nada.
+- **Banco:** quatro tabelas novas (`account`, `gym`, `member`, `web_session`) e uma coluna nova em `athlete`, com o e-mail da conta. Nada do que existia muda, e a versão anterior do servidor ainda abre o arquivo.
 
 ### Voz
 
