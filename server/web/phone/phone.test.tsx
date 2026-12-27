@@ -1,0 +1,72 @@
+import { expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { snack } from "./Food";
+import { chestDay, exercises, legDay, number, weeks } from "./plan";
+import { Setup } from "./Setup";
+import { AppScreens } from "./Tabs";
+import { adjust, answer, asks, busy, complete, current, doneSets, easier, fewer, first, hurry, hurts, start, totalSets, undo, undoSet } from "./session";
+
+test("the phones only show exercises that the catalog has", () => {
+  for (const [id, one] of Object.entries(exercises)) expect(one.id).toBe(id);
+  for (const { workouts } of weeks) for (const { items } of workouts) for (const { id, swap } of items) for (const one of [id, swap?.id ?? id]) expect(exercises[one]?.name).toBeTruthy();
+});
+
+test("too heavy goes down to the light load once, and can be taken back", () => {
+  const before = start(legDay);
+  const lighter = easier(before);
+  expect(current(lighter)!.kg).toBe(70);
+  expect(lighter.note!.changes).toEqual(["Agachamento livre: 80\u00a0kg → 70\u00a0kg"]);
+  expect(easier(lighter).note!.say).toContain("carga leve");
+  expect(undo(lighter).blocks).toEqual(before.blocks);
+  expect(current(easier(start(chestDay)))!.kg).toBe(55);
+});
+
+test("a set is done with the load of then, rests, and can be taken back even in another exercise", () => {
+  let session = start(legDay);
+  session = complete(session, "Na medida", 1000);
+  expect(session.restUntil).toBe(151_000);
+  expect(current(session)!.done).toEqual([{ kg: 80, reps: 8, feel: "Na medida" }]);
+  session = undo(complete(easier(session), "Pesado", 0));
+  expect(current(session)!.done.map(({ kg }) => kg)).toEqual([80, 70]);
+  const moved = first(session, "leg-curl");
+  expect(current(moved)!.id).toBe("leg-curl");
+  expect(current(undoSet(moved))!.id).toBe("squat");
+  expect(doneSets(undoSet(moved))).toBe(1);
+  let all = start(legDay);
+  while (current(all)) all = complete(all, "Fácil", 0);
+  expect(doneSets(all)).toBe(totalSets(all));
+  expect(all.restUntil).toBe(0);
+});
+
+test("the other buttons do what the app does", () => {
+  const legs = start(legDay);
+  expect(current(busy(legs))!.id).toBe("db-goblet-squat");
+  expect(current(fewer(legs))!.reps).toBe(6);
+  expect(hurry(legs).note!.changes).toEqual(["Tirei Panturrilha com halteres"]);
+  // A knee that hurts takes the squat and the leg press out, and a back only changes the squat.
+  expect(hurts(legs, "Joelho", "Knee").blocks.map(({ id }) => id)).toEqual(["leg-curl", "dumbbell-calf-raise"]);
+  expect(hurts(legs, "Lombar", "LowerBack").blocks[0]!.id).toBe("db-goblet-squat");
+  expect(hurts(legs, "Punho", "Wrist").note!.changes[0]).toContain("não força aí");
+  expect(current(adjust(legs, -3, 0))).toMatchObject({ kg: 0 });
+  const said = answer(legs, asks[0]);
+  expect(current(said)).toMatchObject({ kg: 72, rest: 180 });
+  expect(undo(said).blocks).toEqual(legs.blocks);
+  expect(totalSets(answer(legs, asks[1]))).toBeLessThan(totalSets(legs));
+});
+
+test("the snack is what TACO says", async () => {
+  const { alimentos }: { alimentos: { nome: string; kcal: number; p: number }[] } = await Bun.file("food/ferramentas/taco.json").json();
+  const of = (name: string) => alimentos.find((food) => food.nome === name)!;
+  const banana = of("Banana, prata, crua");
+  const yogurt = of("Iogurte, natural");
+  expect(snack.kcal).toBe(Math.round(banana.kcal * 1.6) + Math.round(yogurt.kcal * 2));
+  expect(snack.protein).toBeCloseTo(banana.p * 1.6 + yogurt.p * 2, 0);
+});
+
+test("every screen can be drawn, and says numbers as in Brazil", () => {
+  expect(number(1338)).toBe("1.338");
+  expect(number(12.5)).toBe("12,5");
+  for (const tab of ["Hoje", "Treino", "Dieta"] as const) expect(renderToStaticMarkup(<AppScreens tab={tab} />)).toContain("Dieta");
+  expect(renderToStaticMarkup(<AppScreens going />)).toContain("Tá pesado");
+  for (const from of ["pain", "week", "gym"] as const) expect(renderToStaticMarkup(<Setup from={from} />)).toContain("<h4");
+});

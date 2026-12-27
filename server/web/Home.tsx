@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Footer } from "./App";
 import { Identity } from "./Identity";
-import { BrandedPhone, Phone } from "./Phone";
+import { ProgressScreen } from "./phone/Growth";
+import { Brand } from "./phone/parts";
+import { Phone } from "./phone/Phone";
+import { chestDay } from "./phone/plan";
+import { AppScreens } from "./phone/Tabs";
 import { Price } from "./Price";
 import { useGym } from "./theme";
 
@@ -31,7 +35,11 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             </div>
           </div>
           <figure>
-            <BrandedPhone />
+            <Phone label={`Prévia do app com o nome ${name || "da sua academia"}`} eager>
+              <Brand value={gym}>
+                <AppScreens workout={chestDay} />
+              </Brand>
+            </Phone>
           </figure>
         </section>
         <Heavy />
@@ -41,17 +49,23 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             <article>
               <h3>O treino já está pronto</h3>
               <p>A IA monta o mês com a rotina dele e com os aparelhos da sua sala. Carga, séries e tempo já vêm decididos.</p>
-              <Phone shot="training" alt="O mês no gymmr, com quatro semanas e o treino de cada dia" />
+              <Phone label="O mês de treino no gymmr">
+                <AppScreens tab="Treino" />
+              </Phone>
             </article>
             <article>
               <h3>O almoço entra na conta</h3>
-              <p>Ele tira uma foto do prato e corrige o que quiser. As calorias saem da tabela brasileira de alimentos.</p>
-              <Phone shot="food" alt="Diário de comida do gymmr, com café da manhã, almoço e o que falta comer no dia" />
+              <p>Ele conta o que comeu ou tira uma foto, e corrige o que quiser. As calorias saem da tabela brasileira de alimentos.</p>
+              <Phone label="O diário de comida do gymmr">
+                <AppScreens tab="Dieta" />
+              </Phone>
             </article>
             <article>
-              <h3>A força aparece no fim do mês</h3>
-              <p>O resumo mostra o que subiu e o que ficou parado em cada músculo. É daí que sai o plano do mês seguinte.</p>
-              <Phone shot="training-review" alt="Resumo do mês no gymmr, com o corpo pintado pelos músculos que ficaram mais fortes" />
+              <h3>A força fica registrada</h3>
+              <p>Ele abre o exercício e vê a carga de cada treino. O resumo do mês diz o que subiu e o que parou.</p>
+              <Phone label="A evolução de cada exercício no gymmr">
+                <ProgressScreen />
+              </Phone>
             </article>
           </div>
         </section>
@@ -98,42 +112,17 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
   );
 }
 
-const answers = {
-  session: ["Na série", "Supino a 62 kg, a carga que o app escolheu para hoje.", "Tela do treino do gymmr, na primeira série do supino, com 62 kg"],
-  "session-changed": ["Tá pesado", "A carga cai de 62 para 55 kg na hora, até sem internet. Dá para desfazer.", "O supino baixou de 62 para 55 kg"],
-  "session-pain": ["Tá doendo", "O app pergunta onde e tira do treino o que força o lugar. Dor no peito, tontura ou falta de ar param tudo.", "O app pergunta onde dói"],
-} as const;
-type Answer = keyof typeof answers;
-
-/** The two buttons of the app work here too, on the phone and beside it. */
 function Heavy() {
-  const [shot, setShot] = useState<Answer>("session");
   return (
     <section className="heavy">
       <div className="words">
         <h2>Pesou? O treino muda na hora.</h2>
-        <p>O aluno toca no que aconteceu e segue treinando.</p>
-        <div className="choices" role="group" aria-label="O que aconteceu na série">
-          {(Object.keys(answers) as Answer[]).map((id) => (
-            <button key={id} aria-pressed={shot === id} onClick={() => setShot(id)}>
-              <b>{answers[id][0]}</b>
-              <span>{answers[id][1]}</span>
-            </button>
-          ))}
-        </div>
-        {/* On a phone only the chosen answer is spelled out, so that the screen it changes stays in sight. */}
-        <p className="chosen" aria-hidden="true">
-          {answers[shot][1]}
-        </p>
+        <p>O aluno toca em “Tá pesado” e a carga cai de 62 para 55 kg, até sem internet. Dá para desfazer.</p>
+        <p>Se alguma coisa dói, o app pergunta onde e tira do treino o que força o lugar. Dor no peito, tontura ou falta de ar param tudo.</p>
       </div>
       <figure>
-        <Phone shot={shot} alt={answers[shot][2]}>
-          {shot === "session" && (
-            <>
-              <button className="press too-heavy" aria-label="Tá pesado" onClick={() => setShot("session-changed")} />
-              <button className="press hurts" aria-label="Tá doendo" onClick={() => setShot("session-pain")} />
-            </>
-          )}
+        <Phone label="Um treino de peito no gymmr">
+          <AppScreens workout={chestDay} going hint="heavy" />
         </Phone>
       </figure>
     </section>

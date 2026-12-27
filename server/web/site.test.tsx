@@ -11,11 +11,11 @@ import { cleanName, INK, inkOn, NAME_LENGTH, WHITE } from "./theme";
 test("every page links to the others, and nothing links to an id that is not there", () => {
   const html = Object.fromEntries((Object.keys(pages) as Page[]).map((page) => [page, renderToStaticMarkup(<App page={page} />)]));
   for (const page of Object.values(html)) {
-    for (const path of ["/", "/sala", "/alunos", "/entrar"]) expect(page).toContain(`href="${path}"`);
+    for (const path of ["/", "/sala", "/academias", "/entrar"]) expect(page).toContain(`href="${path}"`);
     // The license of the equipment asks for credit wherever its pictures are.
     expect(page).toContain("creativecommons.org/licenses/by/4.0/");
   }
-  expect(html.index).toContain('href="/sala#perguntas"');
+  expect(html.academias).toContain('href="/sala#perguntas"');
   expect(html.sala).toContain('id="perguntas"');
 });
 
@@ -26,8 +26,12 @@ test("the pages say what a gym has to know before it signs", () => {
   // The same thing the panel of a gym's owner does, see test/panel.test.ts.
   expect(room).toContain("nunca aparecem para a academia");
   expect(room).toContain("Se ele aceitar, aparecem também os dias em que treinou no mês");
-  expect(renderToStaticMarkup(<App page="alunos" />)).toContain("pra treinar os modelos");
-  expect(renderToStaticMarkup(<App page="index" />)).toContain("uma prévia dela");
+  expect(renderToStaticMarkup(<App page="academias" />)).toContain("uma prévia dela");
+});
+
+test("the first page is for students, says what they have to know, and calls the owner of a gym", () => {
+  const first = renderToStaticMarkup(<App page="index" />);
+  for (const words of ['href="/cadastro"', 'href="/entrar"', "R$ 19,90", "Nada é cobrado por enquanto", "Android 8", "pra treinar os modelos", "Você é dono de academia?"]) expect(first).toContain(words);
 });
 
 test("a room only counts exercises it has everything for", () => {

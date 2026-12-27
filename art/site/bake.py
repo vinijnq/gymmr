@@ -1,11 +1,11 @@
-"""One picture of the full wide room, for the link to it."""
+"""One picture of the full wide room, with the middle of the wall free for words."""
 import json, os
 from PIL import Image, ImageChops
 WEB=os.path.dirname(os.path.abspath(__file__))+'/../../server/web/'; A=WEB+'assets/'
 room=Image.open(A+'wide-room.webp').convert('RGBA'); W,H=room.size
 red=Image.new('L',(W,H),0)
 items=json.load(open(WEB+'layers.json'))['wide']['items']
-use={'crossover','dumbbells','rack','leg_press','leg_extension','bench','elliptical','treadmill','barbell','lat_pulldown'}
+use={'crossover','dumbbells','rack','leg_press','leg_extension','bench','elliptical','treadmill','barbell'}
 box=lambda b:(round(b[0]*W/100),round(b[1]*H/100),max(1,round(b[2]*W/100)),max(1,round(b[3]*H/100)))
 items=[i for i in items if i['model'] in use]
 for part in ('shade','item'):

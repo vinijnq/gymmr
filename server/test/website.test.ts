@@ -45,6 +45,12 @@ test("public contact requests are validated and kept once per email and audience
       const moved = await app.request(old);
       expect([moved.status, moved.headers.get("Location")]).toEqual([308, "/sala"]);
     }
+    for (const old of ["/alunos", "/alunos/"]) {
+      const moved = await app.request(old);
+      expect([moved.status, moved.headers.get("Location")]).toEqual([308, "/"]);
+    }
+    const shared = await app.request("/?academia=CT%20Le%C3%A3o&cor=1f56b3");
+    expect([shared.status, shared.headers.get("Location")]).toEqual([302, "/academias?academia=CT%20Le%C3%A3o&cor=1f56b3"]);
     expect((await app.request("/assets/%2E%2E%2Fdata%2Fgymmr.db")).status).toBe(404);
     const db = new Database(path, { readonly: true });
     expect(db.query("SELECT name, email, audience, gym FROM contact ORDER BY audience").all()).toEqual([
