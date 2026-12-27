@@ -3,7 +3,7 @@ import { landscape, pose, sceneOf } from "./landscape";
 import { Pixels, type Picture } from "./Pixels";
 import { useGym } from "./theme";
 
-export type Shot = "today" | "today-night" | "session" | "session-changed" | "session-pain" | "session-coach" | "food" | "training-review" | "week-zero";
+export type Shot = "today" | "training" | "session" | "session-changed" | "session-pain" | "session-coach" | "food" | "training-review" | "week-zero";
 
 /** A real screen of the app. */
 export function Phone({ shot, alt, eager, children }: { shot: Shot; alt: string; eager?: boolean; children?: ReactNode }) {
@@ -47,7 +47,7 @@ export function BrandedPhone() {
           <span>Hoje, uns 55 minutos</span>
           <em>Começar treino</em>
           <div className="raise">
-            <b>+6 kg</b>
+            <b>+2 kg</b>
             <p>
               Supino reto vai pra 62 kg
               <small>Fechou quatro de oito com 60 kg achando fácil, então sobe.</small>

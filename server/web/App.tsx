@@ -4,7 +4,7 @@ import { Home } from "./Home";
 import { Room } from "./Room";
 import { Students } from "./Students";
 import type { Page } from "./pages";
-import { cleanName, type Gym, GymContext, isColor, newGym, wallStyle } from "./theme";
+import { accent, cleanName, type Gym, GymContext, isColor, newGym } from "./theme";
 
 const KEY = "gymmr.site.academia";
 
@@ -57,7 +57,7 @@ export function App({ page }: { page: Page }) {
   const ask = () => setAsking(true);
   return (
     <GymContext value={value}>
-      <div className={"site " + page} style={wallStyle(gym.color)}>
+      <div className={"site " + page} style={accent(gym.color)}>
         {page === "index" && <Home ask={ask} header={<Header page={page} ask={ask} />} />}
         {page === "sala" && <Room ask={ask} header={<Header page={page} ask={ask} />} />}
         {page === "alunos" && <Students ask={ask} header={<Header page={page} ask={ask} />} />}
@@ -77,9 +77,9 @@ export function Mark() {
 }
 
 const links: [Page, string, string][] = [
-  ["index", "/", "Academias"],
-  ["sala", "/sala", "Monta a sala"],
-  ["alunos", "/alunos", "Pra quem treina"],
+  ["index", "/", "Para academias"],
+  ["sala", "/sala", "Monte sua sala"],
+  ["alunos", "/alunos", "Para alunos"],
 ];
 
 function Links({ page }: { page?: Page }): ReactNode {
@@ -100,6 +100,12 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
       <nav aria-label="Páginas">
         <Links page={page} />
       </nav>
+      {/* On a phone there is no room for the other links, and this button is already on the first screen. */}
+      {page === "index" && (
+        <a className="link tour" href="/sala">
+          Monte sua sala
+        </a>
+      )}
       <button className="button small" onClick={ask}>
         {page === "alunos" ? "Pedir acesso" : "Quero o app"}
       </button>
@@ -107,7 +113,7 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
   );
 }
 
-export function Footer({ children }: { children?: ReactNode }) {
+export function Footer() {
   return (
     <footer>
       <a className="brand" href="/" aria-label="gymmr, início">
@@ -117,7 +123,21 @@ export function Footer({ children }: { children?: ReactNode }) {
       <nav aria-label="Rodapé">
         <Links />
       </nav>
-      {children}
+      <p className="credit">
+        Aparelhos em 3D: parte do{" "}
+        <a href="https://vinish.dev/free-3d-models/gym-equipment" rel="noreferrer">
+          Gym Equipment Pack
+        </a>
+        , de{" "}
+        <a href="https://vinish.dev/free-3d-models/" rel="noreferrer">
+          vinish.dev
+        </a>
+        , licença{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">
+          CC BY 4.0
+        </a>
+        , com modificações. O resto é nosso.
+      </p>
     </footer>
   );
 }

@@ -51,11 +51,11 @@ export function Contact({ student, close }: { student: boolean; close: () => voi
           </div>
         ) : (
           <>
-            <h2 id="modal-title">{student ? "Pede teu acesso" : "Bora fazer o app da sua academia"}</h2>
+            <h2 id="modal-title">{student ? "Pede teu acesso" : "Vamos fazer o app da sua academia"}</h2>
             <p>
               {student
                 ? "R$ 19,90 por mês, pra Android. A gente responde por e-mail e nada é cobrado agora."
-                : "Deixa seu contato e a gente responde por e-mail pra combinar a marca, o teste e os valores."}
+                : "Deixe seu contato e a gente responde por e-mail para combinar a marca, o teste e os valores."}
             </p>
             <form onSubmit={send}>
               <label>
@@ -72,7 +72,7 @@ export function Contact({ student, close }: { student: boolean; close: () => voi
                 E-mail
                 <input name="email" autoComplete="email" type="email" maxLength={254} pattern=".+@.+\..+" required />
               </label>
-              <small>Só usamos isso pra responder o pedido.</small>
+              <small>Só usamos isso para responder o pedido.</small>
               {state === "failed" && <div role="alert">Não foi. Confere os dados e tenta de novo.</div>}
               <button type="submit" disabled={state === "sending"} className="button">
                 {state === "sending" ? "Enviando…" : "Enviar pedido"}

@@ -1,108 +1,74 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Footer } from "./App";
-import { drawRoom, crowd, dog, plant, promenade, type RoomName } from "./people";
-import { number } from "./pen";
+import { Identity } from "./Identity";
 import { BrandedPhone, Phone } from "./Phone";
-import { MOST, Total, useStudents } from "./Price";
-import { Pixels, type Picture } from "./Pixels";
-import { Sign } from "./Sign";
-import { isColor, paint, useGym, walls } from "./theme";
-
-const windows = Object.fromEntries(
-  (["press", "pullup", "kitchen", "squat", "run", "sleep"] as const).map((room) => [
-    room,
-    ((w, h) => (pen, frame) => drawRoom(pen, room, frame, Math.floor(w / 2))) satisfies Picture,
-  ]),
-) as Record<RoomName, Picture>;
-
-function Window({ room }: { room: RoomName }) {
-  return (
-    <div className="window">
-      <Pixels picture={windows[room]} across={64} />
-    </div>
-  );
-}
-
-const street: Picture = (w, h) => (pen, frame) => {
-  pen.pixels.fill(0);
-  const ground = h - 22;
-  promenade(pen, ground);
-  // Between the door and the edge, so that neither goes missing on a phone.
-  plant(pen, w * (w > 200 ? 0.35 : 0.13), ground + 3, frame);
-  dog(pen, w * (w > 200 ? 0.66 : 0.87), ground + 9, frame);
-};
+import { Price } from "./Price";
+import { useGym } from "./theme";
 
 export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
+  const { gym } = useGym();
+  const name = gym.name.trim();
   return (
     <>
       <main>
-        <section className="facade">
-          <div className="bricks" />
+        <section className="hero">
+          <div className="place" aria-hidden="true">
+            <img src="/assets/hero.webp" alt="" width="2000" height="1250" fetchPriority="high" />
+            <i className="tint" style={{ maskImage: "url(/assets/hero-tint.webp)" }} />
+          </div>
           {header}
-          <h1>
-            O app da <span className="hidden">sua academia</span>
-          </h1>
-          <Sign />
-          <Paints />
-          <div className="front">
-            <div className="wing">
-              <Window room="press" />
-              <Window room="kitchen" />
-              <Window room="run" />
-              <Window room="pullup" />
-              <Window room="squat" />
-              <Window room="sleep" />
-            </div>
-            <div className="door">
-              <div className="awning" />
-              <BrandedPhone />
-            </div>
-            <div className="wing">
-              <Window room="squat" />
-              <Window room="sleep" />
-              <Window room="pullup" />
-              <Window room="press" />
-              <Window room="run" />
-              <Window room="kitchen" />
+          <div className="pitch">
+            <h1>
+              O app da <span className={"name" + (name.length > 20 ? " long wrap" : name.length > 13 ? " long" : "")}>{name || "sua academia"}</span>
+            </h1>
+            <p>Treino, dieta e um coach com IA no celular de cada aluno. Com o nome da sua academia, não o nosso.</p>
+            <Identity />
+            <div className="act">
+              <button className="button" onClick={ask}>
+                Quero o app
+              </button>
+              <p>O celular é uma prévia. A versão com a sua marca a gente prepara com você.</p>
             </div>
           </div>
-          <Pixels picture={street} className="street" />
+          <figure>
+            <BrandedPhone />
+          </figure>
         </section>
-
-        <div className="building">
-          <div className="bricks" />
-          <p className="lead">
-            Cada aluno sai com um treinador no bolso, e quem assina é a sua academia.
-            <button className="button" onClick={ask}>
-              Quero o app
-            </button>
-          </p>
-          <Floor room="press" title="O aluno chega e o treino já está pronto.">
-            <p>A IA monta o mês com a rotina dele e com os aparelhos que a sua sala tem. Carga, séries e tempo já vêm decididos.</p>
-            <Phone shot="today" alt="Tela Hoje do gymmr, com o treino de peito e tríceps e a carga de cada exercício" />
-          </Floor>
-          <Heavy />
-          <Floor room="kitchen" title="O almoço também entra na conta.">
-            <p>
-              Ele tira uma foto do prato e corrige o que quiser. As calorias saem da tabela brasileira de alimentos, com arroz,
-              feijão e tudo.
-            </p>
-            <Phone shot="food" alt="Diário de comida do gymmr, com café da manhã, almoço e o que falta comer no dia" />
-          </Floor>
-          <Floor room="pullup" flip title="No fim do mês, a força aparece.">
-            <p>O resumo mostra quanto cada músculo subiu e o que ficou parado. É daí que sai o plano do mês seguinte.</p>
-            <Phone shot="training-review" alt="Resumo do mês no gymmr, com o corpo pintado pelos músculos que ficaram mais fortes" />
-          </Floor>
-          <a className="floor teaser" href="/sala">
-            <img src="/assets/sala-3d.webp" width="1600" height="900" loading="lazy" alt="Sala de academia em 3D com aparelhos de musculação" />
-            <div className="words">
-              <h2>Agora põe os aparelhos da sua sala.</h2>
-              <span className="button">Montar a sala</span>
-            </div>
-          </a>
-          <Enrolled ask={ask} />
-        </div>
-        <section className="honest">
+        <Heavy />
+        <section className="month">
+          <h2>O aluno treina, come e vê o resultado no mesmo lugar.</h2>
+          <div>
+            <article>
+              <h3>O treino já está pronto</h3>
+              <p>A IA monta o mês com a rotina dele e com os aparelhos da sua sala. Carga, séries e tempo já vêm decididos.</p>
+              <Phone shot="training" alt="O mês no gymmr, com quatro semanas e o treino de cada dia" />
+            </article>
+            <article>
+              <h3>O almoço entra na conta</h3>
+              <p>Ele tira uma foto do prato e corrige o que quiser. As calorias saem da tabela brasileira de alimentos.</p>
+              <Phone shot="food" alt="Diário de comida do gymmr, com café da manhã, almoço e o que falta comer no dia" />
+            </article>
+            <article>
+              <h3>A força aparece no fim do mês</h3>
+              <p>O resumo mostra o que subiu e o que ficou parado em cada músculo. É daí que sai o plano do mês seguinte.</p>
+              <Phone shot="training-review" alt="Resumo do mês no gymmr, com o corpo pintado pelos músculos que ficaram mais fortes" />
+            </article>
+          </div>
+        </section>
+        <a className="tour-room" href="/sala">
+          <span className="whole-room">
+            <img src="/assets/sala.webp" alt="Sala de musculação com os aparelhos na cor da academia" width="2000" height="1000" loading="lazy" />
+            <i className="tint" style={{ maskImage: "url(/assets/sala-tint.webp)" }} />
+          </span>
+          <span className="invite">
+            <strong>O treino sai com os aparelhos que você tem.</strong>
+            <span className="button">Monte sua sala</span>
+          </span>
+        </a>
+        <Price ask={ask} title="Quanto fica">
+          Quanto mais alunos, menor o preço de todos. De 150 em diante, fica em R$ 5.
+        </Price>
+        <section className="ready">
           <div>
             <h2>O que já funciona</h2>
             <ul>
@@ -113,19 +79,18 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             </ul>
           </div>
           <div>
-            <h2>O que a gente faz com você</h2>
+            <h2>O que a gente prepara com você</h2>
             <ul>
-              <li>A versão com o nome, a logo e as cores da academia. O celular lá em cima é uma prévia dela.</li>
+              <li>A versão com o nome, o logo e a cor da academia. O celular no topo da página é uma prévia dela.</li>
               <li>A lista de alunos que podem entrar</li>
-              <li>O jeito do seu professor acompanhar. Hoje o app não tem painel pra ele.</li>
+              <li>O jeito de o seu professor acompanhar. Hoje o app não tem painel para ele.</li>
             </ul>
           </div>
-          <div className="closing">
-            <button className="button" onClick={ask}>
-              Quero o app da minha academia
-            </button>
-            <a href="/sala#perguntas">Aluno, dados e internet: o que perguntar antes</a>
-          </div>
+          <p>
+            <a className="link" href="/sala#perguntas">
+              iPhone, internet, dados dos alunos: as respostas antes de fechar
+            </a>
+          </p>
         </section>
       </main>
       <Footer />
@@ -133,167 +98,44 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
   );
 }
 
-function Floor({ room, title, flip, children }: { room: RoomName; title: string; flip?: boolean; children: ReactNode }) {
-  const picture = useMemo<Picture>(
-    () => (w, h) => {
-      const wide = w > h;
-      const cx = Math.round(w * (wide ? (flip ? 0.47 : 0.545) : flip ? 0.84 : 0.16));
-      return (pen, frame) => drawRoom(pen, room, frame, cx);
-    },
-    [room, flip],
-  );
-  return (
-    <section className={`floor ${room}${flip ? " flip" : ""}`}>
-      <Pixels picture={picture} />
-      <h2>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 const answers = {
-  session: ["Tela do treino do gymmr, na primeira série do supino, com 62 kg", "Toca em “Tá pesado” ou “Tá doendo” no celular."],
-  "session-changed": ["O supino baixou de 62 para 55 kg", "De 62 pra 55 kg, sem esperar ninguém. Esse ajuste sai até sem internet, e dá pra desfazer."],
-  "session-pain": ["O app pergunta onde dói", "Ele tira do treino o que força o lugar. Dor no peito, tontura ou falta de ar param tudo."],
+  session: ["Na série", "Supino a 62 kg, a carga que o app escolheu para hoje.", "Tela do treino do gymmr, na primeira série do supino, com 62 kg"],
+  "session-changed": ["Tá pesado", "A carga cai de 62 para 55 kg na hora, até sem internet. Dá para desfazer.", "O supino baixou de 62 para 55 kg"],
+  "session-pain": ["Tá doendo", "O app pergunta onde e tira do treino o que força o lugar. Dor no peito, tontura ou falta de ar param tudo.", "O app pergunta onde dói"],
 } as const;
+type Answer = keyof typeof answers;
 
-/** The two buttons work like they do in the app. */
+/** The two buttons of the app work here too, on the phone and beside it. */
 function Heavy() {
-  const [shot, setShot] = useState<keyof typeof answers>("session");
-  const [alt, words] = answers[shot];
+  const [shot, setShot] = useState<Answer>("session");
   return (
-    <Floor room="squat" flip title="Pesou? O treino muda na hora.">
-      <div className="answer">
-        <p aria-live="polite">{words}</p>
-        {shot !== "session" && (
-          <button className="button plain" onClick={() => setShot("session")}>
-            Voltar pra série
-          </button>
-        )}
+    <section className="heavy">
+      <div className="words">
+        <h2>Pesou? O treino muda na hora.</h2>
+        <p>O aluno toca no que aconteceu e segue treinando.</p>
+        <div className="choices" role="group" aria-label="O que aconteceu na série">
+          {(Object.keys(answers) as Answer[]).map((id) => (
+            <button key={id} aria-pressed={shot === id} onClick={() => setShot(id)}>
+              <b>{answers[id][0]}</b>
+              <span>{answers[id][1]}</span>
+            </button>
+          ))}
+        </div>
+        {/* On a phone only the chosen answer is spelled out, so that the screen it changes stays in sight. */}
+        <p className="chosen" aria-hidden="true">
+          {answers[shot][1]}
+        </p>
       </div>
-      <Phone shot={shot} alt={alt}>
-        {shot === "session" && (
-          <>
-            <button className="spot heavy" aria-label="Tá pesado" onClick={() => setShot("session-changed")} />
-            <button className="spot pain" aria-label="Tá doendo" onClick={() => setShot("session-pain")} />
-          </>
-        )}
-      </Phone>
-    </Floor>
-  );
-}
-
-function Paints() {
-  const { gym, change } = useGym();
-  const file = useRef<HTMLInputElement>(null);
-  const [note, setNote] = useState("");
-  const custom = !walls.some(([, wall]) => wall === gym.color);
-
-  async function pick(chosen: File) {
-    setNote("");
-    if (!/^image\/(png|jpeg|webp)$/.test(chosen.type) || chosen.size > 5 * 1024 * 1024) {
-      setNote("Usa uma imagem PNG, JPG ou WebP de até 5 MB.");
-      return;
-    }
-    const image = new Image();
-    image.src = URL.createObjectURL(chosen);
-    try {
-      await image.decode();
-      if (gym.logo) URL.revokeObjectURL(gym.logo);
-      change({ logo: image.src });
-      setNote("A logo aparece no celular e fica só no teu navegador.");
-    } catch {
-      URL.revokeObjectURL(image.src);
-      setNote("Essa imagem não abriu. Tenta outra.");
-    }
-  }
-  async function share() {
-    const link = new URL("/", location.href);
-    link.search = new URLSearchParams({ academia: gym.name.trim(), cor: gym.color.slice(1) }).toString();
-    try {
-      await navigator.clipboard.writeText(link.href);
-      setNote("Link copiado. Quem abrir vê o site com esse nome e essa cor.");
-    } catch {
-      setNote(link.href);
-    }
-  }
-  return (
-    <div className="paints">
-      <div className="buckets" role="group" aria-label="Cor da academia">
-        {walls.map(([label, wall]) => (
-          <button key={wall} aria-label={label} aria-pressed={wall === gym.color} style={{ background: wall }} onClick={() => change({ color: wall })} />
-        ))}
-        <label className={custom ? "custom on" : "custom"} style={custom ? { background: gym.color } : undefined}>
-          <span className="hidden">Outra cor</span>
-          <input type="color" value={gym.color} onChange={(event) => isColor(event.target.value) && change({ color: event.target.value.toLowerCase() })} />
-        </label>
-      </div>
-      <input
-        hidden
-        ref={file}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        onChange={(event) => {
-          const chosen = event.target.files?.[0];
-          if (chosen) void pick(chosen);
-          event.target.value = "";
-        }}
-      />
-      <button
-        className="textual"
-        onClick={() => {
-          setNote("");
-          if (gym.logo) {
-            URL.revokeObjectURL(gym.logo);
-            change({ logo: "" });
-          } else file.current?.click();
-        }}
-      >
-        {gym.logo ? "Tirar a logo" : "Pôr a logo"}
-      </button>
-      {gym.name.trim() && (
-        <button className="textual" onClick={() => void share()}>
-          Copiar o link com esse nome
-        </button>
-      )}
-      <p role="status">{note}</p>
-    </div>
-  );
-}
-
-/** Everybody the price is for stands in front of the gym. */
-function Enrolled({ ask }: { ask: () => void }) {
-  const { gym } = useGym();
-  const { count, field, slider } = useStudents();
-  const people = Math.min(MOST, count);
-  const shirt = number(paint(gym.color).awning);
-  const picture = useMemo<Picture>(
-    () => (_, h) => {
-      return (pen, frame) => {
-        pen.pixels.fill(0);
-        promenade(pen, Math.round(h * 0.42));
-        crowd(pen, people, Math.round(h * 0.34), frame, shirt);
-      };
-    },
-    [people, shirt],
-  );
-  return (
-    <section className="enrolled" id="preco">
-      <h2>
-        <label>
-          Pra {field} {count === 1 ? "aluno" : "alunos"}
-        </label>
-      </h2>
-      <Total count={count}>
-        <button className="button" onClick={ask}>
-          Quero o app
-        </button>
-      </Total>
-      <div className="slide">
-        {slider}
-        <p>Quanto mais gente, menor o preço de todo mundo. De 150 alunos em diante, fica em R$ 5.</p>
-      </div>
-      <Pixels picture={picture} millis={110} className="crowd" />
+      <figure>
+        <Phone shot={shot} alt={answers[shot][2]}>
+          {shot === "session" && (
+            <>
+              <button className="press too-heavy" aria-label="Tá pesado" onClick={() => setShot("session-changed")} />
+              <button className="press hurts" aria-label="Tá doendo" onClick={() => setShot("session-pain")} />
+            </>
+          )}
+        </Phone>
+      </figure>
     </section>
   );
 }
