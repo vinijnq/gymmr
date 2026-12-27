@@ -32,7 +32,10 @@ class Said(val role: String, val text: String)
 
 /** @param id the same when asking again, so that a dropped line never writes a meal down twice. */
 @Serializable
-class Question(val id: String, val skill: String, val messages: List<Said>, val photo: String? = null)
+data class Question(
+    val id: String, val skill: String, val messages: List<Said>, val photo: String? = null,
+    val day: String? = null, val ideasOnly: Boolean = false,
+)
 
 /** How far an answer is, see `FoodStep` in `server/src/diet.ts`. */
 @Serializable

@@ -77,6 +77,9 @@ class KeptFood(
     val empty get() = weights.isEmpty() && meals.isEmpty() && full.isEmpty() && goals == null && menu.isEmpty() && off == null
 }
 
+@Serializable
+enum class FoodStart { Diary, Chat }
+
 /**
  * What somebody weighs and eats, as this phone knows it. Weights live here first and need no server. What was
  * changed here and has not got there yet is kept apart, so that nothing the server says undoes it.
@@ -87,6 +90,7 @@ class KeptFood(
  * @param closing days marked as whole here, or as not.
  * @param numbers whether the person just turned the numbers on or off.
  * @param answered whether they went through the health questions, which takes the place of what the AI had noted.
+ * @param start where to begin if they chose to continue without making a diet.
  */
 @Serializable
 data class Pantry(
@@ -103,7 +107,9 @@ data class Pantry(
     val closing: Map<String, Boolean> = emptyMap(),
     val numbers: Boolean? = null,
     val answered: Boolean = false,
+    val start: FoodStart? = null,
 ) {
+    val needsSetup get() = start == null && goals == null && menu.isEmpty()
     val scale: Weights get() = Weights(weights)
     val waiting get() = unsent.isNotEmpty() || gone.isNotEmpty() || closing.isNotEmpty() || numbers != null || answered
 

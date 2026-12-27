@@ -119,6 +119,34 @@ test("the AI writes down a meal, and the phone hears it happen", async () => {
   for (const secret of ["ana@example.com", "google:ana"]) expect(JSON.stringify(world.asked)).not.toContain(secret);
 });
 
+test("recipe ideas can use a photo and get estimates without adding a meal or closing the day", async () => {
+  const { food, view } = await someone();
+  world.turns = [[lunch({ fecha_o_dia: true })], "Faz o arroz com frango."];
+  await (await food("POST", "/talk", say("Uma receita com isso?", { ideasOnly: true, day: MONDAY, photo: "/9j/AA==" }))).text();
+  expect(world.asked[0].messages[0].content).toContain("medidas caseiras aproximadas");
+  expect(world.asked[1].messages.at(-1).content).toContain("SÓ A CONTA");
+  expect(await view()).toMatchObject({ meals: [], full: [] });
+  world.turns = [[lunch()], "Anotei."];
+  await (await food("POST", "/talk", say("Comi uma porção", { day: MONDAY }))).text();
+  expect((await view()).meals).toHaveLength(1);
+});
+
+test("a daily chat reads and writes its own date, including corrections", async () => {
+  const { food, view } = await someone();
+  const day = addDays(MONDAY, -4);
+  world.turns = [[lunch()], [lunch({ dia: day })], "Anotei."];
+  await (await food("POST", "/talk", say("Almocei", { day }))).text();
+  expect(world.asked[1].messages.at(-1).content).toContain("só permite anotar");
+  expect((await view()).meals.map((one: any) => one.day)).toEqual([day]);
+  world.turns = ["Arroz e frango."];
+  await (await food("POST", "/talk", say("O que comi?", { day }))).text();
+  expect(world.asked.at(-1).messages[0].content).toContain("DIA SELECIONADO\nr1, Almoço");
+  world.turns = [[lunch({ substitui: "r1" })], "Troca a data."];
+  await (await food("POST", "/talk", say("Corrige", { day: MONDAY }))).text();
+  expect((await view()).meals[0].day).toBe(day);
+  expect((await food("POST", "/talk", say("oi", { day: addDays(MONDAY, 1) }))).status).toBe(400);
+});
+
 test("empty fields may come as null or as zeros", async () => {
   const { food, view } = await someone();
   const zeros = { base_g: 0, kcal: 0, proteina_g: 0, carbo_g: 0, gordura_g: 0, fibra_g: 0, alcool_g: 0 };

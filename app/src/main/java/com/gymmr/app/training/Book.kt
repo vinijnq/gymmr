@@ -57,22 +57,21 @@ class Today(val book: Book, val month: Month, val day: LocalDate) {
     val weekday = day.dayOfWeek.value - 1
     val started = day >= LocalDate.parse(month.start)
     val over = month.over(day)
-    private val now = started && !over
+    val adapting = week.number == 0
+    private val now = adapting || (started && !over)
 
     fun done(workout: Workout) = book.logOf(workout, week)
-    fun missed(workout: Workout) = now && workout.day < weekday && done(workout) == null
+    fun missed(workout: Workout) = !adapting && now && workout.day < weekday && done(workout) == null
     fun isToday(index: Int) = now && index == weekday
 
     /** What to show first: today's workout, or else the next one that is left, or else one that was missed. */
-    val workout: Workout = week.workouts.sortedBy { it.day }.let { all ->
-        all.find { isToday(it.day) }
-            ?: all.firstOrNull { done(it) == null && (!now || it.day > weekday) }
-            ?: all.firstOrNull { done(it) == null }
-            ?: all.last()
+    val workout: Workout? = week.workouts.sortedBy { it.day }.let { all ->
+        val upcoming = all.find { isToday(it.day) } ?: all.firstOrNull { done(it) == null && (!now || it.day > weekday) }
+        if (adapting) upcoming else upcoming ?: all.firstOrNull { done(it) == null } ?: all.lastOrNull()
     }
 
     companion object {
         fun of(book: Book, day: LocalDate): Today? = book.month(day)?.takeIf { month -> month.weeks.any { it.workouts.isNotEmpty() } }?.let { Today(book, it, day) }
-            ?.takeIf { it.week.workouts.isNotEmpty() }
+            ?.takeIf { it.adapting || it.workout != null }
     }
 }

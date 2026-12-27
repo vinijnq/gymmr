@@ -20,7 +20,8 @@ export type Workout = { id: string; day: number; title: string; why: string; min
 export type Week = { number: number; start: string; focus: string; note?: string; workouts: Workout[] };
 export type Evolution = { muscle: string; sets: number; before: number; volume: number; strength: number | null };
 export type Review = { text: string; done: number; planned: number; muscles: Evolution[] };
-export type Month = { id: string; number: number; start: string; title: string; why: string; weeks: Week[]; review?: Review };
+/** The optional Week 0 precedes start and never counts toward the four training weeks. */
+export type Month = { id: string; number: number; start: string; title: string; why: string; weeks: Week[]; review?: Review; adaptation?: Week };
 
 const Fact = z.object({ value: z.json(), sure: z.boolean().default(true), by: z.string().max(20).default("Athlete") });
 

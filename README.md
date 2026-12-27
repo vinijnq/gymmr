@@ -171,6 +171,7 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
 
+- **Semana 0**. Quem monta o primeiro plano entre terça e domingo tem até segunda pra conferir medidas e testar os movimentos. Nos dias de treino que ainda cabem, dá pra fazer os exercícios essenciais da primeira semana com a carga leve e até duas séries. Tudo opcional. A Semana 1 começa na segunda local, inclusive se o plano for feito na própria segunda. O fechamento conta só as quatro semanas completas.
 - **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling, **uma semana por pedido**: `definir_mes` e a semana 1, depois a 2, a 3 e a 4, cada uma com as anteriores na frente. Num pedido só, ela copiava a semana 1 ou subia a carga em saltos. O servidor recusa o que não vale e diz por quê, e a IA corrige. Nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício. Se a IA parar no meio, o que já deu certo fica na memória do servidor, e pedir de novo no mesmo dia continua dali.
 - **Jeito de treinar**: a pessoa diz se prefere poucas ou muitas séries (`volume`) e carga pesada ou leve (`repStyle`), no cadastro, na conversa ou no perfil. A IA monta séries, repetições e descanso por aí. Dor e pouco tempo de treino valem mais que o gosto.
 - **O que volta pra IA corrigir na semana**: músculo grande com menos de 5 ou mais de 28 séries, e halteres que somados passam muito da barra no mesmo movimento (`Room.uneven` e `Room.mismatched`).
@@ -231,6 +232,9 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 
 A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
 
+- **Primeira vez**. Anotar o peso ou aceitar guardar os dados deixa a escolha em aberto. Dá pra montar a dieta, conversar ou ir pro diário. O Plano continua disponível pra montar ou revisar depois.
+- **Diário, Conversa e Plano** usam a mesma data. Em **Anotar e conversar** dá pra pedir uma receita com o que tem em casa e depois contar o que comeu na mesma conversa. Em **Só ideias** dá pra pedir uma estimativa sem registrar a refeição. O servidor impede que a sugestão mude o diário nesse modo.
+- **Histórico**. Cada dia pode ter várias conversas. As mensagens ficam no celular, separadas por conta e por modo com ou sem números. O histórico mostra os últimos 120 dias. Dá pra reabrir ou apagar uma conversa sem perder as refeições. O app manda o contexto da conversa atual pra IA e só envia a foto junto da mensagem que a acompanha.
 - **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
 - **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
 - **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
