@@ -6,6 +6,7 @@ import { Phone } from "./phone/Phone";
 import { Setup } from "./phone/Setup";
 import { AppScreens } from "./phone/Tabs";
 import { CLOSED, STRIP } from "./strip";
+import { Way } from "./Way";
 
 /** Each phone shows what the words next to it say, and answers when it is touched. */
 const steps: { title: string; text: string; label: string; screen: ReactNode }[] = [
@@ -58,9 +59,9 @@ export function Students({ header }: { header: ReactNode }) {
             <h1>Cada treino, um pouco mais de carga</h1>
             <p>O gymmr monta teu treino e tua dieta, e te diz a hora de subir o peso.</p>
             <div className="act">
-              <a className="button" href="/cadastro">
+              <Way className="button" href="/cadastro">
                 Criar conta
-              </a>
+              </Way>
               <p>R$ 19,90 por mês, pra Android. Nada é cobrado por enquanto.</p>
             </div>
           </div>
@@ -125,9 +126,9 @@ export function Students({ header }: { header: ReactNode }) {
               por mês
               <span>Nada é cobrado por enquanto.</span>
             </p>
-            <a className="button" href="/cadastro">
+            <Way className="button" href="/cadastro">
               Criar conta
-            </a>
+            </Way>
           </div>
         </section>
         <section className="questions">

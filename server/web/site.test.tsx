@@ -34,6 +34,18 @@ test("the first page is for students, says what they have to know, and calls the
   for (const words of ['href="/cadastro"', 'href="/entrar"', "R$ 19,90", "Nada é cobrado por enquanto", "Android 8", "pra treinar os modelos", "Você é dono de academia?"]) expect(first).toContain(words);
 });
 
+test("every link to sign in or sign up gives its place to the way on, for whoever is in", async () => {
+  for (const page of Object.keys(pages) as Page[]) {
+    const links = [...renderToStaticMarkup(<App page={page} />).matchAll(/<a [^>]*href="\/(entrar|cadastro|plano|painel)"[^>]*>/g)];
+    // One without `data-way` would be there for everybody.
+    for (const [link] of links) expect(link).toContain('data-way="');
+    const to = (way: string) => links.filter(([link]) => link.includes(`data-way="${way}"`)).length;
+    expect(["painel", "cadastro", "plano"].map(to)).toEqual(Array(3).fill(page === "index" ? 3 : 1));
+  }
+  const css = await Bun.file("web/site.css").text();
+  for (const way of ["painel", "cadastro", "plano"]) expect(css).toContain(`html[data-way="${way}"] a[data-way]:not([data-way="${way}"])`);
+});
+
 test("a room only counts exercises it has everything for", () => {
   const room = ["Dumbbells", "Bench", "Barbell", "SquatRack"] as const;
   const { found, next } = survey(room);

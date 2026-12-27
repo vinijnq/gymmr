@@ -93,9 +93,27 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     return c.json({ ok: true });
   });
 
-  app.use(async (c, next) => {
+  const whoIs = (c: Context) => {
     const token = getCookie(c, COOKIE);
-    const who = token ? gyms.who(token, now().getTime()) : null;
+    return token ? gyms.who(token, now().getTime()) : null;
+  };
+
+  /**
+   * Where whoever is in goes on to from the public pages, which are the same file for everybody. It is a script so that
+   * they know it before the first paint. It never says who they are, and nobody else's page may load it.
+   */
+  app.get("/way", (c) => {
+    const who = whoIs(c);
+    const state = who && access.state(who);
+    // The owner of a gym has a panel without an account of their own.
+    const way = !who ? null : state === "ok" || gyms.owned(who.email).length ? "painel" : state === "no_account" ? "cadastro" : "plano";
+    return c.body(way ? `document.documentElement.dataset.way="${way}"` : "delete document.documentElement.dataset.way", 200, {
+      "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin",
+    });
+  });
+
+  app.use(async (c, next) => {
+    const who = whoIs(c);
     if (!who) {
       deleteCookie(c, COOKIE, kept);
       return c.json({ error: "unauthorized" }, 401);

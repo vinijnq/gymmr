@@ -164,6 +164,41 @@ test("another site cannot do anything with somebody's session", async () => {
   expect(await status(send("/admin/gyms", "POST", { ...plain, origin: url }, body))).toBe(200);
 });
 
+test("the public pages hear where somebody goes on to, and nothing about them", async () => {
+  const { enter, send, login, store, gyms } = site();
+  const vila = gyms.create("Vila", "marcos@example.com");
+  gyms.enroll(vila, ["caio@example.com", "ana@example.com"]);
+  sign(store, "leo", "individual");
+  sign(store, "bia");
+  sign(store, "ana");
+  /** What the script leaves on a page that said something else before. */
+  const way = async (headers: Record<string, string>) => {
+    const answer = await send("/way", "GET", headers);
+    const text = await answer.text();
+    expect([answer.status, answer.headers.get("cache-control"), answer.headers.get("cross-origin-resource-policy")]).toEqual([200, "no-store", "same-origin"]);
+    expect(answer.headers.get("content-type")).toStartWith("text/javascript");
+    expect(text).not.toContain("@");
+    const page = { documentElement: { dataset: { way: "before" } as { way?: string } } };
+    new Function("document", text)(page);
+    return page.documentElement.dataset.way;
+  };
+  const found: Record<string, string | undefined> = {};
+  for (const who of ["admin", "marcos", "leo", "ana", "bia", "caio", "stranger"]) found[who] = await way({ cookie: (await enter(who)).cookie });
+  // Marcos owns a gym and has no account, Ana's gym pays for her, and Caio is on its list and never signed up.
+  expect(found).toEqual({ admin: "painel", marcos: "painel", leo: "painel", ana: "painel", bia: "plano", caio: "cadastro", stranger: "cadastro" });
+
+  expect(await way({})).toBeUndefined();
+  expect(await way({ cookie: "__Host-gymmr=wrong" })).toBeUndefined();
+  // Being on the way to Google is not being in.
+  expect(await way({ cookie: (await login("leo")).cookie })).toBeUndefined();
+  const [out, late] = [await enter("leo"), await enter("leo")];
+  await out("POST", "/logout");
+  expect(await way({ cookie: out.cookie })).toBeUndefined();
+  expect(await way({ cookie: late.cookie })).toBe("painel");
+  world.clock = new Date(world.clock.getTime() + 7 * 86_400_000);
+  expect(await way({ cookie: late.cookie })).toBeUndefined();
+});
+
 // --- Who may do what ---
 
 test("each account only opens what is its own", async () => {

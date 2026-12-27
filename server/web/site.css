@@ -145,6 +145,7 @@ nav a[aria-current] {
   padding-block: 0.6em;
   font-size: 0.95rem;
   font-weight: 540;
+  white-space: nowrap;
   text-decoration: none;
 }
 .sign-in:hover {
@@ -212,6 +213,22 @@ a.tour {
   }
   .tour + .sign-in {
     margin-left: 0;
+  }
+}
+/* Of the links that take each other's place, only the one that is true for whoever is looking, see `Way.tsx`. */
+html:not([data-way]) a[data-way]:not([data-way=""]),
+html[data-way="painel"] a[data-way]:not([data-way="painel"]),
+html[data-way="cadastro"] a[data-way]:not([data-way="cadastro"]),
+html[data-way="plano"] a[data-way]:not([data-way="plano"]) {
+  display: none;
+}
+.asking a[data-way] {
+  visibility: hidden;
+}
+@media (max-width: 899px) {
+  /* Its words are longer than "Entrar", and the other two are further down the page. */
+  html[data-way] .top :is(.tour, button) {
+    display: none;
   }
 }
 @media (max-width: 359px) {
