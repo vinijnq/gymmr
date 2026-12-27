@@ -39,7 +39,7 @@ sealed interface Learning {
  *
  * Reading and writing goes through a [Field], which is where the types and the rules are.
  *
- * @param skipped what the person did not know or did not want to say, not to be asked again right away.
+ * @param skipped what the person had no value for. It only settles a [Field] with a [Field.noAnswer].
  */
 @Serializable
 data class Profile(
@@ -104,7 +104,6 @@ data class Profile(
     fun confirm(field: Field<*>) = facts[field.id]?.let { put(field, it.copy(sure = true)) } ?: this
     fun without(field: Field<*>) = copy(facts = facts - field.id)
     fun skip(field: Field<*>) = copy(skipped = skipped + field.id)
-    fun askAgain() = copy(skipped = emptySet())
 
     private fun put(field: Field<*>, fact: Fact) = copy(facts = facts + (field.id to fact), skipped = skipped - field.id)
 
@@ -141,28 +140,33 @@ data class Profile(
         else -> false
     }
 
-    /**
-     * What the chat still has to find out, the most important first.
-     *
-     * @param later whether it is already some other day.
-     */
-    fun missing(later: Boolean = false) = Fields.Chat.filter { (later || !it.later) && !has(it) && !skipped(it) && !pointless(it) }
+    /** Tapped "Como de tudo" back when the screen only kept half of it. What the AI wrote down is just about allergies. */
+    private val eatsEverything get() = get(Fields.Allergies)?.isEmpty() == true && facts[Fields.Allergies.id]?.by == Author.Athlete
 
-    /** From 0 to 1, how much of what the chat is for was answered or turned down. It is 1 when there is nothing left to ask. */
-    fun settled(later: Boolean = false): Float {
-        val settled = Fields.Chat.count { (later || !it.later) && (has(it) || skipped(it)) && !pointless(it) }
-        return settled / (settled + missing(later).size).coerceAtLeast(1).toFloat()
-    }
+    /** Whether there is an answer, even if it is that there is none. Putting a question off is not one. */
+    fun answered(field: Field<*>) = has(field) || (field.noAnswer != null && skipped(field)) || (field === Fields.WillNotEat && eatsEverything)
 
-    /** What is not known, whether or not it was skipped. */
-    val unknown get() = Fields.Asked.filter { !has(it) && !pointless(it) }
+    private fun open(field: Field<*>) = !answered(field) && !pointless(field)
+
+    /** What the chat still has to find out, the most important first. */
+    fun missing() = Fields.Chat.filter(::open)
+
+    /** Whether everything was answered, which is when the summary can be shown. */
+    val complete get() = missing().isEmpty()
+
+    /** From 0 to 1, how much of what the chat is for was answered. */
+    val settled: Float get() = answeredOf(Fields.Chat)
+
+    /** Everything that has no answer yet. */
+    val unknown get() = Fields.Asked.filter(::open)
 
     val hasQuickAnswers get() = Fields.Quick.all(::has)
 
     /** From 0 to 1, how much of what makes sense to know is known. */
-    val completeness: Float
-        get() {
-            val known = Fields.Asked.count(::has)
-            return known / (known + unknown.size).toFloat()
-        }
+    val completeness: Float get() = answeredOf(Fields.Asked)
+
+    private fun answeredOf(fields: List<Field<*>>): Float {
+        val sensible = fields.filterNot(::pointless)
+        return sensible.count(::answered) / sensible.size.coerceAtLeast(1).toFloat()
+    }
 }

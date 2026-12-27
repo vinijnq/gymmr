@@ -36,9 +36,11 @@ class Hunch(
  *
  * @param asked the ids of what came up already. If it is still open the answer was not understood, so it goes
  * first, by itself.
+ * @param aside the ids of what is left for the end.
+ * @param back whether this is the end, when those come back.
  */
-fun plan(profile: Profile, asked: Set<String> = emptySet(), later: Boolean = false): List<Hunch> {
-    val (again, open) = profile.missing(later).partition { it.id in asked }
+fun plan(profile: Profile, asked: Set<String> = emptySet(), aside: Set<String> = emptySet(), back: Boolean = false): List<Hunch> {
+    val (again, open) = profile.missing().filter { it.id !in aside }.partition { it.id in asked }
     val left = open.toMutableList()
     val led = mutableListOf<Hunch>()
     for (find in listOf(::pain, ::pause, ::dislike, ::eager, ::why, ::sleep, ::stuck, ::worked)) {
@@ -57,7 +59,7 @@ fun plan(profile: Profile, asked: Set<String> = emptySet(), later: Boolean = fal
     val rest = led.drop(opening).sortedBy { hunch -> hunch.fields.none { it.essential } }
     return again.map { field ->
         val replies = pain(profile, listOf(field))?.replies ?: Replies[field].orEmpty()
-        Hunch(listOf(field), field.label, field.question, "Deixa eu perguntar de outro jeito. ${field.question}", replies, again = true)
+        Hunch(listOf(field), field.label, field.question, "${if (back) "Voltando numa que ficou" else "Deixa eu perguntar de outro jeito"}. ${field.question}", replies, again = true)
     } + led.take(opening) + rest
 }
 

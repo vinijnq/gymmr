@@ -50,7 +50,8 @@ internal class Person(
                 .with(Fields.Injuries, pains).with(Fields.TimesPerWeek, times)
                 .with(Fields.Days, List(7) { if (it == 6) Availability.No else Availability.Yes })
                 .with(Fields.Time, TimeOfDay.Night).with(Fields.Minutes, 60.0).with(Fields.Sleep, sleep)
-                .with(Fields.Allergies, allergies).with(Fields.Meals, 4.0).with(Fields.Cooking, Cooks.Sometimes).with(Fields.CoachTone, tone)
+                // As if told in the chat, since "Como de tudo" on the screen leaves nothing to ask about food.
+                .learn(Fields.Allergies, Fields.Allergies.kind.write(allergies), sure = true)!!.with(Fields.Meals, 4.0).with(Fields.Cooking, Cooks.Sometimes).with(Fields.CoachTone, tone)
             if (Goal.LoseFat in goals || Goal.GainMuscle in goals) {
                 profile = profile.with(Fields.TargetWeight, if (Goal.LoseFat in goals) kg - 6 else kg + 4).with(Fields.TargetDate, YearMonth.now().plusMonths(6))
             } else {

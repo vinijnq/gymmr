@@ -59,6 +59,7 @@ class Room {
     this.allowed = CATALOG.filter((one) => !this.refusal(one));
     this.best = strongest(facts.athlete, facts.logs, bodyOn(facts.athlete, facts.weights));
     this.week = trainingDays(facts.athlete);
+    this.abs = this.planAbs();
   }
 
   refusal = (one: Exercise) => refusal(one, this.equipment, this.limits);
@@ -79,6 +80,25 @@ class Room {
   private least(number: number) {
     const share = number < WEEKS ? LEAST_TIME : LEAST_EASY;
     return Math.round(this.week.minutes * (this.cardio ? share : Math.min(share, this.trained ? 0.8 : 0.5)));
+  }
+
+  /**
+   * How many workouts of a week have something for the abs, and why there are none to ask for. A belly that was cut,
+   * hurts or carries a baby is up to the person and their doctor, and so is what somebody cannot stand, unless they picked it.
+   */
+  readonly abs: { least: number; words: string };
+  private planAbs(): { least: number; words: string } {
+    const { athlete } = this.facts;
+    const said = (...ids: string[]) => plain(JSON.stringify(ids.map((id) => fact(athlete, id) ?? "")));
+    const pregnancy = fact(athlete, "pregnancy");
+    if (pregnancy === "Pregnant" || pregnancy === "Breastfeeding") return { least: 0, words: "fica de fora deste plano, em todos os treinos e nas trocas" };
+    if (BELLY.test(said("injuries", "avoids", "surgeries"))) return { least: 0, words: "não é obrigatório. Ela contou algo que pode pegar nele: lê injuries, surgeries e avoids, e na dúvida deixa de fora" };
+    if (!this.allowed.some(isAbs)) return { least: 0, words: "não sobrou nenhum exercício que dá pra ela, então fica de fora" };
+    const wanted = said("priorityMuscles");
+    if (/abs|obliques/.test(wanted)) return { least: Math.min(2, this.week.times), words: `é prioridade dela. Põe em ${Math.min(2, this.week.times)} treinos da semana ou mais` };
+    if (/abdom|prancha/.test(said("hates"))) return { least: 0, words: "ela odeia, então pode ficar de fora" };
+    const least = this.week.times >= 3 && this.week.minutes >= 45 ? 2 : 1;
+    return { least, words: `põe em pelo menos ${least} ${least === 1 ? "treino" : "treinos"} da semana, com 2 ou 3 séries` };
   }
 
   /** The days of a week that can still be trained on. */
@@ -154,6 +174,9 @@ class Room {
     for (const [id, all] of loads) {
       if (Math.max(...all) > Math.min(...all) * 2) wrong.push(`${id}: está com ${all.join("kg num dia e ")}kg no outro. Confere qual é a certa`);
     }
+    const abs = workouts.filter((one) => one.items.some((item) => isAbs(exercise(item.id)))).length;
+    const least = Math.min(this.abs.least, workouts.length);
+    if (abs < least) wrong.push(`abdômen em ${abs} treinos, e esta semana pede em pelo menos ${least}. Põe um exercício dele, com 2 ou 3 séries, no lugar de uma parte do cardio`);
     wrong.push(...this.uneven(workouts, number), ...mismatched(workouts, this.best));
     if (wrong.length) return [...new Set(wrong)].slice(0, 200);
     return { number, start: monday, focus: foco, workouts: workouts.sort((a, b) => a.day - b.day) };
@@ -198,9 +221,15 @@ class Room {
       `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyOn(athlete, this.facts.weights)).join("\n") || "ainda não treinou pelo app"}`,
       `SÉRIES POR MÚSCULO EM CADA SEMANA\n${muscleWords(muscles, addDays(today, -HISTORY_DAYS)) || "nada ainda"}`,
       `HOJE: ${DAYS[weekday(today)]}, ${today}. A pessoa treina ${this.week.times} vezes por semana, tem ${this.week.minutes} minutos (cada treino tem que dar de ${this.least(1)} a ${this.week.minutes}, e na semana 4 pelo menos ${this.least(WEEKS)}) e pode em: ${this.week.days.map((day) => DAYS[day]).join(", ")}.`,
+      `ABDÔMEN: ${this.abs.words}.`,
     ].join("\n\n");
   }
 }
+
+const isAbs = (one?: Exercise) => !!one && (one.main.includes("Abs") || one.main.includes("Obliques"));
+const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+/** What was done to a belly or happens in one, without accents. A disc has a hernia too, and that one is the back's. */
+const BELLY = /abdom|barriga|diastase|cesar|\bparto|hernia(?! (de disco|discal|lombar|cervical))|umbig|virilha|apendi|vesicula|bariatr|lipo|histerec|utero/;
 
 /** The muscles nobody who trains leaves behind, and how many sets a week can be before it is plainly wrong. */
 const BIG = ["Chest", "Back", "Quads", "Hamstrings"] as const;
@@ -492,7 +521,7 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
           "1. Vai exercício por exercício, em todos os treinos: acha a última vez dele, série por série, vê a linha certa da DECISÃO e escreve a carga nova. O plano que já existia é só um palpite: o que ela fez de verdade vale mais.\n" +
           "2. Doeu: segue VOLTA DE DOR em todos os dias da semana, sem perder o músculo do dia.\n" +
           "3. Entrou exercício novo no lugar de outro: a carga sai da tabela TROCA, e nunca é a mesma do que saiu.\n" +
-          "4. O resto fica como estava. Se ela faltou, não cobra e não empilha o que ficou pra trás. Exercício que ela não fez fica com a mesma carga, e não sobe.\n" +
+          "4. O resto fica como estava, menos o abdômen: falta treino com ele pela linha ABDÔMEN? Põe agora, no lugar de uma parte do cardio. Se ela faltou, não cobra e não empilha o que ficou pra trás. Exercício que ela não fez fica com a mesma carga, e não sobe.\n" +
           "   Não treinou nada na semana: repete a carga da semana passada, com uma série a menos nos grandes.\n" +
           "5. Relê como está no passo 6 do PASSO A PASSO.\n" +
           "6. Conta o tempo. Treino que está curto, mesmo sem mudança, tu completa como está em TEMPO.\n" +
