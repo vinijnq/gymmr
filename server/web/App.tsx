@@ -57,11 +57,11 @@ export function App({ page }: { page: Page }) {
   const ask = () => setAsking(true);
   return (
     <GymContext value={value}>
-      <div className={"site " + page} style={accent(gym.color)}>
-        {page === "index" && <Home ask={ask} header={<Header page={page} ask={ask} />} />}
+      <div className={"site " + page} style={accent(page === "index" ? newGym.color : gym.color)}>
+        {page === "academias" && <Home ask={ask} header={<Header page={page} ask={ask} />} />}
         {page === "sala" && <Room ask={ask} header={<Header page={page} ask={ask} />} />}
-        {page === "alunos" && <Students ask={ask} header={<Header page={page} ask={ask} />} />}
-        {asking && <Contact student={page === "alunos"} close={() => setAsking(false)} />}
+        {page === "index" && <Students ask={ask} header={<Header page={page} ask={ask} />} />}
+        {asking && <Contact student={page === "index"} close={() => setAsking(false)} />}
       </div>
     </GymContext>
   );
@@ -77,9 +77,9 @@ export function Mark() {
 }
 
 const links: [Page, string, string][] = [
-  ["index", "/", "Para academias"],
+  ["index", "/", "Para quem treina"],
+  ["academias", "/academias", "Para academias"],
   ["sala", "/sala", "Monte sua sala"],
-  ["alunos", "/alunos", "Para alunos"],
 ];
 
 function Links({ page }: { page?: Page }): ReactNode {
@@ -101,13 +101,13 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
         <Links page={page} />
       </nav>
       {/* On a phone there is no room for the other links, and this button is already on the first screen. */}
-      {page === "index" && (
-        <a className="link tour" href="/sala">
-          Monte sua sala
+      {page !== "sala" && (
+        <a className="link tour" href={page === "index" ? "/academias" : "/sala"}>
+          {page === "index" ? "Para academias" : "Monte sua sala"}
         </a>
       )}
       <button className="button small" onClick={ask}>
-        {page === "alunos" ? "Pedir acesso" : "Quero o app"}
+        {page === "index" ? "Pedir acesso" : "Quero o app"}
       </button>
     </header>
   );

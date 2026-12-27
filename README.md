@@ -150,11 +150,11 @@ O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter
 
 ### Site do gymmr
 
-O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página das academias abre em `/`, a sala em `/sala` e a dos alunos em `/alunos`. O endereço antigo `/guia` leva pra `/sala`. O login do aplicativo continua separado, em `/v1`.
+O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página de quem treina abre em `/`, a das academias em `/academias` e a sala em `/sala`. Os endereços antigos continuam valendo: `/alunos` leva pra `/`, `/guia` pra `/sala`, e um link com o nome de uma academia em `/` pra `/academias`. O login do aplicativo continua separado, em `/v1`.
 
-- **`/`** é a página para donos de academia. O nome e a cor escolhidos ali mudam a prévia do app e o estofado dos aparelhos nas fotos. "Copiar link com esse nome" gera um endereço como `/?academia=CT%20Leão&cor=1f56b3`, que já abre com a cara daquela academia. As telas são prints de verdade do app (`app/src/test/screenshots`), menos a do topo, que é uma prévia, porque a versão com marca própria ainda não existe.
+- **`/`** é a página de quem treina e quer o app direto com a gente. Logo depois do topo, um banner chama o dono de academia.
+- **`/academias`** é a página para donos de academia. O nome e a cor escolhidos ali mudam a prévia do app e o estofado dos aparelhos nas fotos. "Copiar link com esse nome" gera um endereço como `/academias?academia=CT%20Leão&cor=1f56b3`, que já abre com a cara daquela academia. As telas são prints de verdade do app (`app/src/test/screenshots`), menos a do topo, que é uma prévia, porque a versão com marca própria ainda não existe.
 - **`/sala`** monta a sala com os 14 aparelhos, na foto ou na lista. Ela lê o mesmo `catalog/exercises.json` do app e só conta exercício que tem tudo o que precisa ali. Embaixo ficam o preço e as perguntas do dono.
-- **`/alunos`** é a página para quem quer o app por conta própria.
 
 As fotos da academia são feitas no Blender com os aparelhos do app, em `art/site`. Cada aparelho é uma camada, com a sombra e o estofado separados, e as posições ficam em `web/layers.json`. A paisagem da prévia vem do app (`PixelScene.kt` e `Stage.kt`) em `web/landscape.ts`. A letra é a Mona Sans só com os caracteres daqui, com outro nome porque a licença pede.
 

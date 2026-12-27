@@ -193,7 +193,7 @@ a.tour {
     gap: 1rem;
   }
   .top nav,
-  .index .top .button {
+  .top .tour ~ .button {
     display: none;
   }
   .top .tour {
@@ -409,6 +409,7 @@ a.tour {
 .pitch > p {
   max-width: 29em;
   margin: 1.3rem 0 1.9rem;
+  text-wrap: balance;
   font-size: 1.16rem;
 }
 .act {
@@ -1263,27 +1264,61 @@ details p {
   display: none;
 }
 .join {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
   gap: 2rem clamp(40px, 9vw, 180px);
   padding: var(--gap) var(--edge);
-  border-top: 1px solid var(--line);
 }
-.join .button {
-  margin-top: 1.8rem;
+.join h2 {
+  max-width: 11em;
 }
-.join p + p {
-  margin-top: 1rem;
-  font-size: 0.92rem;
-  color: var(--soft);
+.join .total {
+  margin-right: clamp(0px, 8vw, 160px);
+}
+
+/* The first page lets the banner for gyms show at the bottom of the screen. */
+.index .hero {
+  height: max(640px, min(100svh - 144px, 64vw));
+}
+.index .place > * {
+  width: max(105%, 1.68 * max(640px, min(100svh - 144px, 64vw)));
+}
+.index .hero figure {
+  --phone: clamp(260px, min(23vw, 35svh), 400px);
+}
+.index .pitch h1 {
+  font-size: clamp(2.4rem, 5.4vw, 6.6rem);
+}
+.index .act p {
+  max-width: 17em;
+}
+.owners .tint {
+  transition-duration: 0.9s;
+}
+.owners .invite {
+  gap: 0;
+  padding-top: clamp(24px, 2.6vw, 50px);
+}
+.owners .invite strong {
+  max-width: none;
+  font-size: clamp(2.5rem, 5.6vw, 6.6rem);
+  color: #232527;
+  text-shadow: 0.04em 0.04em 0.05em #1415164d;
+}
+.owners .offer {
+  margin: 0.8rem 0 1.3rem;
+  font-size: 1.16rem;
 }
 @media (max-width: 899px) {
   .heavy,
   .price,
   .ready,
-  .questions,
-  .join {
+  .questions {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .join {
+    display: grid;
   }
   .heavy figure {
     --phone: min(74vw, 320px);
@@ -1357,6 +1392,42 @@ details p {
     width: 760px;
     margin: -38px 0 0 calc(50vw - 420px);
     clip-path: inset(38px 0 0);
+  }
+  .index .hero {
+    height: auto;
+  }
+  .index .pitch h1 {
+    font-size: clamp(2.6rem, 12.6vw, 4rem);
+  }
+  .index .place > * {
+    width: 1000px;
+  }
+  .index .hero figure {
+    --phone: min(66vw, 280px);
+    height: 96vw;
+  }
+  /* The banner keeps its words on the wall, and shows the middle of the room. */
+  .owners {
+    display: block;
+    height: 560px;
+  }
+  .owners .whole-room {
+    position: absolute;
+    bottom: -84px;
+    left: 50%;
+    width: 1400px;
+    margin: 0;
+    clip-path: none;
+    translate: -50%;
+  }
+  .owners .invite {
+    position: absolute;
+    justify-items: center;
+    padding-block: 2.4rem 0;
+    text-align: center;
+  }
+  .owners .invite strong {
+    max-width: 7em;
   }
   .steps {
     display: block;

@@ -27,7 +27,7 @@ export function Identity() {
     }
   }
   async function share() {
-    const link = new URL("/", location.href);
+    const link = new URL("/academias", location.href);
     link.search = new URLSearchParams({ academia: gym.name.trim(), cor: gym.color.slice(1) }).toString();
     try {
       await navigator.clipboard.writeText(link.href);

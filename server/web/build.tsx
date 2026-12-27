@@ -10,7 +10,6 @@ const built = await Bun.build({
   outdir: "dist/assets",
   target: "browser",
   minify: true,
-  // The 3D room is a file of its own, which only its page asks for.
   splitting: true,
   format: "esm",
   naming: "[name]-[hash].[ext]",
@@ -34,7 +33,7 @@ for (const page of Object.keys(pages) as Page[]) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="${page === "alunos" ? "#2b1b33" : "#ffc145"}">
+<meta name="theme-color" content="${page === "sala" ? "#ffffff" : "#c9c8c5"}">
 <title>${title}</title>
 <meta name="description" content="${description}">
 <meta property="og:title" content="${title}">

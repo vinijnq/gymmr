@@ -25,7 +25,7 @@ export function website(store: Store) {
   const submissions = new Quota(1000);
   for (const [path, page] of [
     ["/", "index"],
-    ["/alunos", "alunos"],
+    ["/academias", "academias"],
     ["/sala", "sala"],
   ] as const) {
     if (path !== "/") site.get(path + "/", (c) => c.redirect(path, 308));
@@ -33,11 +33,15 @@ export function website(store: Store) {
       path,
       compress(),
       (c) =>
+        // Links with the name of a gym used to open the first page.
+        path === "/" && c.req.query("academia") !== undefined ? c.redirect("/academias" + new URL(c.req.url).search, 302) :
         new Response(Bun.file(`dist/${page}.html`), {
           headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
         }),
     );
   }
+  // The page for students is the first one now.
+  for (const path of ["/alunos", "/alunos/"]) site.get(path, (c) => c.redirect("/", 308));
   // The guide became the room.
   for (const path of ["/guia", "/guia/"]) site.get(path, (c) => c.redirect("/sala", 308));
   site.get("/assets/:file", compress(), async (c) => {

@@ -3,7 +3,7 @@ import { landscape, pose, sceneOf } from "./landscape";
 import { Pixels, type Picture } from "./Pixels";
 import { useGym } from "./theme";
 
-export type Shot = "today" | "training" | "session" | "session-changed" | "session-pain" | "session-coach" | "food" | "training-review" | "week-zero";
+export type Shot = "today" | "training" | "session" | "session-changed" | "session-pain" | "session-coach" | "food" | "training-review" | "week-zero" | "week" | "pain" | "gym-list";
 
 /** A real screen of the app. */
 export function Phone({ shot, alt, eager, children }: { shot: Shot; alt: string; eager?: boolean; children?: ReactNode }) {
