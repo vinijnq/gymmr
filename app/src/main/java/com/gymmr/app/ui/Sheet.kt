@@ -37,12 +37,12 @@ fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.(
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickableQuietly(onClose))
         Column(
             Modifier.fillMaxWidth().heightIn(max = tallest).clip(SheetShape).background(LocalGround.current).background(Colors.Card)
-                .clickableQuietly {}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = 20.dp),
+                .clickableQuietly {}.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = Space.Section),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.column()) {
                 Text(title, Modifier.semantics { heading() }, Type.Title)
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 content()
             }
         }

@@ -41,6 +41,7 @@ import com.gymmr.app.ui.Actor
 import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.Card
 import com.gymmr.app.ui.Colors
+import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Divider
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
@@ -174,7 +175,7 @@ private fun Legend(title: String, text: String, color: Color) {
 private fun FactRow(profile: Profile, field: Field<*>, accent: Color, onClick: () -> Unit) {
     val value = profile.say(field) ?: return
     Row(
-        Modifier.fillMaxWidth().pressable(label = "Mudar", onClick = onClick).semantics(mergeDescendants = true) {}.padding(18.dp, 13.dp),
+        Modifier.fillMaxWidth().pressable(label = "Mudar", onClick = onClick).semantics(mergeDescendants = true) {}.padding(Space.CardInset, Space.RowInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

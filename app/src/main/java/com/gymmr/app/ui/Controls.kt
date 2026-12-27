@@ -107,7 +107,7 @@ fun Button(
             .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .background(color)
             .then(if (outlined) Modifier.border(1.dp, Colors.Border, ButtonShape) else Modifier)
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minHeight = 56.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,10 +126,10 @@ fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier = modifier
             .pressable(onClick = onClick)
             .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.Strong.copy(color = color))
+        Text(text, style = Type.Strong.copy(color = color, textAlign = TextAlign.Center))
     }
 }
 

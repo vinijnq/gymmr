@@ -22,7 +22,7 @@ object Colors {
     val Card = Color.White.copy(alpha = 0.06f)
     val Border = Color.White.copy(alpha = 0.11f)
     val Empty = Color.White.copy(alpha = 0.16f)
-    val Gray = Color.White.copy(alpha = 0.70f)
+    val Gray = Color.White.copy(alpha = 0.75f)
 }
 
 /** The ground of the scene on this screen, which runs on behind the content. */
@@ -30,6 +30,9 @@ val LocalGround = compositionLocalOf { Colors.Black }
 
 object Space {
     val Margin = 20.dp
+    val CardInset = 16.dp
+    val RowInset = 14.dp
+    val Section = 24.dp
     val MaxWidth = 480.dp
 }
 

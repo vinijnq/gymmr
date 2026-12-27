@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Clearance
@@ -234,6 +235,7 @@ class ScreensTest {
         openHome(Sample.Day.minusDays(2))
         compose.onNodeWithText("Peito e tríceps").assertExists()
         compose.onNodeWithText("Supino reto com barra vai pra 62\u00A0kg").assertExists()
+        compose.onNodeWithText("Começar treino").assertIsDisplayed()
         snap("today")
         compose.onNodeWithText("acima de", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sobrando de 2.100").performScrollTo()
@@ -287,6 +289,8 @@ class ScreensTest {
         openHome()
         tap("Treino")
         compose.onNodeWithText("Base forte").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Semana 4").assertIsDisplayed()
+        assertWorkoutDurationsFit()
         compose.onNodeWithText("Tua evolução").assertExists()
         snap("training")
         compose.onNodeWithText("Costas e bíceps").performScrollTo().performClick()
@@ -296,6 +300,27 @@ class ScreensTest {
         compose.onNodeWithText("+8%").assertExists()
         snap("training-review")
         compose.onNodeWithText("Exercise data by RepDB (repdb.co)").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun assertWorkoutDurationsFit() {
+        val summaries = compose.onAllNodesWithText("séries, uns", substring = true, useUnmergedTree = true)
+        summaries.assertCountEquals(4)
+        repeat(4) { index ->
+            val results = mutableListOf<TextLayoutResult>()
+            summaries[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(results)) }
+            val layout = results.single()
+            assertTrue(layout.layoutInput.text.text, !layout.hasVisualOverflow)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun trainingCardsWithLargeText() {
+        openHome()
+        tap("Treino")
+        assertWorkoutDurationsFit()
+        compose.onNodeWithText("Peito e tríceps").performScrollTo()
+        snap("large-text-training")
     }
 
     @Test
@@ -885,7 +910,7 @@ class ScreensTest {
         compose.onNodeWithText("Fazer hoje mesmo").assertDoesNotExist()
         tap("Treino")
         compose.onNodeWithText("Conferir minhas medidas").assertExists()
-        tap("Semana 1")
+        compose.onNodeWithContentDescription("Semana 1").performClick()
         compose.onNodeWithText("Achar as cargas").assertExists()
         compose.onNodeWithText("Fazer esse agora").assertDoesNotExist()
     }
@@ -977,6 +1002,7 @@ class ScreensTest {
     @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
     fun workoutOnASmallPhone() {
         openHome()
+        compose.onNodeWithText("Começar treino").assertIsDisplayed()
         snap("small-today")
     }
 
