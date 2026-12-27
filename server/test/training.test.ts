@@ -446,7 +446,7 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   await coach.tick();
   expect(world.asked).toHaveLength(0);
   world.clock = new Date("2027-01-10T23:30:00Z");
-  world.turns = [[["salvar_semana", { recado: "Tu fez um de três e sobrou. Subi o supino.", ...adjusted }]]];
+  world.turns = [[["salvar_semana", { recado: "Você fez um de três e sobrou. Subi o supino.", ...adjusted }]]];
   await coach.tick();
   await coach.tick();
   expect(world.asked).toHaveLength(1);
@@ -456,7 +456,7 @@ test("on Sunday night the coach reads the week and changes the next one, once", 
   expect(told).not.toContain("SAIU DO CATÁLOGO");
   expect(JSON.stringify(world.asked[0].tools)).not.toContain('"lateral-raise"');
   const after = (await state(ana)).months[0]!;
-  expect(after.weeks[1]).toMatchObject({ number: 2, start: addDays(MONDAY, 7), note: "Tu fez um de três e sobrou. Subi o supino." });
+  expect(after.weeks[1]).toMatchObject({ number: 2, start: addDays(MONDAY, 7), note: "Você fez um de três e sobrou. Subi o supino." });
   expect(after.weeks[1]!.workouts[0]!.items[0]!.kg).toBe(16);
   expect(after.weeks[2]!.workouts[0]!.items[0]!.kg).toBe(14);
 });
@@ -562,13 +562,13 @@ test("the end of the month shows how every muscle did and brings the next one", 
   const mondays = [0, 7, 14, 21].map((days) => addDays(MONDAY, days));
   await ana("POST", "/logs", { logs: mondays.map((monday, index) => log(`w${index}`, monday, monday, 14 + index * 2)) });
   world.clock = new Date("2027-01-31T23:30:00Z");
-  world.turns = [[["fechar_mes", { texto: "Teu peito subiu." }]], ...goodMonth()];
+  world.turns = [[["fechar_mes", { texto: "Seu peito subiu." }]], ...goodMonth()];
   await coach.tick();
   expect(world.asked[0].messages[1].content).toContain("Peito: 12 séries (antes 0), força +42.9%");
   const { months } = await state(ana);
   expect(months.map((month) => month.number)).toEqual([2, 1]);
   expect(months[0]!.start).toBe("2027-02-01");
-  expect(months[1]!.review).toMatchObject({ text: "Teu peito subiu.", done: 4, planned: 12 });
+  expect(months[1]!.review).toMatchObject({ text: "Seu peito subiu.", done: 4, planned: 12 });
   expect(months[1]!.review!.muscles.find((one) => one.muscle === "Chest")).toEqual({ muscle: "Chest", sets: 12, before: 0, volume: 4080, strength: 42.9 });
   expect(world.asked[1].messages[1].content).toContain('Mês 1, "Base"');
 });

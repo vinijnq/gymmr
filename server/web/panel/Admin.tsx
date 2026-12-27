@@ -54,7 +54,7 @@ export function Gyms({ changed }: { changed: () => void }) {
           </tbody>
         </table>
       ) : (
-        <p className="empty">Nenhuma academia ainda. Cria a primeira com o nome dela e o e-mail do Google do dono.</p>
+        <p className="empty">Para cadastrar a primeira academia, informe o nome e o e-mail Google do responsável.</p>
       )}
       {draft && (
         <Edit
@@ -95,8 +95,8 @@ function Edit({ draft, close, done }: { draft: Draft; close: () => void; done: (
           E-mail do Google do dono
           <input name="owner" type="email" defaultValue={draft.owner} maxLength={254} autoComplete="off" required />
         </label>
-        <small>{draft.id ? "Se trocar o e-mail, o dono de antes perde o acesso na hora." : "O dono entra com essa conta e cadastra os alunos. Cada aluno cadastrado usa o app sem escolher plano."}</small>
-        {state === "failed" && <div role="alert">Não foi. Confere o nome e o e-mail e tenta de novo.</div>}
+        <small>{draft.id ? "Ao trocar o e-mail, o responsável anterior perde o acesso imediatamente." : "O responsável usa essa conta para cadastrar alunos. Alunos vinculados não precisam escolher um plano individual."}</small>
+        {state === "failed" && <div role="alert">Confira o nome e o e-mail antes de tentar novamente.</div>}
         <button className="button" disabled={state === "sending"}>
           {draft.id ? "Salvar" : "Criar academia"}
         </button>

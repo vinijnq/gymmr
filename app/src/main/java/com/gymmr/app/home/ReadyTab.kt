@@ -64,14 +64,14 @@ fun ReadyTab(tab: Tab, profile: Profile, gym: Gym, account: Account, actions: Re
         actor = if (gym.saved) Actor.Athlete else Actor.Dog,
         sun = if (gym.saved) 0.2f else 0f,
         title = when {
-            gym.saved -> "Pronto pra montar o treino"
-            tab == Tab.Training -> "Teu treino vai morar aqui"
+            gym.saved -> "Tudo pronto para o treino"
+            tab == Tab.Training -> "Seu plano de treino"
             else -> "Só falta a academia"
         },
         subtitle = if (gym.saved) {
-            "Já te conheço e já sei o que tem na academia. Monto um mês inteiro, semana por semana."
+            "O perfil e os aparelhos estão definidos. Agora é só montar as próximas quatro semanas de treino."
         } else {
-            "Me diz que aparelhos ela tem e eu monto o treino com o que existe lá."
+            "Informe quais aparelhos estão disponíveis para montar o plano de treino."
         },
         id = tab,
         tall = 276.dp,
@@ -111,7 +111,7 @@ private fun Heading(text: String) = Text(text, Modifier.semantics { heading() },
 internal fun GymCard(gym: Gym, actions: ReadyActions, space: Dp = 20.dp) {
     Card {
         Column(Modifier.padding(18.dp)) {
-            Heading(gym.name.ifBlank { "Tua academia" })
+            Heading(gym.name.ifBlank { "Academia" })
             Text("${gym.available.size} de ${Equipment.entries.size} aparelhos", style = Type.Small)
             Spacer(Modifier.height(14.dp))
             gym.available.chunked(5).forEach { row ->
@@ -127,7 +127,7 @@ internal fun GymCard(gym: Gym, actions: ReadyActions, space: Dp = 20.dp) {
                     style = Type.Small,
                 )
                 Spacer(Modifier.height(10.dp))
-                Button("Tô na academia, bora conferir", actions.onCheckGym, Modifier.fillMaxWidth(), outlined = true)
+                Button("Conferir aparelhos", actions.onCheckGym, Modifier.fillMaxWidth(), outlined = true)
             }
         }
         Divider()
@@ -144,7 +144,7 @@ internal fun ProfileCard(profile: Profile, actions: ReadyActions) {
     Card {
         Column(Modifier.padding(18.dp, 18.dp, 18.dp, 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Heading("Teu perfil") }
+                Column(Modifier.weight(1f)) { Heading("Perfil") }
                 Text("${(profile.completeness * 100).toInt()}%", style = Type.Title.copy(color = Scene.Sunset.accent))
             }
             Spacer(Modifier.height(10.dp))
@@ -171,7 +171,7 @@ private fun WeekCard(profile: Profile) {
     val days = profile[Fields.Days] ?: return
     Card {
         Column(Modifier.padding(18.dp)) {
-            Heading("Tua semana")
+            Heading("Dias de treino")
             profile[Fields.TimesPerWeek]?.let { Text("${Fields.TimesPerWeek.kind.say(it)} por semana", style = Type.Small) }
             Spacer(Modifier.height(10.dp))
             days.forEachIndexed { index, day ->

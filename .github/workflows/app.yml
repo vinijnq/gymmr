@@ -83,9 +83,11 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.key.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "v0.1.${{ github.run_number }}" gymmr-release.apk
-          --target "$GITHUB_SHA" --title "gymmr 0.1.${{ github.run_number }}" --generate-notes
+        run: |
+          # Publish the installed versionCode together with the signed APK.
+          printf '%s\n' "$GITHUB_RUN_NUMBER" > version.txt
+          gh release create "v0.1.$GITHUB_RUN_NUMBER" gymmr-release.apk version.txt \
+            --target "$GITHUB_SHA" --title "gymmr 0.1.$GITHUB_RUN_NUMBER" --generate-notes
 
   test:
     name: Tests and screens

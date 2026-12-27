@@ -47,20 +47,20 @@ object Sample {
         item("barbell-curl", 3, 10, 26.0, 22.0, "Sobe 2\u00A0kg.", essential = false),
     )
     private val legs = listOf(
-        item("squat", 4, 8, 80.0, 70.0, "Duas semanas sobrando com 76\u00A0kg.", Swap("leg-press", 150.0), rest = 150),
+        item("squat", 4, 8, 80.0, 70.0, "Com 76\u00A0kg, o agachamento ficou leve por duas semanas.", Swap("leg-press", 150.0), rest = 150),
         item("leg-press", 4, 12, 160.0, 140.0, "Mantém, o agachamento já subiu."),
         item("leg-curl", 3, 12, 40.0, 35.0, "Atrás da coxa pra equilibrar."),
         item("dumbbell-calf-raise", 4, 15, 22.0, 18.0, "Segura embaixo um segundo.", essential = false),
     )
 
-    private val ride = item("stationary-bike", 1, 9, 0.0, 0.0, "Leve, dá pra conversar. Fecha o teu tempo sem cansar pra amanhã.", Swap("elliptical-trainer", 0.0), essential = false, rest = 0)
+    private val ride = item("stationary-bike", 1, 9, 0.0, 0.0, "Leve, dá pra conversar. Fecha o seu tempo sem cansar pra amanhã.", Swap("elliptical-trainer", 0.0), essential = false, rest = 0)
 
     private fun week(start: LocalDate, number: Int) = Week(
         number, start.plusWeeks(number - 1L).toString(),
         listOf("Achar as cargas", "Subir onde sobrou", "Semana mais forte", "Aliviar e fechar bem")[number - 1],
-        "Semana passada tu fechou os quatro treinos e o agachamento sobrou. Subi a perna e deixei o ombro igual.".takeIf { number == 2 },
+        "Nos quatro treinos da semana passada, o agachamento ficou leve. Aumentei a carga de pernas e mantive a de ombros.".takeIf { number == 2 },
         listOf(
-            Workout("w$number-0", 0, "Peito e tríceps", "Peito primeiro, que é tua prioridade.", 55, push(if (number == 1) 60.0 else 62.0)),
+            Workout("w$number-0", 0, "Peito e tríceps", "O treino começa por peito, o grupo prioritário.", 55, push(if (number == 1) 60.0 else 62.0)),
             Workout("w$number-1", 1, "Costas e bíceps", "Puxada depois de um dia empurrando.", 50, pull + ride),
             Workout("w$number-2", 2, "Perna completa", "Dia de perna longe do outro treino pesado.", 65, legs),
             Workout("w$number-4", 4, "Peito e tríceps leve", "Segunda dose de peito, com menos carga.", 50, push(56.0)),
@@ -74,11 +74,11 @@ object Sample {
 
     fun month(day: LocalDate = Day): Month {
         val start = monday(day).minusWeeks(1)
-        return Month("m2", 2, start.toString(), "Base forte", "Quatro treinos por semana, com peito e perna duas vezes, porque é onde tu quer crescer.", (1..4).map { week(start, it) })
+        return Month("m2", 2, start.toString(), "Base forte", "São quatro treinos por semana, com dois dias de peito e dois de pernas.", (1..4).map { week(start, it) })
     }
 
     private val Review = Review(
-        "Tu fechou 14 de 16 treinos. O peito e o quadríceps foram os que mais subiram. As costas ficaram paradas, então no mês novo elas vêm primeiro.",
+        "Você fechou 14 de 16 treinos. O peito e o quadríceps foram os que mais subiram. As costas ficaram paradas, então no mês novo elas vêm primeiro.",
         14, 16,
         listOf(
             Evolution(Muscle.Chest, 46.0, 38.0, 24_000.0, 8.4), Evolution(Muscle.Quads, 40.0, 40.0, 41_000.0, 6.1), Evolution(Muscle.Triceps, 38.5, 30.0, 9_000.0, 4.0),

@@ -188,18 +188,18 @@ class EvalTest {
     private suspend fun reply(person: Person, conversation: Conversation, number: Int): String {
         val life = person.life.entries.joinToString("\n") { (id, fact) -> "- ${Fields[id]?.label}: $fact" }
         val script = """
-            Tu faz o papel de uma pessoa brasileira no chat de cadastro de um app de academia. Quem fala contigo é o treinador. Escreve só a próxima mensagem da pessoa, sem aspas e sem explicação.
+            Você faz o papel de uma pessoa brasileira no chat de cadastro de um app de academia. Quem fala com você é o treinador. Escreve só a próxima mensagem da pessoa, sem aspas e sem explicação.
             JEITO DE FALAR (o mais importante): ${person.way}
-            TUA VIDA (a verdade, e só isto. Do que não está aqui, tu não tem ou nunca teve):
+            SUA VIDA (a verdade, e só isto. Do que não está aqui, você não tem ou nunca teve):
             $life
-            Do que tu já respondeu em telas antes do chat: ${Fields.All.mapNotNull { field -> person.screens.say(field)?.let { "${field.label}: $it" } }.joinToString("; ")}
+            Do que você já respondeu em telas antes do chat: ${Fields.All.mapNotNull { field -> person.screens.say(field)?.let { "${field.label}: $it" } }.joinToString("; ")}
             REGRAS
-            - Responde a última mensagem do treinador, no teu jeito de falar. Se ela tem duas perguntas, uma pessoa de verdade costuma responder as duas.
-            - Nunca inventa fatos fora da tua vida, e não fala que existe uma lista.
-            - Esta é a tua mensagem número $number.
+            - Responde a última mensagem do treinador, no seu jeito de falar. Se ela tem duas perguntas, uma pessoa de verdade costuma responder as duas.
+            - Nunca inventa fatos fora da sua vida, e não fala que existe uma lista.
+            - Esta é a sua mensagem número $number.
         """.trimIndent()
-        return ask(player, script, conversation.lines.joinToString("\n") { "${if (it.speaker == Speaker.Athlete) "TU" else "TREINADOR"}: ${it.text}" } + "\nTU:")
-            .removePrefix("TU:").trim().trim('"')
+        return ask(player, script, conversation.lines.joinToString("\n") { "${if (it.speaker == Speaker.Athlete) "VOCÊ" else "TREINADOR"}: ${it.text}" } + "\nTU:")
+            .removePrefix("VOCÊ:").trim().trim('"')
     }
 
     private suspend fun judge(person: Person, lines: List<Said>, learned: Map<String, String>): Verdict {
@@ -212,7 +212,7 @@ class EvalTest {
             "- ${field.id}: ${field.label}. ${field.guide}$options"
         }
         val rules = """
-            Tu audita um chat de cadastro de academia, com rigor e sem inventar problema. Compara o que a PESSOA disse na conversa com o PERFIL FINAL.
+            Você audita um chat de cadastro de academia, com rigor e sem inventar problema. Compara o que a PESSOA disse na conversa com o PERFIL FINAL.
             CAMPOS
             $fields
             Responde só um JSON com duas listas.

@@ -67,7 +67,7 @@ internal fun PainStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> 
     }
 
     Step(
-        Stage.Pain, store.profile, "Onde dói?", "Toca no músculo ou na junta.", onBack,
+        Stage.Pain, store.profile, "Onde dói?", "Toque no músculo ou na articulação.", onBack,
         ready = true,
         onNext = {
             var profile = store.profile.with(Fields.Injuries, pains.map { (place, how) -> if (how.isEmpty()) place else "$place, $how" })

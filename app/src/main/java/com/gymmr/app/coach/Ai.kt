@@ -12,9 +12,9 @@ import java.io.File
  * What happens to whatever goes to the AI, for the person to know before saying yes. It is about the models the
  * server uses unless told otherwise. The free ones only answer when the first does not.
  */
-const val AI_NOTICE = "Responde o Muse Ember, da Meta, no Google ou na Microsoft, sem guardar nem treinar. " +
-    "Se falhar, vai pra Agnes ou Particle, que podem guardar tudo e treinar com isso. " +
-    "A voz passa pela Inworld ou pela Fish Audio. Teu nome e teu e-mail não vão. O que já foi não dá pra apagar."
+const val AI_NOTICE = "O Muse Ember da Meta roda no Google ou na Microsoft sem reter dados nem usá-los para treino. " +
+    "Se falhar, Agnes ou Particle podem armazenar e usar os dados para treinar modelos. " +
+    "Inworld ou Fish Audio processam a voz. Não enviamos nome nem e-mail. Não é possível apagar o que já foi enviado."
 
 /**
  * Which [AI_NOTICE] this is. Goes up whenever the data starts going somewhere else, and then whoever said yes

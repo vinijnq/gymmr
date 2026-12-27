@@ -349,7 +349,7 @@ private val TurnedDown = Regex(
 /** Whether it says somewhere that they do not know, or would rather not say. */
 internal fun String.turnsDown() = TurnedDown.containsMatchIn(plain())
 
-/** "É pessoal. Pra que tu quer saber?" is not: it says no first. */
+/** "É pessoal. Pra que você quer saber?" is not: it says no first. */
 private fun String.isJustAQuestion() = asksBack() && trim().dropLast(1).none { it in ".!?" }
 
 private val Asking = Regex("""\?|\b(me )?(conta|diz|fala|explica)\b( pra mim| mais)?( [\p{L}]+)+""", RegexOption.IGNORE_CASE)

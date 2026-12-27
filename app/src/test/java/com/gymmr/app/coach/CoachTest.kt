@@ -134,7 +134,7 @@ class CoachTest {
     fun turningItDownAndAskingWhyIsStillTurningItDown() {
         begin()
         val first = asking
-        hear("Isso é pessoal, prefiro não falar. E pra que tu quer saber?", unknown = first)
+        hear("Isso é pessoal, prefiro não falar. E pra que você quer saber?", unknown = first)
         assertTrue(first.none { it in asking })
     }
 
@@ -252,9 +252,9 @@ class CoachTest {
     @Test
     fun aSecondQuestionIsNotGluedToTheFirst() {
         begin()
-        script.words = { "Fechou. Me conta o que tu evita no treino." }
+        script.words = { "Fechou. Me conta o que você evita no treino." }
         hear("saúde, nunca larguei", fact("whyNow", "\"Saúde\""), fact("quitBefore", "[]"))
-        assertEquals("Fechou. Me conta o que tu evita no treino.", coach.conversation.lines.last().text)
+        assertEquals("Fechou. Me conta o que você evita no treino.", coach.conversation.lines.last().text)
         script.words = { "Tranquilo." }
         hear("nada", fact("avoids", "[]"))
         assertTrue(coach.conversation.lines.last().text.endsWith("?"))

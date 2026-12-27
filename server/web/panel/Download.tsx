@@ -17,10 +17,10 @@ export const download: { act: ReactNode; hint: string } = {
         Baixar o app
       </a>
     ),
-    hint: "Se o celular perguntar, permite a instalação.",
+    hint: "Abra o APK baixado para instalar o gymmr.",
   },
-  apple: { act: null, hint: "Ainda não tem para iPhone, só para Android." },
-  computer: { act: <Code of={`${location.origin}/app`} />, hint: "Aponta a câmera do teu Android para baixar o app." },
+  apple: { act: null, hint: "O app está disponível apenas para Android." },
+  computer: { act: <Code of={`${location.origin}/app`} />, hint: "Aponte a câmera do celular Android para o código e baixe o app." },
 }[device];
 
 function Code({ of }: { of: string }) {

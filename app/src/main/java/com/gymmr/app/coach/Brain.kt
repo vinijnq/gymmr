@@ -157,10 +157,10 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
 
     companion object {
         private const val MEMORY = 10_000
-        private const val GOODBYE = "[warm] Fechou, já deu pra te conhecer. Agora vem o teu resumo."
+        private const val GOODBYE = "[warm] Tudo certo. Vamos conferir o resumo do perfil?"
 
         /** For whoever stops halfway. The summary only comes once nothing is missing. */
-        private const val LATER = "[warm] Beleza, a gente para por aqui. Quando tu quiser, seguimos de onde parou."
+        private const val LATER = "[warm] Podemos parar aqui e continuar depois."
 
         /** How much of the conversation it takes to understand one message. */
         private const val RECENT = 60
@@ -207,7 +207,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
                         // Going over the message in "each" before the rest is what lets it skip the long thinking.
                         put("parameters", shape(
                             "each" to list(type("string")).about("A mensagem inteira cortada em pedaços, cada um com o campo pra onde vai: \"parei em março > pausedMonths 9\". Vem primeiro"),
-                            "learned" to list(fact).about("Tudo que ela contou, um item por campo. sure é true só se ela disse, e false se tu deduziu ou ela não tem certeza"),
+                            "learned" to list(fact).about("Tudo que ela contou, um item por campo. sure é true só se ela disse, e false se você deduziu ou ela não tem certeza"),
                             "replaces" to ids.about("Campos que já estavam na ficha e que ela corrigiu ou contou que mudaram. Quase sempre vazio"),
                             "unknown" to ids.about("Partes da pergunta que ela disse que não sabe ou não quer contar. Parte de que ela não falou não entra"),
                             "urgent" to type("boolean").about("true só pra sinal de emergência nela mesma, agora: dor no peito, desmaio, tontura, falta de ar fora do normal, perda de força"),

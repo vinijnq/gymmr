@@ -41,8 +41,8 @@ export function Contact({ close }: { close: () => void }) {
         </button>
         {state === "sent" ? (
           <div role="status">
-            <h2 id="modal-title">Recebido.</h2>
-            <p>A gente escreve no e-mail que você deixou.</p>
+            <h2 id="modal-title">Solicitação recebida</h2>
+            <p>Enviaremos a resposta para o e-mail informado.</p>
             <button className="button" onClick={() => dialog.current?.close()}>
               Voltar ao site
             </button>
@@ -50,7 +50,7 @@ export function Contact({ close }: { close: () => void }) {
         ) : (
           <>
             <h2 id="modal-title">Vamos fazer o app da sua academia</h2>
-            <p>Deixe seu contato e a gente responde por e-mail para combinar a marca, o teste e os valores.</p>
+            <p>Informe seu contato para conversar sobre a personalização, o período de teste e os valores.</p>
             <form onSubmit={send}>
               <label>
                 Seu nome

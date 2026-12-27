@@ -53,12 +53,22 @@ O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em
 
 ## Notificações
 
+### Atualizações do Android
+
+Ao publicar uma versão assinada na branch `main`, o workflow do app anexa o APK e o arquivo `version.txt` à mesma release pública do GitHub. O arquivo contém o `versionCode` do APK, hoje igual a `github.run_number`. Mantenha esse número crescente. Não é necessário publicar uma versão do servidor.
+
+O app de produção verifica o número ao voltar ao primeiro plano e em uma tarefa diária do Android, quando houver rede. A consulta não envia dados da conta. Uma resposta válida fica em cache por 12 horas. Se a consulta falhar, a próxima tentativa pode ocorrer após 15 minutos. O app continua funcionando offline.
+
+Uma versão mais nova gera um aviso no canal **Atualizações do app**. Sem permissão de notificações, aparece uma faixa dispensável no app. Dispensar o aviso silencia aquela versão. O botão abre o APK oficial da release mais recente no navegador e a instalação é manual. Versões de depuração não consultam releases. Quem usa uma versão anterior à inclusão do aviso precisa instalar uma versão com esse recurso uma vez para receber os próximos alertas.
+
+### Lembretes e mensagens
+
 **Lembrete de treino:** fica na aba Treino. É o próprio celular que agenda, sem servidor. Começa com os dias e o horário do cadastro.
 
 **Push:** pelo Firebase Cloud Messaging. Precisa de três coisas:
 
 1. No [console do Firebase](https://console.firebase.google.com), adiciona o Firebase ao projeto `gymmr` e registra um app Android `com.gymmr.app`. O `google-services.json` vai no secret `GOOGLE_SERVICES_JSON` do GitHub (ou em `app/`, que não vai pro git).
-2. Em Configurações do projeto, Contas de serviço, gera uma chave. No servidor, `FCM_SERVICE_ACCOUNT` é o arquivo em base64 e `PUSH_SECRET` é um segredo teu (`openssl rand -hex 32`).
+2. Em Configurações do projeto, Contas de serviço, gera uma chave. No servidor, `FCM_SERVICE_ACCOUNT` é o arquivo em base64 e `PUSH_SECRET` é um segredo privado (`openssl rand -hex 32`).
 3. Pra mandar:
 
 ```
@@ -144,7 +154,7 @@ cp .env.example .env    # preenche as chaves da Agnes e do OpenRouter, o segredo
 docker compose up
 ```
 
-Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclui a tua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin, e entra no app sem criar conta. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclua sua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin, e entra no app sem criar conta. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
@@ -262,7 +272,7 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 ### Evolução
 
-"Tua evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
+"Evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
 
 ### Dados no servidor
 
@@ -301,11 +311,12 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
 
 - **Primeira vez**. Anotar o peso ou aceitar guardar os dados deixa a escolha em aberto. Dá pra montar a dieta, conversar ou ir pro diário. O Plano continua disponível pra montar ou revisar depois.
-- **Diário, Conversa e Plano** usam a mesma data. Em **Anotar e conversar** dá pra pedir uma receita com o que tem em casa e depois contar o que comeu na mesma conversa. Em **Só ideias** dá pra pedir uma estimativa sem registrar a refeição. O servidor impede que a sugestão mude o diário nesse modo.
+- **Diário, Conversa e Plano** usam a mesma data. O Diário mostra as calorias consumidas, quanto resta da meta e o progresso de cada macro. Sem meta, mostra só o que já foi consumido.
+- **Conversa**. Com **Registrar refeições no diário** ligado, dá pra pedir uma receita e depois contar o que comeu na mesma conversa. Com a opção desligada, a IA pode dar ideias e estimativas, e o servidor impede que ela mude o diário. Nesse caso, enviar uma refeição pelo Diário abre uma conversa separada.
 - **Histórico**. Cada dia pode ter várias conversas. As mensagens ficam no celular, separadas por conta e por modo com ou sem números. O histórico mostra os últimos 120 dias. Dá pra reabrir ou apagar uma conversa sem perder as refeições. O app manda o contexto da conversa atual pra IA e só envia a foto junto da mensagem que a acompanha.
-- **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
+- **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Buscar alimento". Tocar numa refeição corrige as gramas.
 - **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
-- **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
+- **Registrei todas as refeições** indica que o dia está completo. A revisão usa apenas os dias marcados.
 - **Saúde:** antes da primeira dieta o app pergunta de gravidez ou amamentação, doença, remédio e relação com comida (`Fields.Health`). O que a pessoa contar na conversa vai pro mesmo lugar.
 - **Sem números:** menor de 18, gravidez, amamentação, transtorno alimentar ou quem pedir não vê caloria, meta nem peso, e o lembrete de se pesar desliga. A aba vira ideia de comida. O celular decide isso sozinho pelo perfil, sem esperar o servidor.
 - **Foto:** vai reduzida e sem os dados da câmera, segue pro `VISION_MODEL` e o nosso servidor não guarda. Quem recebe pode guardar (ver [IA](#ia)).

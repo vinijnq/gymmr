@@ -11,23 +11,23 @@ import { Way } from "./Way";
 /** Each phone shows what the words next to it say, and answers when it is touched. */
 const steps: { title: string; text: string; label: string; screen: ReactNode }[] = [
   {
-    title: "Quatro semanas, nos dias que tu pode",
-    text: "Teu tempo, teus aparelhos e o que tu odeia entram na conta. Toda semana ele olha o que tu fez e ajeita a próxima.",
+    title: "Quatro semanas de treino",
+    text: "O plano considera o tempo disponível, os aparelhos da academia e os exercícios que prefere evitar. A cada semana, o gymmr ajusta a próxima com base nos treinos realizados.",
     label: "O mês de treino no gymmr, semana por semana", screen: <AppScreens tab="Treino" />,
   },
   {
-    title: "Pesou? Fala que ele muda",
-    text: "Escreve ou manda voz no meio da série. Ele mexe na carga e no descanso, e tu desfaz se não curtir.",
+    title: "Ajustes entre as séries",
+    text: "A carga ficou pesada? Peça um ajuste por voz ou texto. Dá para mudar o peso ou o descanso e desfazer a alteração na hora.",
     label: "Um treino no gymmr, com o coach", screen: <AppScreens going hint="talk" />,
   },
   {
-    title: "Comeu? Conta ou tira uma foto",
-    text: "As calorias saem da tabela brasileira de alimentos, e tu corrige a porção se ele errar.",
+    title: "Diário de refeições",
+    text: "Descreva a refeição ou envie uma foto. O gymmr estima as calorias com base na tabela brasileira de alimentos. Confira a porção e ajuste se precisar.",
     label: "O diário de comida do gymmr", screen: <AppScreens tab="Dieta" />,
   },
   {
-    title: "Cada quilo que sobe fica anotado",
-    text: "Tu abre o exercício e vê a carga treino por treino. No fim do mês, ele resume o que cada músculo ganhou.",
+    title: "Evolução por exercício",
+    text: "Compare as cargas de um treino para o outro e veja o resumo mensal de força por grupo muscular.",
     label: "A evolução de cada exercício no gymmr", screen: <ProgressScreen />,
   },
 ];
@@ -56,41 +56,41 @@ export function Students({ header }: { header: ReactNode }) {
           </div>
           {header}
           <div className="pitch">
-            <h1>Cada treino, um pouco mais de carga</h1>
-            <p>O gymmr monta teu treino e tua dieta, e te diz a hora de subir o peso.</p>
+            <h1>Um treino que acompanha sua rotina</h1>
+            <p>O gymmr monta o plano de treino e alimentação, acompanha cada série e sugere quando aumentar a carga.</p>
             <div className="act">
               <Way className="button" href="/cadastro">
                 Criar conta
               </Way>
-              <p>R$ 19,90 por mês, pra Android. Nada é cobrado por enquanto.</p>
+              <p>Android · R$ 19,90 por mês. Nada é cobrado por enquanto.</p>
             </div>
           </div>
           <figure>
-            <Phone label="O gymmr, pra mexer: treino, mês e dieta" eager>
+            <Phone label="Demonstração interativa do treino, do plano mensal e da dieta" eager>
               <AppScreens />
             </Phone>
           </figure>
         </section>
         <section className="month">
-          <h2>Antes do primeiro treino, ele te conhece</h2>
+          <h2>Como o plano é montado</h2>
           <div>
             <article>
-              <h3>Tua semana</h3>
-              <p>Tu marca os dias que dá, os que talvez dê e quantas vezes quer treinar. O mês se encaixa nisso.</p>
-              <Phone label="Tua semana no gymmr">
+              <h3>Dias de treino</h3>
+              <p>Escolha quantas vezes quer treinar e marque os dias disponíveis. Dias incertos também entram no planejamento.</p>
+              <Phone label="Dias de treino no gymmr">
                 <Setup from="week" />
               </Phone>
             </article>
             <article>
-              <h3>Teu corpo</h3>
-              <p>Tu toca onde dói e conta quando. O treino já nasce desviando do que machuca.</p>
+              <h3>Dores e limitações</h3>
+              <p>Indique onde sente dor e quais movimentos incomodam. O plano evita exercícios que forçam essas regiões.</p>
               <Phone label="Onde dói, no gymmr">
                 <Setup from="pain" />
               </Phone>
             </article>
             <article>
-              <h3>Tua academia</h3>
-              <p>Tu diz o que tem lá, e só entra exercício que dá pra fazer com aqueles aparelhos.</p>
+              <h3>Academia</h3>
+              <p>Selecione os aparelhos disponíveis. O plano inclui apenas exercícios que dá para fazer nessa academia.</p>
               <Phone label="Os aparelhos da academia no gymmr">
                 <Setup from="gym" />
               </Phone>
@@ -178,21 +178,21 @@ function Strip() {
 const questions = [
   [
     "Como eu começo?",
-    "Cria tua conta aqui no site, com o Google, escolhe o plano e baixa o app. Lá tu entra com a mesma conta: tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês.",
+    "Crie uma conta com o Google, escolha o plano e baixe o app. Entre com o mesmo e-mail e informe os dias disponíveis, as limitações e os aparelhos da academia.",
   ],
-  ["Quando começa a cobrar?", "Ainda não tem data, e não existe pagamento no app. O preço vai ser R$ 19,90 por mês."],
-  ["Funciona em iPhone?", "Ainda não. É pra Android 8 ou mais novo."],
+  ["Quando começa a cobrança?", "Ainda não há data para o início da cobrança. A mensalidade será de R$ 19,90."],
+  ["Funciona no iPhone?", "Por enquanto, o app funciona no Android 8 ou superior."],
   [
     "E se a internet da academia cair?",
-    "O treino que já começou continua, com as cargas e as séries salvas no celular. Montar o plano e falar com o coach precisam de internet.",
+    "É possível concluir o treino em andamento. As cargas e séries ficam salvas no celular. Para montar um plano ou falar com o treinador, é preciso estar online.",
   ],
   [
-    "Tô começando agora. Serve pra mim?",
-    "Serve. Dá pra começar pela semana zero, só pra conhecer a academia e pegar o jeito. A IA pode errar, então dor é sinal de parar e procurar um profissional.",
+    "Posso começar sem experiência?",
+    "Sim. A semana zero serve para conhecer os aparelhos e praticar os movimentos. A IA pode errar. Se sentir dor, pare e procure orientação profissional.",
   ],
   [
-    "O que vai pra IA?",
-    "O que tu conta, fala ou fotografa pra ela passa por empresas de fora, e algumas podem guardar ou usar isso pra treinar os modelos delas. Teus dados tu apaga quando quiser, no app ou aqui no site.",
+    "Quais dados são enviados à IA?",
+    "As mensagens, os áudios e as fotos enviados à IA passam por empresas que podem armazenar esse conteúdo e usá-lo para treinar os modelos. Você pode apagar os dados da sua conta no app ou no site.",
   ],
-  ["Minha academia já tem o gymmr. Muda algo?", "Cria tua conta com o mesmo e-mail que ela cadastrou, e tu não precisa escolher plano."],
+  ["Minha academia já tem o gymmr. Muda algo?", "Use o e-mail cadastrado pela academia. Depois de confirmar o vínculo, não é preciso escolher um plano individual."],
 ] as const;

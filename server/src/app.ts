@@ -76,8 +76,8 @@ const LONGEST_LIVE_MS = 5 * 60_000;
 /** What whoever cannot get in reads as if the coach had said it, in an app from before it had a screen for this. */
 const barred = (state: Exclude<State, "ok">, host: string) =>
   state === "no_account"
-    ? `Pra treinar comigo, primeiro cria tua conta em ${host}/cadastro e escolhe o plano. Depois volta aqui e me escreve de novo.`
-    : `Falta escolher teu plano em ${host}/plano. Depois volta aqui e me escreve de novo.`;
+    ? `Crie uma conta em ${host}/cadastro e escolha um plano. Depois, envie a mensagem novamente.`
+    : `Escolha um plano em ${host}/plano e envie a mensagem novamente.`;
 
 const tell = (c: Context, content: string) =>
   streamSSE(c, async (stream) => {

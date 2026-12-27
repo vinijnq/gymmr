@@ -46,9 +46,9 @@ import java.time.LocalDate
 private class Pick(val question: String, val options: List<String>, val start: String)
 
 private val BuildPicks = listOf(
-    Pick("O que tu quer agora?", listOf("Tu decide", "Perder gordura", "Ganhar massa", "Manter o peso"), "Tu decide"),
+    Pick("Qual é o objetivo?", listOf("Sugerir com base no perfil", "Perder gordura", "Ganhar massa", "Manter o peso"), "Sugerir com base no perfil"),
     Pick("Quer cardápio?", listOf("Com cardápio", "Só as metas"), "Com cardápio"),
-    Pick("Dá pra pesar a comida?", listOf("Tenho balança", "Só no olho e na colher"), "Só no olho e na colher"),
+    Pick("Tem balança de cozinha?", listOf("Tenho balança", "Uso medidas caseiras"), "Uso medidas caseiras"),
 )
 private val ReviewPicks = listOf(
     Pick("Fome", listOf("Pouca", "Normal", "Muita"), "Normal"),
@@ -91,17 +91,17 @@ fun DietScreen(store: AthleteStore, kitchen: Kitchen, voice: Voice?, building: B
     SceneScreen(
         FoodScene, Actor.Athlete, sun,
         when {
-            table.thinking && table.lines.size <= 1 -> if (building) "Montando tua dieta" else "Lendo as últimas semanas"
-            table.changed -> if (building) "Tua dieta" else "Dieta ajustada"
+            table.thinking && table.lines.size <= 1 -> if (building) "Montando o plano alimentar" else "Lendo as últimas semanas"
+            table.changed -> if (building) "Plano alimentar" else "Dieta ajustada"
             building -> "Falta um detalhe"
-            else -> "Tua revisão"
+            else -> "Revisão da dieta"
         },
-        if (table.thinking && table.lines.size <= 1) "Leva um tempinho. Pode sair do app que eu continuo daqui." else null,
+        if (table.thinking && table.lines.size <= 1) "O processamento continua mesmo se você sair do app." else null,
         id = "diet-result", bar = bar,
         footer = {
             if (done) Button("Pronto", onClose, Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Composer(table, talk, "Quer mudar alguma coisa?", accent, photos = true) { text, photo -> kitchen.say(table, text, photo) }
+            Composer(table, talk, "Quer mudar alguma coisa?", accent) { text, photo -> kitchen.say(table, text, photo) }
         },
     ) {
         // The first message was put together here out of taps, so nobody needs to read it.
@@ -128,8 +128,8 @@ private fun Asking(store: AthleteStore, kitchen: Kitchen, table: Table, building
     var note by rememberSaveable { mutableStateOf("") }
     SceneScreen(
         FoodScene, Actor.Athlete, 0.2f,
-        if (building) "Bora montar tua dieta" else "Como foram essas semanas?",
-        if (building) "Teu perfil eu já conheço. Falta só isso." else "Eu junto com teu peso e com o que tu anotou, e decido se muda alguma coisa.",
+        if (building) "Monte seu plano alimentar" else "Como foram essas semanas?",
+        if (building) "Confirme o objetivo e escolha como quer acompanhar as porções." else "A revisão considera as pesagens, as refeições registradas e como foi esse período.",
         id = "diet-ask", bar = bar,
         footer = { Button(if (building) "Montar" else "Revisar", { kitchen.say(table, picks.words(answers, note)) }, Modifier.fillMaxWidth()) },
     ) {
@@ -142,7 +142,7 @@ private fun Asking(store: AthleteStore, kitchen: Kitchen, table: Table, building
                 }
             }
             TextInput(
-                note, { note = it.take(50_000) }, if (building) "O que tu come num dia comum? (opcional)" else "Algo mais? Viagem, doença, humor (opcional)",
+                note, { note = it.take(50_000) }, if (building) "Como é sua alimentação no dia a dia? (opcional)" else "Algo mais? Viagem, doença, humor (opcional)",
                 Modifier.fillMaxWidth(), singleLine = false,
             )
             if (!building) Basis(store, today)
@@ -158,7 +158,7 @@ private fun Basis(store: AthleteStore, today: LocalDate) {
     val whole = (0L until Weights.TREND_DAYS).count { pantry.isFull(today.minusDays(it)) }
     Text(
         "Nas últimas 4 semanas: $weighed ${if (weighed == 1) "pesagem" else "pesagens"} e $whole ${if (whole == 1) "dia completo" else "dias completos"} de comida." +
-            if (pantry.scale.trend(today) == null || whole < 7) " Com mais disso eu acerto mais." else "",
+            if (pantry.scale.trend(today) == null || whole < 7) " Mais registros ajudam a avaliar se o plano precisa de ajustes." else "",
         style = Type.Small,
     )
 }

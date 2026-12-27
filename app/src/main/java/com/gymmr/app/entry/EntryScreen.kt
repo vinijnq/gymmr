@@ -185,9 +185,9 @@ private fun Landing(lift: Lift?, sets: Int, tallest: Dp, onStart: () -> Unit, mo
                 Demo(lift, sets)
                 Spacer(Modifier.height(24.dp))
             }
-            Text("Cada treino, um pouco mais alto.", Modifier.semantics { heading() }, EntryTitle)
+            Text("Treino no seu ritmo", Modifier.semantics { heading() }, EntryTitle)
             Spacer(Modifier.height(10.dp))
-            Text("O gymmr monta teu treino e tua dieta, e te diz a hora de subir a carga.", style = Soft)
+            Text("Monte um plano de treino e alimentação. Acompanhe as séries e veja quando aumentar a carga.", style = Soft)
         }
         Button("Começar", onStart, Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 22.dp))
     }
@@ -229,10 +229,10 @@ private fun Login(
     modifier: Modifier,
 ) {
     Column(modifier.navigationBarsPadding().words()) {
-        Text("Bora treinar.", Modifier.semantics { heading() }, EntryTitle)
+        Text("Entrar no gymmr", Modifier.semantics { heading() }, EntryTitle)
         Spacer(Modifier.height(8.dp))
         Text(
-            error ?: "Usa tua conta Google, sem criar senha.",
+            error ?: "Use sua conta Google. Não precisa criar outra senha.",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             if (error == null) Soft else Type.Strong,
         )

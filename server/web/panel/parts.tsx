@@ -9,7 +9,7 @@ export function Loading({ failed, again }: { failed: boolean; again: () => void 
     <div className="waiting" role="status">
       {failed ? (
         <>
-          <p>Não deu para carregar.</p>
+          <p>Não foi possível carregar os dados.</p>
           <button className="link" onClick={again}>
             Tentar de novo
           </button>

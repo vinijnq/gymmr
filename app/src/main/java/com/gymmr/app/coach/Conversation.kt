@@ -103,7 +103,7 @@ internal fun String.plain() = Normalizer.normalize(lowercase(), Normalizer.Form.
 
 /** Signs that call for a doctor whether or not the AI is there to notice them. */
 object Alarm {
-    const val ADVICE = "Isso é coisa pra médico ver antes de tu treinar. Se estiver acontecendo agora, para tudo e liga 192."
+    const val ADVICE = "Procure avaliação médica antes de treinar. Se os sintomas estiverem acontecendo agora, pare e ligue 192."
 
     private val signs = listOf(
         """(dor|dores|aperto|pressao|pontada|queimacao)( \w+){0,3} (no|do) peito""",

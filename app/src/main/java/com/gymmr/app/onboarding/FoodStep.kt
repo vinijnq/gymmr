@@ -39,7 +39,7 @@ internal fun FoodStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> 
     val accent = Stage.Food.scene.accent
     val meal = remember { stops(Meals, store.profile[Fields.Meals]) }
     Step(
-        Stage.Food, store.profile, "O que não pode?", "Alergia ou coisa que tu não come.", onBack,
+        Stage.Food, store.profile, "Alimentação", "Marque alergias e restrições.", onBack,
         ready = limits != null && cooks != null,
         onNext = {
             store.profile = store.profile.eats(limits.orEmpty(), dislikes).with(Fields.Meals, meals).with(Fields.Cooking, cooks ?: Cooks.Sometimes)
@@ -65,7 +65,7 @@ internal fun FoodStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> 
             Spacer(Modifier.height(18.dp))
             Track("Refeições por dia", meal, meals, { Fields.Meals.kind.say(it) }, accent, { meals = it })
             Spacer(Modifier.height(16.dp))
-            Text("Tu cozinha?", style = Type.Muted)
+            Text("Costuma cozinhar?", style = Type.Muted)
             Spacer(Modifier.height(8.dp))
             OneOf(Cooks.entries, { it.short }, cooks, accent) { cooks = it }
         }

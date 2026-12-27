@@ -164,6 +164,6 @@ class Talk(private val voice: Voice?, private val scope: CoroutineScope, private
 
     private companion object {
         const val TAG = "Talk"
-        const val UNHEARD = "Não consegui te ouvir. Tenta de novo ou escreve."
+        const val UNHEARD = "Não entendi o áudio. Tente novamente ou escreva a mensagem."
     }
 }

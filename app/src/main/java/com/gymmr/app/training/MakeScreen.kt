@@ -84,10 +84,10 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
     val bar: @Composable RowScope.() -> Unit = { IconButton(Icons.Back, "Voltar", onClose, color = veil()) }
     when {
         needsDoctor -> SceneScreen(
-            scene, Actor.Dog, sun, "Primeiro o médico", "Tu me contou uma coisa que precisa ser vista antes de treinar.", id = "doctor", bar = bar,
+            scene, Actor.Dog, sun, "Antes de treinar", "Os sintomas relatados precisam de avaliação médica.", id = "doctor", bar = bar,
             footer = {
                 Button(
-                    "Já passei e tô liberado",
+                    "Tenho liberação médica",
                     {
                         store.profile = store.profile.with(Fields.Clear, Clearance.Cleared)
                         // Whoever has a plan came here from the button that starts a workout.
@@ -100,20 +100,20 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
         ) { CareCard(Alarm.ADVICE) }
 
         !store.gym.saved || store.gym.available.isEmpty() -> SceneScreen(
-            scene, Actor.Dog, sun, "Falta a academia", "Sem saber que aparelhos tem lá, eu ia chutar. Registra ela e eu monto.", id = "gym", bar = bar,
+            scene, Actor.Dog, sun, "Falta a academia", "Informe os aparelhos disponíveis para montar o treino.", id = "gym", bar = bar,
             footer = { Button("Registrar academia", onGym, Modifier.fillMaxWidth()) },
         ) {}
 
         making != null -> SceneScreen(
-            scene, Actor.Athlete, sun, "Montando teu mês", "Costuma levar uns 3 minutos. Pode sair do app que eu continuo daqui.", id = "making", bar = bar,
+            scene, Actor.Athlete, sun, "Montando o plano", "Leva cerca de 3 minutos. Você pode sair do app enquanto o plano é preparado.", id = "making", bar = bar,
         ) { Progress(store, making) }
 
         else -> SceneScreen(
             scene, Actor.Athlete, sun,
-            if (store.book.months.isEmpty()) "Bora montar teu mês" else "Montar de novo",
-            if (store.book.months.isEmpty()) "Quatro semanas pensadas pra ti, com o que tem na tua academia." else "O mês de agora fecha aqui e o novo entra no lugar.",
+            if (store.book.months.isEmpty()) "Planeje o próximo mês" else "Montar de novo",
+            if (store.book.months.isEmpty()) "Quatro semanas de treino com os aparelhos disponíveis na academia." else "O novo plano substitui o atual e encerra este mês de treino.",
             id = "agree", bar = bar,
-            footer = { Button(if (trouble == null) "Aceito, monta meu treino" else "Tentar de novo", ::start, Modifier.fillMaxWidth()) },
+            footer = { Button(if (trouble == null) "Aceitar e montar treino" else "Tentar de novo", ::start, Modifier.fillMaxWidth()) },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (trouble != null) {
@@ -122,13 +122,13 @@ fun MakeScreen(store: AthleteStore, trainer: Trainer, onClose: () -> Unit, onGym
                     }
                 }
                 listOf(
-                    "Exercícios e cargas saem do teu perfil, das tuas dores e do que tu já levanta.",
-                    "Todo domingo eu leio a semana e ajusto a próxima.",
-                    "No fim do mês eu mostro o que cada músculo evoluiu.",
+                    "O plano considera seu perfil, os relatos de dor e as cargas que já usa.",
+                    "Aos domingos, o plano é ajustado com base nos treinos da semana.",
+                    "No fim do mês, confira a evolução por grupo muscular.",
                 ).forEach { Promise(it) }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Pra isso rodar sozinho, teu perfil, tua academia e teus treinos ficam guardados no servidor do gymmr, só na tua conta, e vão pra uma IA, inclusive dores e lesões. $AI_NOTICE",
+                    "Para gerar e ajustar o plano, o gymmr salva no servidor os dados do perfil, da academia e dos treinos, incluindo dores e lesões. Os dados ficam vinculados à sua conta e são enviados à IA. $AI_NOTICE",
                     style = Type.Small,
                 )
             }
@@ -176,8 +176,8 @@ private fun facts(store: AthleteStore, catalog: Catalog): List<String> {
     )
     return listOfNotNull(
         time.takeIf { it.isNotEmpty() }?.joinToString(", "),
-        "$all exercícios dá pra fazer na ${store.gym.name.ifBlank { "tua academia" }}",
-        if (left < all) "Tirei ${all - left} que forçam onde dói ou que tu evita" else null,
+        "Exercícios disponíveis em ${store.gym.name.ifBlank { "sua academia" }}: $all",
+        if (left < all) "Excluídos por dor ou preferência: ${all - left}" else null,
         profile[Fields.Priority]?.takeIf { it.isNotEmpty() }?.let { muscles -> "Prioridade pra ${muscles.map { it.label.lowercase() }.listed()}" },
     )
 }
@@ -201,7 +201,7 @@ private fun Thinking(making: Making, exercise: Exercise?) {
         }
         Column(Modifier.weight(1f)) {
             Text("Escolhendo exercícios e cargas", style = Type.Strong)
-            Text(if (exercise == null) "Lendo tudo que tu me contou" else "Avaliando: ${exercise.name}", style = Type.Small.copy(color = accent))
+            Text(if (exercise == null) "Analisando o perfil" else "Avaliando: ${exercise.name}", style = Type.Small.copy(color = accent))
             Text("Pensando há ${clock(((now - making.since) / 1000).toInt().coerceAtLeast(0))}", style = Type.Small)
         }
     }

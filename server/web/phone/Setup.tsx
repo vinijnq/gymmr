@@ -34,7 +34,7 @@ function WeekScreen({ onBack, onNext }: Step) {
   return (
     <SceneScreen
       scene="dusk" actor="athlete" sun={0.71} bar={steps(10, onBack)}
-      title="Como é tua semana?" subtitle="Toca no dia pra trocar entre dá, talvez e nunca."
+      title="Dias de treino" subtitle="Toque nos dias para indicar a disponibilidade."
       footer={<Button disabled={times > room} onClick={onNext}>Continuar</Button>}
     >
       <div className="week">
@@ -55,7 +55,7 @@ function WeekScreen({ onBack, onNext }: Step) {
         ))}
       </div>
       <p className="small" role="status">
-        {room === 0 ? "Libera pelo menos um dia." : times > room ? `Só cabem ${room} com os dias que tu marcou.` : times === 1 ? "Um por semana mantém. Dois já fazem crescer." : times <= 3 ? "Dá pra treinar o corpo todo em cada um." : times >= 6 ? "Quase todo dia. O descanso vai entrar na conta." : "Dá pra pegar cada músculo duas vezes na semana."}
+        {room === 0 ? "Selecione pelo menos um dia." : times > room ? `Dias disponíveis para treinar: ${room}.` : times === 1 ? "Um treino por semana é um ponto de partida." : times <= 3 ? "Cada treino pode trabalhar o corpo inteiro." : times >= 6 ? "O plano vai reservar tempo para descanso." : "É possível trabalhar cada grupo muscular duas vezes por semana."}
       </p>
     </SceneScreen>
   );
@@ -111,7 +111,7 @@ function PainScreen({ onBack, onNext }: Step) {
   const none = !Object.keys(pains).length;
   return (
     <SceneScreen
-      scene="dusk" actor="athlete" sun={0.64} bar={steps(9, onBack)} tall={urgent ? 60 : 118} title="Onde dói?" subtitle="Toca no músculo ou na junta."
+      scene="dusk" actor="athlete" sun={0.64} bar={steps(9, onBack)} tall={urgent ? 60 : 118} title="Onde dói?" subtitle="Toque no músculo ou na articulação."
       footer={<Button onClick={onNext}>{none && !urgent ? "Nada dói" : "Continuar"}</Button>}
     >
       <div className="figures-of" data-small={urgent} role="group" aria-label="Corpo de frente e de costas">
@@ -231,11 +231,11 @@ function GymScreen({ onBack }: Step) {
   if (saved)
     return (
       <SceneScreen
-        scene="sunset" actor="athlete" sun={0.85} title="Pronto pra montar o treino" subtitle="Já te conheço e já sei o que tem na academia. Monto um mês inteiro, semana por semana."
+        scene="sunset" actor="athlete" sun={0.85} title="Tudo pronto para o treino" subtitle="O perfil e os aparelhos estão definidos. Agora é só montar as próximas quatro semanas de treino."
         footer={<Button onClick={() => setSaved(false)}>Editar academia</Button>}
       >
         <div className="card gym">
-          <h4 className="title">Tua academia</h4>
+          <h4 className="title">Academia</h4>
           <p className="small">
             {there.length} de {things.length} aparelhos
           </p>
@@ -246,7 +246,7 @@ function GymScreen({ onBack }: Step) {
           </div>
           <p className="fits">
             <Icon of="check" />
-            {possible(there.map(({ id }) => id)).length} exercícios dá pra fazer na tua academia
+            {possible(there.map(({ id }) => id)).length} exercícios dá pra fazer na sua academia
           </p>
           {doubts.length > 0 && <p className="small">{doubts.length === 1 ? `Ficou um aparelho na dúvida: ${doubts[0]!.name.toLowerCase()}.` : `Ficaram ${doubts.length} aparelhos na dúvida.`}</p>}
         </div>
@@ -254,7 +254,7 @@ function GymScreen({ onBack }: Step) {
     );
   return (
     <SceneScreen
-      scene="sunset" actor="dog" sun={1} tall={92} bar={onBack && <Round icon="back" label="Voltar" className="veil" onClick={onBack} />} title="O que tem na tua academia" subtitle="Na dúvida, deixa em não sei. Eu não uso o aparelho e te pergunto de novo quando tu estiver lá."
+      scene="sunset" actor="dog" sun={1} tall={92} bar={onBack && <Round icon="back" label="Voltar" className="veil" onClick={onBack} />} title="Aparelhos disponíveis" subtitle="Na dúvida, marque “Não sei”. O aparelho fica fora do plano até a confirmação."
       footer={
         <Button disabled={!there.length} onClick={() => setSaved(true)}>
           {there.length ? "Salvar academia" : "Marca o que ela tem"}

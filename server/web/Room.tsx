@@ -46,7 +46,7 @@ export function Room({ header, ask }: { header: ReactNode; ask: () => void }) {
               <strong>{found.length}</strong>
               <span>dos {total} exercícios do app cabem na sua sala.</span>
             </p>
-            <p className="hint">Toque no que a sua academia tem.</p>
+            <p className="hint">Selecione os aparelhos disponíveis na academia.</p>
             {next && next.more > 0 ? (
               <button className="link" onClick={() => toggle(next.item.id)}>
                 Com {next.item.name.toLowerCase()}, seriam {found.length + next.more}
@@ -87,12 +87,12 @@ export function Room({ header, ask }: { header: ReactNode; ask: () => void }) {
             </section>
           ))}
         </div>
-        <Price ask={ask} title="Quanto fica essa sala">
+        <Price ask={ask} title="Simule a mensalidade">
           O preço vai só pelo número de alunos, e aparelho não muda nada. Forma de pagamento e quem entra ou sai no meio do mês a gente
           acerta na conversa.
         </Price>
         <section className="questions" id="perguntas">
-          <h2>O que dono de academia pergunta</h2>
+          <h2>Perguntas frequentes</h2>
           <div>
             {questions.map(([question, answer]) => (
               <details key={question} name="perguntas">
@@ -110,31 +110,31 @@ export function Room({ header, ask }: { header: ReactNode; ask: () => void }) {
 
 const questions = [
   [
-    "Funciona em iPhone?",
-    "Ainda não. É só Android 8 ou mais novo, então vale contar quantos alunos seus usam Android antes de decidir.",
+    "Funciona no iPhone?",
+    "Por enquanto, os alunos precisam de um celular com Android 8 ou superior.",
   ],
   [
     "Como o aluno entra?",
-    "Com a conta Google dele. Você cadastra o e-mail de cada um no seu painel, e ele cria a conta neste site com o mesmo e-mail, sem escolher plano. Quem você remove perde na hora o acesso que tinha pela academia. Hoje essa lista não conversa com catraca nem com sistema de gestão. Se você usa algum, conte para a gente qual é.",
+    "Cadastre o e-mail Google do aluno no painel. Ele usa esse e-mail para criar a conta no site, sem precisar escolher um plano. A remoção da lista encerra o acesso pela academia imediatamente. Ainda não há integração com catracas ou sistemas de gestão.",
   ],
   [
     "Precisa de internet na sala?",
-    "Para entrar, montar o plano e falar com o coach, sim. O treino que já começou continua sem sinal e as séries sobem quando a conexão volta. Você não instala servidor nem aparelho nenhum.",
+    "É preciso estar online para entrar, montar o plano e falar com o treinador. O aluno pode terminar o treino sem sinal. As séries são sincronizadas quando a conexão volta. Não é preciso instalar equipamentos na academia.",
   ],
   [
     "Eu vejo os dados dos alunos?",
-    "Não. Exercício, carga, peso, comida, dor e conversa com o coach ficam na conta de cada um e nunca aparecem para a academia. No seu painel aparecem o e-mail do aluno e quando ele confirmou que treina aí. Se ele aceitar, aparecem também os dias em que treinou no mês, e ele desliga isso quando quiser. Ele apaga os dados dele quando quiser, no app ou neste site, mesmo depois que você remove o acesso.",
+    "O painel mostra o e-mail do aluno e a data de confirmação do vínculo. Se ele aceitar, aparecem também os dias em que treinou no mês. O aluno pode retirar a autorização a qualquer momento. Exercícios, cargas, peso, alimentação, dores e conversas nunca aparecem para a academia. Mesmo após perder o acesso, ele pode excluir os dados no app ou no site.",
   ],
   [
     "O que vai para a IA?",
-    "O que o aluno conta, fala ou fotografa para montar treino e dieta passa por empresas de IA de fora. Algumas podem guardar isso ou usar para treinar os modelos delas. A foto do prato vai reduzida, sem os dados da câmera, e a gente não guarda. Vale combinar com quem cuida de privacidade na academia como avisar os alunos.",
+    "Empresas de IA processam mensagens, áudios e fotos dos alunos. Algumas podem armazenar esse conteúdo ou usar para treinar os modelos. O gymmr reduz as fotos, remove os dados da câmera e não as armazena no servidor.",
   ],
   [
-    "E o meu professor?",
-    "Continua sendo quem corrige a execução. A IA pode errar, e com dor no peito, tontura ou falta de ar o app manda parar. Hoje não existe painel para o professor acompanhar, só o seu, com a lista de alunos. É uma das coisas que a gente quer desenhar com você.",
+    "Qual é o papel do professor?",
+    "O professor continua responsável por orientar os movimentos. A IA pode errar. Em caso de dor no peito, tontura ou falta de ar, o app orienta o aluno a parar. Hoje não existe painel para o professor acompanhar os treinos.",
   ],
   [
     "Quando fica pronto?",
-    "O app já funciona. A versão com a sua marca tem data combinada na conversa, depois de um teste com um grupo pequeno. Só anuncie para os alunos depois desse teste.",
+    "O app já está disponível. Para a versão personalizada, definimos a data com a academia depois de um teste com um grupo pequeno de alunos.",
   ],
 ] as const;

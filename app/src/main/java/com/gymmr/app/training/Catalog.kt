@@ -20,7 +20,7 @@ enum class Load(val each: String, val step: Double) {
     @SerialName("each") Each("em cada mão", 1.0),
     @SerialName("one") One("um halter", 1.0),
     @SerialName("stack") Stack("no aparelho", 2.5),
-    @SerialName("added") Added("além do teu corpo", 1.0),
+    @SerialName("added") Added("além do peso corporal", 1.0),
     @SerialName("body") Body("", 0.0),
 }
 
@@ -71,7 +71,7 @@ class Limits(
     fun refusal(exercise: Exercise): String? = when {
         joints.any { (joint, from) -> (exercise.stress[joint] ?: 0) >= from } -> "força o lugar que dói"
         muscles.any { (muscle, evenHelping) -> muscle in exercise.main || (evenHelping && muscle in exercise.helps) } -> "trabalha o músculo que dói"
-        exercise.id in ids || exercise.moves.any { it in moves } -> "é um movimento que tu evita"
+        exercise.id in ids || exercise.moves.any { it in moves } -> "movimento marcado para evitar"
         else -> null
     }
 }
@@ -113,7 +113,7 @@ class Catalog private constructor(val exercises: List<Exercise>, private val rul
 
     /** Whether this can be done at this gym by somebody with these limits. The reason why not, or null. */
     fun refusal(exercise: Exercise, gym: Gym, limits: Limits): String? =
-        if (exercise.needs.any { it !in gym.available }) "tua academia não tem o aparelho" else limits.refusal(exercise)
+        if (exercise.needs.any { it !in gym.available }) "aparelho indisponível na academia" else limits.refusal(exercise)
 
     @Serializable
     private class Place(val words: List<String>, val joint: String? = null, val muscle: Muscle? = null)

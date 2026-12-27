@@ -49,8 +49,8 @@ data class Reminder(val on: Boolean, val days: Set<DayOfWeek>, val minutes: Int)
 
 /** Keeps each reminder and the one alarm that stands for its next time. */
 enum class Reminders(private val file: String, val channel: String, val title: String, val body: String) {
-    Training("reminder", Notices.TRAINING, "Hora do treino", "Hoje é dia. Bora?"),
-    Weight("reminder-weight", Notices.WEIGHT, "Hora de se pesar", "Leva uns segundos. Em jejum e depois do banheiro, o número engana menos.");
+    Training("reminder", Notices.TRAINING, "Hora do treino", "Confira os exercícios de hoje."),
+    Weight("reminder-weight", Notices.WEIGHT, "Hora de se pesar", "Para comparar as pesagens, tente manter o mesmo horário e as mesmas condições.");
 
     /** The first one had the action to itself before there were others. */
     val action = if (ordinal == 0) ReminderReceiver.REMIND else "${ReminderReceiver.REMIND}.$name"

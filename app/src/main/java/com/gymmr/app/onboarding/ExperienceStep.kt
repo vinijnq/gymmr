@@ -24,7 +24,7 @@ internal fun stops(usual: List<Double>, known: Double?) = (usual + listOfNotNull
 private fun level(months: Double, paused: Double) = when {
     months == 0.0 -> "Do zero, então. É quando se cresce mais rápido."
     paused >= 3 -> "O músculo tem memória. A volta é mais rápida que o começo."
-    months < 6 -> "Começando. Dá pra subir carga quase toda semana."
+    months < 6 -> "Vamos começar com uma carga confortável e progredir aos poucos."
     months < 24 -> "Já tem base. Agora é plano e constância."
     else -> "Tem estrada. Aqui o detalhe faz diferença."
 }
@@ -36,7 +36,7 @@ internal fun ExperienceStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: 
     val monthStops = remember { stops(Months, store.profile[Fields.Experience]) }
     val pausedStops = remember { stops(Stopped, store.profile[Fields.Paused]) }
     Step(
-        Stage.Experience, store.profile, "Quanto tu já treinou?", level(months, paused), onBack,
+        Stage.Experience, store.profile, "Há quanto tempo treina?", level(months, paused), onBack,
         ready = true,
         onNext = {
             var profile = store.profile.with(Fields.Experience, months)

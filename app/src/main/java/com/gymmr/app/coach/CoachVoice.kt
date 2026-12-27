@@ -17,7 +17,7 @@ enum class CoachVoice(val id: String, val label: String, val about: String) {
     Davi("davi", "Davi", "Rouco e sem pressa");
 
     companion object {
-        const val SAMPLE = "Oi! Eu vou te acompanhar no treino. Bora começar?"
+        const val SAMPLE = "Oi! Vamos começar o treino?"
         const val SPOKEN_SAMPLE = "[warm, friendly] $SAMPLE"
     }
 }

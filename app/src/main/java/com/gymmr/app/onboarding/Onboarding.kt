@@ -108,7 +108,7 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
             onSkip = { go(if (store.profile.complete) Stage.Summary else Stage.Gym) },
         )
         Stage.Chat -> ChatScreen(store, ai, onBack = { go(Stage.Notice) }, onDone = { go(Stage.Summary) }, onLeave = { go(Stage.Gym) })
-        Stage.Summary -> ProfileScreen(store, onBack = { back?.invoke() }, doneText = "Tá certo", onDone = { go(Stage.Gym) })
+        Stage.Summary -> ProfileScreen(store, onBack = { back?.invoke() }, doneText = "Confirmar", onDone = { go(Stage.Gym) })
         Stage.Gym -> {
             var registering by remember { mutableStateOf(false) }
             if (registering) {
@@ -165,8 +165,8 @@ private fun GoalStep(store: AthleteStore, firstName: String, onNext: () -> Unit)
     var goals by remember { mutableStateOf(store.profile[Fields.Goals].orEmpty()) }
     Step(
         Stage.Goal, store.profile,
-        if (firstName.isBlank()) "O que tu quer da academia?" else "$firstName, o que tu quer da academia?",
-        "Escolhe até duas. A primeira manda mais.",
+        if (firstName.isBlank()) "Qual é seu objetivo?" else "$firstName, qual a meta?",
+        "Até duas, em ordem de prioridade.",
         onBack = null,
         ready = goals.isNotEmpty(),
         onNext = {
@@ -260,11 +260,11 @@ private fun suggestedTimes(profile: Profile): Double {
 }
 
 private fun timesMean(times: Double, profile: Profile) = when {
-    times == 1.0 -> "Um por semana mantém. Dois já fazem crescer."
-    times <= 3 -> "Dá pra treinar o corpo todo em cada um."
-    times >= 5 && suggestedTimes(profile) == 3.0 -> "É bastante pra começar. Dá pra subir aos poucos."
-    times >= 6 -> "Quase todo dia. O descanso vai entrar na conta."
-    else -> "Dá pra pegar cada músculo duas vezes na semana."
+    times == 1.0 -> "Um treino por semana é um ponto de partida."
+    times <= 3 -> "Cada treino pode trabalhar o corpo inteiro."
+    times >= 5 && suggestedTimes(profile) == 3.0 -> "Considere começar com menos dias e aumentar aos poucos."
+    times >= 6 -> "O plano vai reservar tempo para descanso."
+    else -> "É possível trabalhar cada grupo muscular duas vezes por semana."
 }
 
 @Composable
@@ -275,7 +275,7 @@ private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> U
     val possible = days.count { it != Availability.No }
     val tooMany = times > possible
     Step(
-        Stage.Week, store.profile, "Como é tua semana?", "Toca no dia pra trocar entre dá, talvez e nunca.", onBack,
+        Stage.Week, store.profile, "Dias de treino", "Toque nos dias para indicar a disponibilidade.", onBack,
         ready = !tooMany,
         onNext = {
             store.profile = store.profile.with(Fields.Days, days).with(Fields.TimesPerWeek, times)
@@ -290,7 +290,7 @@ private fun WeekStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> U
             OneOf(counts.presets, { "${it.toInt()}" }, times, Stage.Week.scene.accent) { times = it }
             Spacer(Modifier.height(12.dp))
             Text(
-                if (possible == 0) "Libera pelo menos um dia." else if (tooMany) "Só cabem $possible com os dias que tu marcou." else timesMean(times, store.profile),
+                if (possible == 0) "Selecione pelo menos um dia." else if (tooMany) "Dias disponíveis para treinar: $possible." else timesMean(times, store.profile),
                 style = Type.Small,
             )
         }
@@ -306,19 +306,19 @@ internal fun ChangedNotice(onAccept: () -> Unit, onDecline: () -> Unit) = SceneS
     scene = Stage.Notice.scene,
     actor = Actor.Dog,
     sun = 0.15f,
-    title = "Troquei de IA",
-    subtitle = "Antes de seguir, vê pra onde vão teus dados agora.",
+    title = "Mudanças no uso da IA",
+    subtitle = "Confira como seus dados serão usados.",
     id = "changed-notice",
     bar = {},
     footer = {
-        Button("Aceito, pode seguir", onAccept, Modifier.fillMaxWidth())
+        Button("Aceitar mudanças", onAccept, Modifier.fillMaxWidth())
         TextButton("Agora não", onDecline, Modifier.align(Alignment.CenterHorizontally))
     },
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Teu perfil, dores, treinos, refeições, fotos de comida e conversas vão pra ela.")
+        Text("A IA recebe os dados do perfil, relatos de dor, treinos, refeições, fotos de comida e conversas.")
         Text(AI_NOTICE, style = Type.Small)
-        Text("Se tu não aceitar, nada se perde. A IA fica desligada, e eu pergunto de novo quando tu for usar.", style = Type.Small)
+        Text("Se preferir não aceitar, os dados continuam salvos e a IA fica desativada. Você pode decidir de novo ao usar esse recurso.", style = Type.Small)
     }
 }
 
@@ -330,28 +330,27 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
         scene = Stage.Notice.scene,
         actor = Actor.Dog,
         sun = 0.15f,
-        title = "Quero te conhecer",
-        subtitle = "Conversa rápida, falando ou escrevendo.",
+        title = "Seu perfil",
+        subtitle = "Responda por texto ou voz.",
         id = Stage.Notice,
         bar = { if (onBack != null) IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
         footer = {
-            Button("Aceito, bora conversar", onAccept, Modifier.fillMaxWidth())
+            Button("Aceitar e conversar", onAccept, Modifier.fillMaxWidth())
             TextButton("Pular a conversa", onSkip, Modifier.align(Alignment.CenterHorizontally))
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             remember(profile) { plan(profile).take(3) }.forEach { hunch ->
                 Row(
-                    Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, Colors.Border, CardShape).padding(16.dp, 13.dp),
+                    Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, Colors.Border, CardShape).padding(16.dp, 9.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(8.dp).background(accent, CircleShape))
                     Text(hunch.topic, style = Type.Strong)
                 }
             }
-            Spacer(Modifier.height(4.dp))
             Text(
-                "Vai o perfil e a conversa, inclusive dor e alergia. $AI_NOTICE",
+                "A IA recebe o perfil e a conversa, incluindo dores e alergias. $AI_NOTICE",
                 style = Type.Small,
             )
         }

@@ -1,7 +1,7 @@
 export const pages = {
   index: {
     title: "gymmr | Treino e dieta com um coach de IA",
-    description: "O gymmr monta teu treino e tua dieta e muda tudo na hora quando a série pesa. Pra Android, R$ 19,90 por mês.",
+    description: "Planeje treinos, ajuste a carga entre séries e registre refeições no Android. Plano de R$ 19,90 por mês, ainda sem cobrança.",
   },
   academias: {
     title: "gymmr para academias | O app da sua academia",
@@ -9,7 +9,7 @@ export const pages = {
   },
   sala: {
     title: "Monte a sua sala | gymmr",
-    description: "Ligue os aparelhos que a sua academia tem e veja quantos exercícios do app cabem nela.",
+    description: "Selecione os aparelhos disponíveis e veja quais exercícios os alunos podem fazer na academia.",
   },
 };
 export type Page = keyof typeof pages;

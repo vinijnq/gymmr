@@ -36,7 +36,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
   if (session.stopped)
     return (
       <SceneScreen
-        scene="night" actor="dog" sun={0.4} title="Para e senta um pouco" subtitle="O treino parou aqui. Respira devagar e avisa alguém perto de ti."
+        scene="night" actor="dog" sun={0.4} title="Pare e sente-se" subtitle="Treino interrompido. Respire devagar e avise alguém por perto."
         footer={
           <>
             <Button onClick={() => onEnd(doneSets(session) > 0)}>Encerrar treino</Button>
@@ -99,7 +99,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
               <Bar share={rest / Math.max(1, session.restFor)} />
             </div>
             <div className="asked">
-              <span>Te aviso quando acabar</span>
+              <span>Aviso no fim do descanso</span>
               <Undo onClick={() => change(undoSet)}>Desfazer série</Undo>
             </div>
             <div className="feels">
@@ -107,7 +107,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
                 +30 s
               </Button>
               <Button className="grow" onClick={() => change(skipRest)}>
-                Bora, já descansei
+                Continuar treino
               </Button>
             </div>
           </>
@@ -118,7 +118,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
               <Dial value={String(reps)} unit="repetições" what="repetições" step={(way) => change((now) => adjust(now, current(now)!.kg, (now.repsNow ?? current(now)!.reps) + way))} />
             </div>
             <div className="asked">
-              <span>Fez a série? Toca como foi</span>
+              <span>Como foi a série?</span>
               {session.order.length > 0 && <Undo onClick={() => change(undoSet)}>Desfazer série</Undo>}
             </div>
             <div className="feels">
@@ -137,7 +137,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
           {sheet === "list" ? (
             <>
               <h4 className="title">{session.workout.title}</h4>
-              <p className="small">Toca num exercício pra fazer ele agora.</p>
+              <p className="small">Selecione um exercício para começar agora.</p>
               <ul className="picks">
                 {session.blocks.map((one) => (
                   <li key={one.key}>
@@ -173,7 +173,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
             </>
           ) : (
             <>
-              <h4 className="title">Onde tá doendo?</h4>
+              <h4 className="title">Onde sente dor?</h4>
               <p className="small">Tiro do treino o que força esse lugar. Ardência no fim da série é normal, dor em junta não.</p>
               <div className="flow">
                 {placesAround(block.id).map(([label, part]) => (

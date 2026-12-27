@@ -64,7 +64,7 @@ fun MealSheet(meal: Meal, kitchen: Kitchen, accent: Color, onClose: () -> Unit, 
     Sheet(meal.name.replaceFirstChar(Char::uppercase), onClose) {
         Text("${kcal.formatted()} kcal", style = Type.Strong)
         if (!changed && meal.high - meal.low >= 40) {
-            Text("Pode ser de ${meal.low.formatted()} a ${meal.high.formatted()}. Acerta as gramas e a conta fica mais justa.", style = Type.Small)
+            Text("Pode ser de ${meal.low.formatted()} a ${meal.high.formatted()}. Ajuste as porções para melhorar a estimativa.", style = Type.Small)
         }
         Spacer(Modifier.height(14.dp))
         meal.items.forEachIndexed { index, item ->
@@ -133,7 +133,7 @@ fun SearchSheet(kitchen: Kitchen, day: LocalDate, accent: Color, onClose: () -> 
         delay(TYPING_MILLIS)
         kitchen.search(words.trim()).onSuccess { found = it; trouble = null }.onFailure { found = null; trouble = it.message }
     }
-    Sheet("Procurar na tabela", onClose) {
+    Sheet("Buscar alimento", onClose) {
         TextInput(words, { words = it.take(1_000) }, "Arroz, feijão, banana", Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         trouble?.let { HitchCard(it, Modifier.padding(bottom = 10.dp)) }

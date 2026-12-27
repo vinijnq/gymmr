@@ -31,7 +31,7 @@ data class Told(val role: String, val text: String)
 fun List<Exchange>.told(now: String): List<Told> = buildList {
     val notes = mutableListOf<String>()
     fun person(text: String) {
-        add(Told("user", if (notes.isEmpty()) text else "O QUE O APP ANOTOU DESDE A TUA ÚLTIMA FALA (já aconteceu, não faz de novo):\n${notes.joinToString("\n") { "- $it" }}\n\n$text"))
+        add(Told("user", if (notes.isEmpty()) text else "O QUE O APP ANOTOU DESDE A SUA ÚLTIMA FALA (já aconteceu, não faz de novo):\n${notes.joinToString("\n") { "- $it" }}\n\n$text"))
         notes.clear()
     }
     for (one in this@told) {
@@ -39,9 +39,9 @@ fun List<Exchange>.told(now: String): List<Told> = buildList {
         if (one.said != null && one.answer != null) {
             person("A PESSOA DISSE:\n${one.said}")
             add(Told("assistant", one.answer))
-            if (changes.isNotEmpty()) notes += "Com essa tua fala mudou no treino: $changes"
+            if (changes.isNotEmpty()) notes += "Com essa sua fala mudou no treino: $changes"
         } else if (one.said != null) {
-            notes += "Ela disse \"${one.said}\", e a tua resposta não chegou nela. ${if (changes.isEmpty()) "Nada mudou por isso." else "Mesmo assim já mudou no treino: $changes."}"
+            notes += "Ela disse \"${one.said}\", e a sua resposta não chegou nela. ${if (changes.isEmpty()) "Nada mudou por isso." else "Mesmo assim já mudou no treino: $changes."}"
         }
         one.event?.let { notes += it }
     }

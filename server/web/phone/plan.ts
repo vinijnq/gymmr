@@ -27,37 +27,37 @@ export const best: Record<string, number> = { squat: 76, "leg-press": 160, "leg-
 
 const push = (kg: number, why: string): Item[] => [
   { id: "bench-press", sets: 4, reps: 8, kg, light: 55, rest: 120, why, swap: { id: "db-bench-press", kg: 24 } },
-  { id: "incline-db-press", sets: 3, reps: 10, kg: 22, light: 18, rest: 90, why: "Mantém até sair redondo." },
-  { id: "cable-fly", sets: 3, reps: 12, kg: 12.5, light: 10, rest: 90, why: "Leve e controlado, pra fechar o peito.", essential: false },
-  { id: "tricep-pushdown", sets: 4, reps: 12, kg: 27.5, light: 22.5, rest: 90, why: "Sobe quando fechar as quatro." },
+  { id: "incline-db-press", sets: 3, reps: 10, kg: 22, light: 18, rest: 90, why: "Mantenha a carga até conseguir controlar todo o movimento." },
+  { id: "cable-fly", sets: 3, reps: 12, kg: 12.5, light: 10, rest: 90, why: "Para terminar o treino de peito, use uma carga leve e controle a descida.", essential: false },
+  { id: "tricep-pushdown", sets: 4, reps: 12, kg: 27.5, light: 22.5, rest: 90, why: "Aumente a carga quando completar as quatro séries." },
 ];
 const legs = (kg: number, why: string): Item[] => [
   { id: "squat", sets: 4, reps: 8, kg, light: 70, rest: 150, why, swap: { id: "db-goblet-squat", kg: 28 } },
-  { id: "leg-press", sets: 4, reps: 12, kg: 160, light: 140, rest: 90, why: "Mantém, o agachamento já subiu." },
-  { id: "leg-curl", sets: 3, reps: 12, kg: 40, light: 35, rest: 90, why: "Atrás da coxa pra equilibrar." },
-  { id: "dumbbell-calf-raise", sets: 4, reps: 15, kg: 22, light: 18, rest: 90, why: "Segura embaixo um segundo.", essential: false },
+  { id: "leg-press", sets: 4, reps: 12, kg: 160, light: 140, rest: 90, why: "Mantenha a carga no leg press. O agachamento já ficou mais pesado." },
+  { id: "leg-curl", sets: 3, reps: 12, kg: 40, light: 35, rest: 90, why: "Este exercício trabalha a parte de trás das coxas." },
+  { id: "dumbbell-calf-raise", sets: 4, reps: 15, kg: 22, light: 18, rest: 90, why: "Faça uma pausa de um segundo na parte de baixo.", essential: false },
 ];
 const pull = (kg: number): Item[] => [
-  { id: "lat-pulldown", sets: 4, reps: 10, kg, light: 47.5, rest: 90, why: "Só sobe quando sobrar repetição." },
+  { id: "lat-pulldown", sets: 4, reps: 10, kg, light: 47.5, rest: 90, why: "Aumente a carga quando sentir que conseguiria fazer mais uma repetição." },
   { id: "barbell-row", sets: 4, reps: 10, kg: 50, light: 44, rest: 90, why: "Mesma carga, com o tronco mais firme." },
-  { id: "barbell-curl", sets: 3, reps: 10, kg: 26, light: 22, rest: 90, why: "Cotovelo parado vale mais que peso.", essential: false },
+  { id: "barbell-curl", sets: 3, reps: 10, kg: 26, light: 22, rest: 90, why: "Priorize manter os cotovelos parados.", essential: false },
 ];
 
 const loads = [
-  { bench: 60, squat: 76, pulldown: 52.5, why: "Pra achar tua carga de verdade." },
-  { bench: 62, squat: 80, pulldown: 55, why: "Fechou quatro de oito com 60 kg achando fácil, então sobe." },
-  { bench: 64, squat: 82, pulldown: 57.5, why: "Se a semana 2 fechar, é a tua mais forte." },
-  { bench: 56, squat: 70, pulldown: 50, why: "Mais leve, pra chegar inteiro no mês que vem." },
+  { bench: 60, squat: 76, pulldown: 52.5, why: "Para definir a carga inicial." },
+  { bench: 62, squat: 80, pulldown: 55, why: "As quatro séries de oito com 60 kg ficaram fáceis. Hora de subir a carga." },
+  { bench: 64, squat: 82, pulldown: 57.5, why: "Se a segunda semana correr bem, vamos usar as maiores cargas do mês." },
+  { bench: 56, squat: 70, pulldown: 50, why: "Cargas menores para recuperar a força antes do próximo mês." },
 ];
 export const weeks: Week[] = loads.map(({ bench, squat, pulldown, why }, i) => ({
   number: i + 1,
-  focus: ["Achar as cargas", "Subir onde sobrou", "Semana mais forte", "Aliviar e fechar bem"][i]!,
-  note: i === 1 ? "Semana passada tu fechou os quatro treinos e o agachamento sobrou. Subi a perna e deixei o ombro igual." : undefined,
+  focus: ["Definir as cargas", "Aumentar o que ficou leve", "Semana mais intensa", "Recuperação"][i]!,
+  note: i === 1 ? "Nos quatro treinos da semana passada, o agachamento ficou leve. Aumentei a carga de pernas e mantive a de ombros." : undefined,
   workouts: [
-    { day: 0, title: "Peito e tríceps", why: "Peito primeiro, que é tua prioridade.", minutes: 55, scene: "sunset", items: push(bench, why) },
-    { day: 1, title: "Costas e bíceps", why: "Puxada depois de um dia empurrando.", minutes: 50, scene: "night", items: pull(pulldown) },
-    { day: 2, title: "Perna completa", why: "Dia de perna longe do outro treino pesado.", minutes: 65, scene: "dusk", items: legs(squat, i === 1 ? "Duas semanas sobrando com 76 kg." : why) },
-    { day: 4, title: "Peito e tríceps leve", why: "Segunda dose de peito, com menos carga.", minutes: 50, scene: "sunset", items: push(56, "Leve de propósito, pra segunda dose da semana.") },
+    { day: 0, title: "Peito e tríceps", why: "O treino começa por peito, o grupo prioritário.", minutes: 55, scene: "sunset", items: push(bench, why) },
+    { day: 1, title: "Costas e bíceps", why: "As puxadas trabalham as costas enquanto o peito descansa.", minutes: 50, scene: "night", items: pull(pulldown) },
+    { day: 2, title: "Perna completa", why: "Hoje o foco é nas pernas, com um dia de descanso amanhã.", minutes: 65, scene: "dusk", items: legs(squat, i === 1 ? "Com 76 kg, o agachamento ficou leve por duas semanas." : why) },
+    { day: 4, title: "Peito e tríceps leve", why: "Segundo treino de peito da semana, com menos carga.", minutes: 50, scene: "sunset", items: push(56, "Use uma carga menor no segundo treino da semana.") },
   ],
 }));
 /** The site is always on the Wednesday of the second week, which has the legs. */

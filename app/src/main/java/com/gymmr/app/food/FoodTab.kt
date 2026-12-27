@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -39,13 +41,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Reason
@@ -61,6 +72,7 @@ import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Chip
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
+import com.gymmr.app.ui.FitText
 import com.gymmr.app.ui.Icon
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
@@ -132,17 +144,17 @@ private fun Valley(sun: Float, tall: Dp = 230.dp, content: @Composable ColumnSco
 @Composable
 private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions, off: Off?) {
     Valley(sun = 0.2f, tall = 260.dp) {
-        Text(if (off == null) "Comida de verdade" else "Comer bem, sem conta", Modifier.semantics { heading() }, Type.Display)
+        Text(if (off == null) "Diário alimentar" else "Ideias de refeições", Modifier.semantics { heading() }, Type.Display)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (off == null) "Conta o que tu comeu falando, escrevendo ou com uma foto. Eu somo, monto a dieta e ajusto conforme teu peso." else off.words,
+            if (off == null) "Registre refeições por texto, voz ou foto. Use o histórico de peso e alimentação para ajustar o plano." else off.words,
             style = Type.Muted,
         )
         Spacer(Modifier.height(18.dp))
         Consent()
         Spacer(Modifier.height(18.dp))
         kitchen.hitch?.let { HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
-        Button("Aceito, bora", kitchen::agree, Modifier.fillMaxWidth(), enabled = kitchen.hasServer && !kitchen.busy)
+        Button("Aceitar e continuar", kitchen::agree, Modifier.fillMaxWidth(), enabled = kitchen.hasServer && !kitchen.busy)
         if (!kitchen.hasServer) Text(Hitch.NoServer.text, Modifier.padding(top = 10.dp), Type.Small)
         Spacer(Modifier.height(28.dp))
         if (off == null) WeightCard(store.pantry.scale, today, actions.onWeight, actions.onWeigh) else WayBack(off, store, actions)
@@ -152,14 +164,14 @@ private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, act
 @Composable
 private fun Setup(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions) {
     Valley(sun = 0.3f) {
-        Text("Bora montar tua dieta?", Modifier.semantics { heading() }, Type.Display)
+        Text("Como quer começar?", Modifier.semantics { heading() }, Type.Display)
         Spacer(Modifier.height(8.dp))
-        Text("Tu escolhe o objetivo, se quer cardápio e como prefere medir a comida.", style = Type.Muted)
+        Text("Monte um plano com metas e cardápio ou comece pelo diário de refeições.", style = Type.Muted)
         Spacer(Modifier.height(18.dp))
         kitchen.hitch?.let { HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
         Button("Montar dieta", actions.onBuild, Modifier.fillMaxWidth())
         TextButton("Conversar e pedir receitas", { store.pantry = store.pantry.copy(start = FoodStart.Chat) }, Modifier.align(Alignment.CenterHorizontally))
-        TextButton("Só anotar refeições", { store.pantry = store.pantry.copy(start = FoodStart.Diary) }, Modifier.align(Alignment.CenterHorizontally))
+        TextButton("Registrar refeições", { store.pantry = store.pantry.copy(start = FoodStart.Diary) }, Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
         WeightCard(store.pantry.scale, today, actions.onWeight, actions.onWeigh)
     }
@@ -167,7 +179,7 @@ private fun Setup(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actio
 
 private enum class Section(val label: String) { Diary("Diário"), Chat("Conversa"), Plan("Plano") }
 
-/** The same date, chat and composer follow the person between their meals, questions and plan. */
+/** Meals, conversation and menu share the selected date. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: LocalDate, actions: FoodActions, off: Off?) {
@@ -180,6 +192,10 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
     val plate = remember(pantry, day) { Plate(pantry, day) }
     val chats = kitchen.chats
     val table = chats.current(day, hidden)
+    // Keep drafts across section changes. A recipe question must never become a diary entry.
+    val mealDraft = remember(table) { Table(Skill.Log) }
+    val mealPhoto = remember(table) { mutableStateOf<String?>(null) }
+    val chatPhoto = remember(table) { mutableStateOf<String?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -187,21 +203,13 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
     fun pick(date: LocalDate) {
         selected = date.takeUnless { it == today }?.toString()
     }
-    fun say(text: String, photo: String?) {
-        section = Section.Chat
-        kitchen.say(table, text, photo)
-    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!hidden && !typing) {
-                Row(Modifier.column().padding(top = 8.dp), Arrangement.spacedBy(6.dp)) {
-                    Section.entries.forEach { option ->
-                        Chip(option.label, { section = option }, Modifier.weight(1f), selected = option == section, accent = accent, fit = true)
-                    }
-                }
+            if (!typing) {
+                if (!hidden) FoodTabs(section) { section = it }
+                FoodDate(day, today, ::pick)
             }
-            if (!typing) DayPicker(day, today, Modifier.column(), ::pick)
             if (hidden || section == Section.Chat) {
                 if (!typing) {
                     Row(Modifier.column(), verticalAlignment = Alignment.CenterVertically) {
@@ -215,11 +223,10 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
             } else {
                 key(section, day) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                        PixelScene(FoodScene, Modifier.fillMaxWidth().height(128.dp), sun = { plate.fraction })
-                        Column(Modifier.column().padding(vertical = 16.dp)) {
+                        Column(Modifier.column().padding(top = 4.dp, bottom = 16.dp)) {
                             kitchen.hitch?.let { if (open == null && !searching) HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
                             if (section == Section.Diary) {
-                                Diary(store, plate, today, actions, onOpen = { open = it }) { kitchen.hitch = null; searching = true }
+                                Diary(store, plate, today, actions, onOpen = { open = it }, onPlan = { section = Section.Plan })
                             } else {
                                 Plan(plate, today, kitchen, actions)
                             }
@@ -227,17 +234,32 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
                     }
                 }
             }
-            Column(Modifier.column().padding(vertical = 8.dp)) {
-                if (!hidden) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        Chip("Anotar e conversar", { table.ideasOnly = false }, Modifier.weight(1.8f), selected = !table.ideasOnly, accent = accent, fit = true)
-                        Chip("Só ideias", { table.ideasOnly = true; section = Section.Chat }, Modifier.weight(1f), selected = table.ideasOnly, accent = accent, fit = true)
+            if (section != Section.Plan) {
+                val diary = section == Section.Diary
+                val separate = diary && table.ideasOnly
+                val editor = if (separate) mealDraft else table
+                Divider()
+                Column(Modifier.column().padding(bottom = 10.dp)) {
+                    if (diary) {
+                        MealActions { kitchen.hitch = null; searching = true }
+                    } else if (!hidden) {
+                        LoggingSwitch(table)
+                    } else {
+                        Spacer(Modifier.height(10.dp))
                     }
-                    Spacer(Modifier.height(8.dp))
-                }
-                key(table) {
-                    DisposableEffect(table) { onDispose { talk.cancel() } }
-                    Composer(table, talk, if (table.ideasOnly) "Pede uma ideia" else "O que tu comeu?", accent, photos = true, onSay = ::say)
+                    key(editor) {
+                        DisposableEffect(editor) { onDispose { talk.cancel() } }
+                        val hint = when {
+                            diary -> "O que você comeu?"
+                            table.ideasOnly -> "Pedir uma ideia"
+                            else -> "Escreva uma mensagem"
+                        }
+                        Composer(editor, talk, hint, accent, photoState = if (separate) mealPhoto else chatPhoto) { text, photo ->
+                            val target = if (separate) chats.new(day, false).apply { ideasOnly = false } else table
+                            section = Section.Chat
+                            kitchen.say(target, text, photo)
+                        }
+                    }
                 }
             }
         }
@@ -259,6 +281,77 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
 }
 
 @Composable
+private fun FoodTabs(current: Section, onSelect: (Section) -> Unit) {
+    Row(Modifier.column().selectableGroup()) {
+        Section.entries.forEach { option ->
+            val active = current == option
+            Box(
+                Modifier.weight(1f).pressable(role = Role.Tab) { onSelect(option) }
+                    .semantics { selected = active }.defaultMinSize(minHeight = 52.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FitText(option.label, Type.Strong.copy(color = if (active) FoodScene.accent else Colors.Gray), Modifier.padding(vertical = 12.dp))
+                if (active) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.55f).height(3.dp).background(FoodScene.accent, CircleShape))
+            }
+        }
+    }
+    Divider()
+}
+
+@Composable
+private fun FoodDate(day: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit) {
+    Row(Modifier.column().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val dateLabel = when (day) {
+            today -> "Hoje, ${day.short()}"
+            today.minusDays(1) -> "Ontem, ${day.short()}"
+            else -> day.named(today).replaceFirstChar(Char::uppercase)
+        }
+        @Composable
+        fun Arrow(label: String, enabled: Boolean, step: Long) {
+            Box(
+                Modifier.size(48.dp).pressable(enabled = enabled) { onPick(day.plusDays(step)) }
+                    .semantics { contentDescription = label },
+                Alignment.Center,
+            ) {
+                Icon(Icons.Back, Modifier.graphicsLayer { if (step > 0) rotationZ = 180f }, if (enabled) Colors.White else Colors.Empty, 19.dp)
+            }
+        }
+        Arrow("Dia anterior", day > today.minusDays(DAYS_BACK.toLong()), -1)
+        Text(dateLabel, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, Type.Strong.copy(textAlign = TextAlign.Center))
+        Arrow("Dia seguinte", day < today, 1)
+    }
+}
+
+@Composable
+private fun MealActions(onSearch: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val compact = maxWidth < 270.dp * LocalDensity.current.fontScale
+        if (!compact) Text("Anotar refeição", Modifier.align(Alignment.CenterStart), Type.Strong)
+        Row(Modifier.align(if (compact) Alignment.Center else Alignment.CenterEnd).pressable(onClick = onSearch).defaultMinSize(minHeight = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Icon(Icons.Search, color = FoodScene.accent, size = 18.dp)
+            Text("Buscar alimento", style = Type.Strong.copy(fontSize = 14.sp, color = FoodScene.accent))
+        }
+    }
+}
+
+@Composable
+private fun LoggingSwitch(table: Table) {
+    val logging = !table.ideasOnly
+    Row(
+        Modifier.fillMaxWidth().pressable(role = Role.Switch, enabled = !table.thinking) { table.ideasOnly = logging }
+            .semantics { toggleableState = if (logging) ToggleableState.On else ToggleableState.Off }
+            .defaultMinSize(minHeight = 48.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        Text("Registrar refeições no diário", Modifier.weight(1f), Type.Strong.copy(fontSize = 14.sp))
+        Box(Modifier.size(40.dp, 24.dp).background(if (logging) FoodScene.accent else Colors.Empty, CircleShape).padding(3.dp)) {
+            Spacer(Modifier.align(if (logging) Alignment.CenterEnd else Alignment.CenterStart).size(18.dp)
+                .background(if (logging) Colors.Black else Colors.White, CircleShape))
+        }
+    }
+}
+
+@Composable
 private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: AthleteStore, off: Off?, actions: FoodActions) {
     key(table) {
         val scroll = rememberScrollState()
@@ -267,17 +360,21 @@ private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: Athl
         }
         Column(Modifier.weight(1f).column().verticalScroll(scroll).padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
             if (off != null) {
-                Text("Comer bem, sem conta", Modifier.semantics { heading() }, Type.Title)
+                Text("Ideias de refeições", Modifier.semantics { heading() }, Type.Title)
                 Text(off.words, style = Type.Muted)
                 WayBack(off, store, actions)
             }
             if (table.lines.isEmpty() && !table.thinking && table.hitch == null) {
                 if (off == null) {
-                    Text("O que tem por aí?", Modifier.semantics { heading() }, Type.Title)
-                    Text("Manda uma foto, conta o que tu comeu ou pede uma receita com o que tem em casa.", style = Type.Muted)
+                    Text(if (table.ideasOnly) "Só ideias" else "Vamos conversar?", Modifier.semantics { heading() }, Type.Title)
+                    Text(
+                        if (table.ideasOnly) "Peça receitas ou estimativas sem registrar nada no diário."
+                        else "Peça uma receita ou descreva uma refeição para registrá-la no diário.",
+                        style = Type.Muted,
+                    )
                 }
                 Chips(Ideas, { it }, { false }, FoodScene.accent) { idea ->
-                    kitchen.say(table, "Me dá uma receita simples pra isso: $idea.", ideasOnly = true)
+                    kitchen.say(table, "Quero uma sugestão de ${idea.lowercase()}.", ideasOnly = true)
                 }
             }
             TableView(table, kitchen, FoodScene.accent)
@@ -286,15 +383,27 @@ private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: Athl
 }
 
 @Composable
-private fun Diary(store: AthleteStore, plate: Plate, today: LocalDate, actions: FoodActions, onOpen: (String) -> Unit, onSearch: () -> Unit) {
-    val pantry = plate.pantry
-    Total(plate)
-    Spacer(Modifier.height(24.dp))
+private fun Diary(store: AthleteStore, plate: Plate, today: LocalDate, actions: FoodActions, onOpen: (String) -> Unit, onPlan: () -> Unit) {
+    DailySummary(plate, onPlan)
+    Spacer(Modifier.height(22.dp))
+    Text("Refeições", Modifier.semantics { heading() }, Type.Title.copy(fontSize = 22.sp))
+    Spacer(Modifier.height(10.dp))
     Meals(plate, onOpen = { onOpen(it.id) }) { store.pantry = store.pantry.close(plate.day, it) }
-    Spacer(Modifier.height(12.dp))
-    Button("Procurar na tabela", onSearch, Modifier.fillMaxWidth(), outlined = true)
-    Spacer(Modifier.height(20.dp))
-    WeightCard(pantry.scale, today, actions.onWeight, actions.onWeigh)
+    Spacer(Modifier.height(16.dp))
+    if (plate.meals.isEmpty()) Divider()
+    val weight = plate.pantry.scale.on(today)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).pressable(label = "Abrir peso", onClick = actions.onWeight).defaultMinSize(minHeight = 52.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Icon(Icons.Scale, color = Colors.Gray)
+            Column {
+                Text("Peso de hoje", style = Type.Strong)
+                if (weight != null) Text(weighed(weight), style = Type.Small)
+            }
+        }
+        TextButton(if (weight == null) "Anotar peso" else "Corrigir", actions.onWeigh, color = FoodScene.accent)
+    }
+    Divider()
     Credit()
 }
 
@@ -341,9 +450,9 @@ private fun Total(plate: Plate) {
     Text("${abs(left ?: plate.eaten.kcal).formatted()} kcal", Modifier.semantics { heading() }, Type.Display)
     Text(
         when {
-            left == null -> "anotadas. Com uma dieta montada eu digo quanto falta."
-            left >= 0 -> "sobrando de ${plate.goals!!.kcal.formatted()}"
-            else -> "acima de ${plate.goals!!.kcal.formatted()}. Um dia sozinho não muda nada."
+            left == null -> "consumidas hoje"
+            left >= 0 -> "restantes da meta de ${plate.goals!!.kcal.formatted()} kcal"
+            else -> "acima da meta de ${plate.goals!!.kcal.formatted()} kcal"
         },
         style = Type.Muted,
     )
@@ -371,7 +480,15 @@ fun Macros(plate: Plate) {
 @Composable
 private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Unit) {
     if (plate.meals.isEmpty()) {
-        Text("Nada anotado ainda. Escreve, fala ou manda uma foto aí embaixo.", style = Type.Muted)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).background(FoodScene.accent.copy(alpha = 0.1f), CircleShape), Alignment.Center) {
+                Icon(Icons.Bowl, color = FoodScene.accent, size = 30.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Nenhuma refeição ainda", style = Type.Strong)
+                Text("Use texto, voz ou foto para registrar.", style = Type.Small)
+            }
+        }
         return
     }
     val full = plate.pantry.isFull(plate.day)
@@ -385,7 +502,10 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
                     Text(meal.name.replaceFirstChar(Char::uppercase), style = Type.Strong)
                     Text(meal.items.joinToString(", ") { it.name }, style = Type.Small)
                 }
-                Text(meal.total.kcal.formatted(), style = Type.Strong)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(meal.total.kcal.formatted(), style = Type.Strong)
+                    Text("kcal", style = Type.Small)
+                }
             }
             Divider()
         }
@@ -396,8 +516,8 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
         ) {
             Tick(full)
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Text("Anotei tudo desse dia", style = Type.Strong)
-                Text("Só dia completo conta na hora de ajustar a dieta.", style = Type.Small)
+                Text("Registrei todas as refeições", style = Type.Strong)
+                Text("A revisão considera apenas dias completos.", style = Type.Small)
             }
         }
     }
@@ -436,12 +556,12 @@ internal fun MenuCard(menu: List<MenuDay>, accent: Color, ate: (Int, Int) -> Boo
                 }
                 Spacer(Modifier.height(2.dp))
                 meal.items.forEach { Text(listOf(it.name.replaceFirstChar(Char::uppercase), it.amount).filter(String::isNotEmpty).joinToString(", "), style = Type.Small) }
-                if (meal.swap.isNotEmpty()) Text("Ou troca: ${meal.swap}", Modifier.padding(top = 4.dp), Type.Small.copy(color = accent))
+                if (meal.swap.isNotEmpty()) Text("Alternativa • ${meal.swap}", Modifier.padding(top = 4.dp), Type.Small.copy(color = accent))
                 if (onEat != null) {
                     if (ate(shown, index)) {
                         Row(Modifier.defaultMinSize(minHeight = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                             Icon(Icons.Check, color = accent, size = 18.dp)
-                            Text("Comido", style = Type.Strong.copy(color = accent))
+                            Text("Registrado", style = Type.Strong.copy(color = accent))
                         }
                     } else {
                         Chip("Comi isso", { if (!busy) onEat(shown, index) }, Modifier.padding(top = 10.dp))
@@ -457,8 +577,8 @@ private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions)
     if (goals == null) {
         Card {
             Column(Modifier.padding(Space.CardInset)) {
-                Text("Tua dieta", Modifier.semantics { heading() }, Type.Title)
-                Text("Calorias, macros e um cardápio com comida que tu gosta, do teu objetivo e da tua rotina.", style = Type.Small)
+                Text("Plano alimentar", Modifier.semantics { heading() }, Type.Title)
+                Text("Defina metas diárias e monte um cardápio com os alimentos que prefere.", style = Type.Small)
                 Spacer(Modifier.height(14.dp))
                 Button("Montar dieta", actions.onBuild, Modifier.fillMaxWidth())
             }
@@ -471,7 +591,7 @@ private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions)
         Divider()
         Column(Modifier.padding(Space.CardInset)) {
             if (goals.review.isNotEmpty()) {
-                Text(if (due) "Já dá pra revisar com o que tu anotou." else "Próxima revisão ${LocalDate.parse(goals.review).named(today)}.", style = Type.Small)
+                Text(if (due) "Já há registros suficientes para revisar o plano." else "Próxima revisão ${LocalDate.parse(goals.review).named(today)}.", style = Type.Small)
                 Spacer(Modifier.height(12.dp))
             }
             Button("Revisar dieta", actions.onReview, Modifier.fillMaxWidth(), outlined = !due)
@@ -509,26 +629,35 @@ private fun WayBack(off: Off, store: AthleteStore, actions: FoodActions) {
     }
 }
 
-private val Ideas = listOf("Café da manhã rápido", "Lanche antes do treino", "Janta simples", "Marmita pra semana")
+private val Ideas = listOf("Café da manhã rápido", "Lanche antes do treino", "Jantar simples", "Marmita para a semana")
 
 /** What the AI wrote for this person, or else something true for everybody with the same reason. */
 private val Off.words get() = note.ifEmpty {
     when (reason) {
-        Reason.Minor.id -> "Até os 18 eu não mexo com caloria nem com peso. Comida de verdade, várias vezes por dia, e treino já fazem o serviço."
-        Reason.Pregnancy.id -> "Nessa fase quem cuida da tua alimentação é quem te acompanha. Aqui eu ajudo com ideia de comida."
-        Reason.Eating.id -> "Aqui não tem número nenhum. Se a comida tá pesando na cabeça, conversar com quem cuida disso ajuda de verdade."
-        Reason.Underweight.id -> "Agora não é hora de cortar nada. Um médico ou nutricionista olha isso contigo, e eu ajudo com ideia de comida."
-        Reason.Illness.id -> "Com o que tu me contou, a conta fica com quem te acompanha. Eu ajudo com ideia de comida."
-        else -> "Os números tão escondidos, como tu pediu. Eu ajudo com ideia de comida."
+        Reason.Minor.id -> "Até os 18 anos, o app oferece ideias de refeições sem acompanhar peso ou calorias."
+        Reason.Pregnancy.id -> "Converse sobre a alimentação com a equipe que acompanha essa fase. Aqui você pode pedir sugestões de refeições."
+        Reason.Eating.id -> "Aqui você pode pedir ideias de refeições sem ver números. Se comer tem sido difícil, procure apoio profissional."
+        Reason.Underweight.id -> "Procure um médico ou nutricionista antes de restringir a alimentação. Posso ajudar com ideias de refeições."
+        Reason.Illness.id -> "Defina as metas com o profissional que acompanha o caso. Aqui você pode pedir ideias de refeições."
+        else -> "Calorias e peso estão ocultos. Ainda é possível pedir sugestões de refeições."
     }
 }
 
 /** TACO asks for its name wherever its numbers are. */
 @Composable
 private fun Credit() {
-    Text(
-        "Valores da TACO, Tabela Brasileira de Composição de Alimentos, 4ª edição, NEPA/UNICAMP, 2011. Foto e medida caseira são estimativa. Isso não substitui nutricionista.",
-        Modifier.padding(top = 8.dp), Type.Small,
+    var details by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().pressable { details = !details }
+            .semantics { stateDescription = if (details) "Expandido" else "Recolhido" }.defaultMinSize(minHeight = 48.dp),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        Text("Fonte dos dados: TACO", Modifier.weight(1f), Type.Small)
+        Icon(Icons.Back, Modifier.graphicsLayer { rotationZ = if (details) 90f else -90f }, Colors.Gray, 16.dp)
+    }
+    if (details) Text(
+        "Valores da TACO, Tabela Brasileira de Composição de Alimentos, 4ª edição, NEPA/UNICAMP, 2011. Fotos e medidas caseiras são estimativas. Isso não substitui um nutricionista.",
+        style = Type.Small,
     )
 }
 
@@ -543,12 +672,12 @@ fun FoodCard(store: AthleteStore, today: LocalDate, onFood: () -> Unit) {
         Column(Modifier.padding(Space.CardInset)) {
             when {
                 off != null -> {
-                    Text("Ideia de comida", style = Type.Title)
-                    Text("Me diz o que tem em casa e eu monto um prato.", style = Type.Muted)
+                    Text("Ideias de refeições", style = Type.Title)
+                    Text("Peça uma receita com os ingredientes que tem em casa.", style = Type.Muted)
                 }
                 plate.goals == null -> {
-                    Text(if (plate.eaten.kcal > 0) "${plate.eaten.kcal.formatted()} kcal hoje" else "Tua dieta", style = Type.Title)
-                    Text("Anota o que tu come e monta a dieta comigo.", style = Type.Muted)
+                    Text(if (plate.eaten.kcal > 0) "${plate.eaten.kcal.formatted()} kcal hoje" else "Plano alimentar", style = Type.Title)
+                    Text("Registre refeições e monte um plano alimentar.", style = Type.Muted)
                 }
                 else -> {
                     Total(plate)

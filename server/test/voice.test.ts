@@ -129,7 +129,7 @@ test("two phones asking for the same line at once make one request", async () =>
 test("what is made up is never kept on the server", async () => {
   const { config, bank } = setUp(["Boa!"]);
   const { say } = await open({ config, bank });
-  for (let i = 0; i < 2; i++) await (await say({ input: "Teu joelho melhorou?", voice: "feminina" })).text();
+  for (let i = 0; i < 2; i++) await (await say({ input: "Seu joelho melhorou?", voice: "feminina" })).text();
   expect(asked.length).toBe(2);
   expect(readdirSync(config.BANK_FOLDER, { recursive: true })).toEqual([]);
 });
@@ -163,6 +163,10 @@ test("numbers are said like at the gym", () => {
   expect([21, 100, 101, 122, 300].map(words)).toEqual(["vinte e um", "cem", "cento e um", "cento e vinte e dois", "trezentos"]);
   expect([1, 2.5, 62.5, 20].map(kilos)).toEqual(["um quilo", "dois quilos e meio", "sessenta e dois quilos e meio", "vinte quilos"]);
   expect([45, 60, 90, 75, 180].map(time)).toEqual(["quarenta e cinco segundos", "um minuto", "um minuto e meio", "um minuto e quinze segundos", "três minutos"]);
+});
+
+test("the coach and exercise tips use the same form of address as the app", () => {
+  for (const line of LINES) expect(line).not.toMatch(/\b(?:tu|teus?|tuas?|contigo|ti)\b/i);
 });
 
 test("every line can be read", () => {

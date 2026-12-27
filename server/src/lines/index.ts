@@ -14,7 +14,7 @@ const CARE = "calm, caring, slow";
 
 /**
  * Everything the coach may say that is known beforehand, by the moment it is for. Each moment has several ways
- * to say the same thing, for the app to vary. Nobody's gender is assumed, and "tu" goes with the verb in the third person, like in the app.
+ * to say the same thing, for the app to vary. Nobody's gender is assumed, and the tone is direct and conversational.
  */
 export const GROUPS: Record<string, string[]> = {
   // What is written inside the app itself: samples, the questions of the onboarding, fixed advice.
@@ -26,19 +26,19 @@ export const GROUPS: Record<string, string[]> = {
 
   // Starting and ending
   "start.hard": said(HARD,
-    "Bora! Hoje o treino é nosso.", "Chegou a hora. Foco total daqui até o fim.", "Celular no bolso e cabeça no treino. Bora!",
+    "Vamos começar a primeira série!", "Chegou a hora. Foco total daqui até o fim.", "Celular no bolso e cabeça no treino. Bora!",
     "Hoje tem trabalho. Começa forte.", "Tá na hora de fazer valer. Vamos!", "Sem enrolar. Primeira série te esperando.",
-    "Bora buscar mais que na última.", "Entrou aqui, é pra fazer bem feito. Vamos!", "Acorda esse corpo que hoje tem treino!", "Chega de aquecer o banco. Bora treinar!"),
+    "Bora buscar mais que na última.", "Entrou aqui, é pra fazer bem feito. Vamos!", "Vamos aquecer antes da primeira série!", "Vamos começar. Atenção à postura!"),
   "start.calm": said(CALM,
-    "Oi. Vamos no teu ritmo hoje.", "Que bom que tu veio. Respira e começa com calma.", "Um exercício de cada vez. Eu te acompanho.",
-    "Vamos com atenção na técnica. O resto vem.", "Sem pressa. Tu já fez a parte mais difícil, que era vir.", "Solta o ombro, respira fundo e vamos começar.",
+    "Oi. Vamos no seu ritmo hoje.", "Que bom que você veio. Respira e começa com calma.", "Um exercício de cada vez. Eu te acompanho.",
+    "Vamos com atenção na técnica. O resto vem.", "Sem pressa. Você já fez a parte mais difícil, que era vir.", "Solta o ombro, respira fundo e vamos começar.",
     "Hoje é mais um passo. Bora com calma.", "Pronto? Então vamos começar leve.", "Bom te ver de novo por aqui. Vamos lá.", "Presta atenção em como o corpo tá hoje. A gente ajusta."),
   "end.hard": said("excited, proud",
-    "Acabou! Treino fechado.", "É isso! Mais um pra conta.", "Fechou! Tu veio e fez.", "Treino feito. Agora come e descansa.", "Missão cumprida. Amanhã tu vai sentir.",
-    "Boa! Foi até o fim.", "Pronto, acabou. Tu mandou bem demais.", "Tá pago!", "Fim de treino. Orgulho desse trabalho.", "Encerrou forte. É assim que se cresce."),
+    "Acabou! Treino fechado.", "É isso! Mais um pra conta.", "Todas as séries concluídas!", "Treino feito. Agora come e descansa.", "Treino concluído. Hora de recuperar.",
+    "Boa! Foi até o fim.", "Pronto, acabou. Você mandou bem demais.", "Tá pago!", "Fim de treino. Orgulho desse trabalho.", "Encerrou forte. É assim que se cresce."),
   "end.calm": said("warm, proud",
     "Pronto, treino feito. Muito bom.", "Terminou. Toma uma água e respira.", "Fechamos por hoje. Descansa bem.", "Mais um treino completo. É assim que se constrói.",
-    "Tu foi até o fim, no teu ritmo. É isso que conta.", "Muito bem. Agora o corpo faz a parte dele.", "Acabou por hoje. Dorme bem, que o músculo cresce no descanso.",
+    "Você foi até o fim, no seu ritmo. É isso que conta.", "Muito bem. Agora o corpo faz a parte dele.", "Acabou por hoje. Dorme bem, que o músculo cresce no descanso.",
     "Bom trabalho. Até o próximo.", "Treino completo. Sai daqui leve.", "Foi bonito de ver. Descansa."),
 
   // Between sets
@@ -46,7 +46,7 @@ export const GROUPS: Record<string, string[]> = {
     "Boa!", "Isso! Fechou a série.", "É isso aí!", "Mandou bem!", "Série feita. Próxima!", "Aí sim!", "Forte! Muito forte.", "Tá vendo? Dava.",
     "Boa série. Respira.", "Limpou a série!", "Essa foi bonita.", "Fechou! Guarda energia pra próxima.", "Mais uma no bolso.", "É assim que se faz!", "Show! Recupera."),
   "done.calm": said(CALM,
-    "Boa série.", "Muito bem. Respira.", "Isso, com controle.", "Série feita. Descansa um pouco.", "Ficou bom.", "Bonita, essa.", "Perfeito, no teu tempo.", "Boa. Solta os ombros.",
+    "Boa série.", "Muito bem. Respira.", "Isso, com controle.", "Série feita. Descansa um pouco.", "Ficou bom.", "Bonita, essa.", "Perfeito, no seu tempo.", "Boa. Solta os ombros.",
     "Tá indo bem.", "Isso. Agora recupera o fôlego.", "Boa técnica. Continua assim.", "Mais uma feita.", "Tranquilo e bem feito.", "Muito bom. Toma uma água.", "Isso aí, sem pressa."),
   "rest.ten": said(CLEAR,
     "Faltam dez segundos.", "Dez segundos. Te prepara.", "Dez segundos, vai se posicionando.", "Quase lá. Dez segundos.", "Mais dez segundos e a gente volta.", "Dez segundos. Ajeita a pegada."),
@@ -57,7 +57,7 @@ export const GROUPS: Record<string, string[]> = {
   "rest.over.hard": said(HARD,
     "Acabou o descanso. Bora!", "Hora de voltar!", "Descansou? Então vai!", "Tempo! Pega o peso.", "Voltou! Foco nessa.", "Chega de descanso. Vamos!", "É agora. Vai!", "Bora pra próxima!"),
   "rest.over.calm": said(CALM,
-    "Descanso feito. Quando quiser, começa.", "Pode voltar, com calma.", "Vamos pra próxima.", "Hora de voltar. Respira e vai.", "Pronto? Vamos de novo.", "Acabou o descanso. Ajeita a postura e começa.", "Bora, no teu ritmo.", "Podemos ir."),
+    "Descanso feito. Quando quiser, começa.", "Pode voltar, com calma.", "Vamos pra próxima.", "Hora de voltar. Respira e vai.", "Pronto? Vamos de novo.", "Acabou o descanso. Ajeita a postura e começa.", "Bora, no seu ritmo.", "Podemos ir."),
   "rest.start": said(CALM,
     "Descansa.", "Agora descansa.", "Respira pelo nariz e solta pela boca.", "Aproveita e toma uma água.", "Anda um pouco, não precisa sentar.", "Recupera o fôlego. Eu te aviso."),
   ...Object.fromEntries([30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300].map((s) => [
@@ -74,15 +74,15 @@ export const GROUPS: Record<string, string[]> = {
 
   // Pushing on
   "cheer.hard": said(HARD,
-    "Vai! Não para agora.", "Força! Tu consegue.", "Mais uma! Eu sei que dá.", "Empurra!", "Não me vem dizer que já deu.", "Agora que começa a valer!", "Bora, bora, bora!",
-    "Respira e empurra!", "Aguenta firme!", "Não larga esse peso!", "Tá pesado? Então tá certo.", "Essa é a que faz crescer!", "Foco! Só mais um pouco.", "Tu é mais forte que isso!",
+    "Vai! Não para agora.", "Força! Você consegue.", "Mais uma! Eu sei que dá.", "Empurra!", "Não me vem dizer que já deu.", "Agora que começa a valer!", "Bora, bora, bora!",
+    "Respira e empurra!", "Aguenta firme!", "Não larga esse peso!", "Tá pesado? Então tá certo.", "Essa é a que faz crescer!", "Foco! Só mais um pouco.", "Você é mais forte que isso!",
     "Vai buscar!", "Segura a técnica e vai!", "Ninguém cresce parando aqui.", "Isso! Continua!", "Não negocia com a preguiça.", "Até o fim!", "Quero ver essa subir!",
-    "Sem desculpa, bora!", "Tá quase! Não solta.", "Usa a raiva, se precisar!", "Aperta o músculo e sobe!", "É no difícil que muda.", "Lembra por que tu começou.", "Mais uma por ti!",
+    "Vamos manter o ritmo!", "Tá quase! Não solta.", "Concentre-se no movimento!", "Aperta o músculo e sobe!", "É no difícil que muda.", "Lembra por que você começou.", "Mais uma com controle!",
     "Olha pra frente e vai!", "Isso é força! Continua!"),
   "cheer.calm": said("warm, encouraging",
-    "Tu consegue.", "Tá indo muito bem.", "Continua, com calma.", "Respira. Mais uma.", "Isso, controla a descida.", "Sem pressa, tá bonito.", "Mais um pouquinho.", "Confia, dá pra fazer.",
-    "Tá difícil, e tu tá conseguindo.", "Solta o ar na força.", "Presta atenção no músculo.", "Uma repetição de cada vez.", "Bem assim.", "Mantém esse ritmo.", "Tu já fez mais difícil que isso.",
-    "Devagar também é forte.", "Fica com a técnica.", "Isso, firme.", "Lembra de respirar.", "Tá quase acabando.", "Se precisar parar, para. Se der, faz mais uma.", "Olha como tu já evoluiu.",
+    "Você consegue.", "Tá indo muito bem.", "Continua, com calma.", "Respira. Mais uma.", "Isso, controla a descida.", "Sem pressa, tá bonito.", "Mais um pouquinho.", "Confia, dá pra fazer.",
+    "Tá difícil, e você tá conseguindo.", "Solta o ar na força.", "Presta atenção no músculo.", "Uma repetição de cada vez.", "Bem assim.", "Mantém esse ritmo.", "Mantenha a postura até o fim.",
+    "Devagar também é forte.", "Mantenha a técnica.", "Isso, firme.", "Lembra de respirar.", "Tá quase acabando.", "Se precisar parar, para. Se der, faz mais uma.", "Olha como você já evoluiu.",
     "Cada uma dessas conta.", "Boa, segue assim.", "Cabeça tranquila e corpo firme."),
   "rep.last.hard": said("intense, shouting encouragement", "Última! Vai!", "Essa é a última, com tudo!", "Mais uma e solta!", "Última repetição! Empurra!", "Tudo nessa!", "Só essa! Vai, vai, vai!"),
   "rep.last.calm": said("warm, encouraging", "Última, com calma.", "Só mais essa.", "Última repetição. Capricha.", "Essa e acabou.", "Mais uma, bem feita."),
@@ -114,10 +114,10 @@ export const GROUPS: Record<string, string[]> = {
   "load.same": said(CALM, "Mesma carga da última.", "Hoje a gente repete o peso e melhora a técnica.", "Mantém a carga.", "Mesmo peso, mais controle."),
   "load.down": said(CALM, "Baixa um pouco o peso. Melhor bem feito.", "Vamos tirar um pouco de carga hoje.", "Menos peso agora, sem problema nenhum.", "Diminui a carga e capricha no movimento.", "Recuar um pouco também é parte do plano."),
   record: said("excited, proud",
-    "Recorde! Nunca tinha levantado isso.", "Olha isso! Tua melhor marca.", "Recorde pessoal! Que orgulho.", "Tu acabou de bater teu recorde!", "Carga nova, recorde novo!", "Nunca foi tão forte. Recorde!", "Isso aí é inédito! Parabéns."),
+    "Recorde! Nunca tinha levantado isso.", "Olha isso! Sua melhor marca.", "Recorde pessoal! Que orgulho.", "Você acabou de bater seu recorde!", "Carga nova, recorde novo!", "Nunca foi tão forte. Recorde!", "Isso aí é inédito! Parabéns."),
   "reps.missed": said(CALM,
-    "Faltou um pouco, e tá tudo bem.", "Não fechou hoje. Na próxima fecha.", "Acontece. Descansa um pouco mais e tenta de novo.", "Falhar no fim quer dizer que tu foi até o limite.", "Sem drama. A gente ajusta a carga."),
-  "reps.extra": said(GLAD, "Passou do combinado! Na próxima a carga sobe.", "Sobrou força, hein?", "Fez mais que o previsto. Boa!", "Tava leve pra ti. Bora subir."),
+    "Faltou um pouco, e tá tudo bem.", "Não fechou hoje. Na próxima fecha.", "Acontece. Descansa um pouco mais e tenta de novo.", "Descanse um pouco antes da próxima série.", "Sem drama. A gente ajusta a carga."),
+  "reps.extra": said(GLAD, "Passou do combinado! Na próxima a carga sobe.", "Sobrou força, hein?", "Fez mais que o previsto. Boa!", "Ainda sobrou força. Podemos aumentar a carga."),
   "effort.ask": said("curious, friendly", "Quantas ainda dava pra fazer?", "Como foi essa?", "Pesou ou sobrou?", "De zero a dez, quanto foi difícil?"),
 
   // The body
@@ -145,7 +145,7 @@ export const GROUPS: Record<string, string[]> = {
   resume: said("upbeat, friendly", "Voltamos. De onde parou.", "Bora continuar.", "Tá de volta? Então vamos."),
   skip: said(CALM, "Tudo bem, vamos pular esse.", "Pulei. Vamos pro próximo.", "Sem problema, fica pra outro dia."),
   undo: said(CALM, "Voltei uma série.", "Desfeito."),
-  early: said(CALM, "Encerrando antes hoje. O que tu fez já conta.", "Por hoje chega. Melhor pouco que nada."),
+  early: said(CALM, "Encerrando antes hoje. O que você fez já conta.", "Por hoje chega. Melhor pouco que nada."),
   short: said("upbeat, friendly", "Hoje é treino curto. Direto ao ponto.", "Pouco tempo? A gente faz render."),
   ...Object.fromEntries([
     "Peito e tríceps", "Costas e bíceps", "Perna completa", "Ombro e abdômen", "Peito", "Costas", "Ombros", "Braços", "Pernas", "Quadríceps", "Posterior e glúteo", "Glúteos",
@@ -158,13 +158,13 @@ export const GROUPS: Record<string, string[]> = {
   "hello.afternoon": said("warm, upbeat", "Boa tarde! Bora treinar?", "Boa tarde. Hora de dar uma pausa no dia e treinar.", "Boa tarde! Vamos nessa?"),
   "hello.night": said("warm, relaxed", "Boa noite! Ainda dá tempo de um bom treino.", "Boa noite. Deixa o dia lá fora e vamos treinar.", "Boa noite! Bora fechar o dia bem?"),
   comeback: said("warm, happy",
-    "Olha quem voltou! Bora com calma hoje.", "Que bom te ver de novo. Começamos mais leve.", "Voltar é o mais difícil, e tu voltou.", "Ficou um tempo fora, sem problema. O corpo lembra.", "Senti tua falta. Vamos recomeçar?", "Hoje é pra pegar o ritmo de novo, sem exagerar."),
-  streak: said(GLAD, "Mais uma semana completa!", "Tu não faltou nenhum treino essa semana.", "Olha essa constância!", "Semana fechada. É isso que dá resultado.", "Duas semanas seguidas sem falhar. Boa!", "Um mês inteiro de constância. Isso é raro."),
-  missed: said("warm, understanding", "Ontem não deu? Hoje dá.", "Perdeu um treino, não perdeu o caminho.", "Bora repor aquele treino?", "Uma falta não apaga o que tu construiu."),
+    "Olha quem voltou! Bora com calma hoje.", "Que bom te ver de novo. Começamos mais leve.", "Voltar é o mais difícil, e você voltou.", "Ficou um tempo fora, sem problema. O corpo lembra.", "Vamos retomar aos poucos?", "Hoje é pra pegar o ritmo de novo, sem exagerar."),
+  streak: said(GLAD, "Mais uma semana completa!", "Você não faltou nenhum treino essa semana.", "Olha essa constância!", "Semana fechada. É isso que dá resultado.", "Duas semanas seguidas sem falhar. Boa!", "Um mês inteiro de constância. Isso é raro."),
+  missed: said("warm, understanding", "Ontem não deu? Hoje dá.", "Perdeu um treino, não perdeu o caminho.", "Bora repor aquele treino?", "Uma falta não apaga o que você construiu."),
   remind: said("friendly, casual", "Hoje tem treino, hein?", "Separa a roupa, que hoje tem treino.", "Tá chegando a hora do treino.", "Bora? O treino de hoje tá pronto."),
   restday: said(CALM, "Hoje é descanso. Aproveita.", "Descansar também é treinar.", "Dia de descanso. Uma caminhada leve cai bem."),
   food: said("friendly, casual",
-    "Não esquece da proteína hoje.", "Come bem depois do treino.", "Já almoçou direito?", "Fruta antes do treino dá um gás.", "Comida de verdade, na maior parte do tempo."),
+    "Não esquece da proteína hoje.", "Come bem depois do treino.", "Já almoçou direito?", "Fruta antes do treino dá um gás.", "Diário alimentar, na maior parte do tempo."),
   sleep: said(CALM, "Dorme bem hoje. É aí que o músculo cresce.", "Tenta dormir uma hora mais cedo.", "Sono também é treino."),
 };
 

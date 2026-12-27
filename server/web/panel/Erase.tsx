@@ -22,16 +22,16 @@ export function Erase({ word }: { word: string }) {
       </button>
       {state === "gone" ? (
         <Dialog title="Conta apagada" close={leave}>
-          <p>Teu plano, os treinos, o peso e a comida saíram do servidor. O que ficou no celular sai quando tu apaga no app ou desinstala.</p>
+          <p>Os dados da conta foram apagados do servidor. Para remover também os dados do celular, apague-os pelo app ou desinstale o gymmr.</p>
           <button className="button" onClick={leave}>
             Fechar
           </button>
         </Dialog>
       ) : (
         state !== "ready" && (
-          <Dialog title="Apagar tua conta?" close={() => setState((now) => (now === "gone" ? now : "ready"))}>
-            <p>Vão junto teu plano, os treinos, o peso, as refeições e a dieta. Não tem volta.</p>
-            {state === "failed" && <p role="alert">Não deu para apagar. Tenta de novo.</p>}
+          <Dialog title="Excluir conta?" close={() => setState((now) => (now === "gone" ? now : "ready"))}>
+            <p>O plano, os treinos, as pesagens, as refeições e a dieta serão excluídos. Essa ação é permanente.</p>
+            {state === "failed" && <p role="alert">Não foi possível excluir a conta. Tente novamente.</p>}
             <button className="button" disabled={state === "erasing"} onClick={() => void erase()}>
               {state === "erasing" ? "Apagando…" : "Apagar tudo"}
             </button>

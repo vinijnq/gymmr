@@ -26,7 +26,7 @@ internal fun StyleStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () ->
     var reps by remember { mutableStateOf(store.profile[Fields.HowHeavy] ?: RepStyle.Mixed) }
     val accent = Stage.Style.scene.accent
     Step(
-        Stage.Style, store.profile, "Como tu gosta de treinar?", "Tanto faz? Deixa no meio que eu escolho.", onBack,
+        Stage.Style, store.profile, "Como prefere treinar?", "Se não tiver preferência, deixe no meio.", onBack,
         ready = true,
         onNext = {
             store.profile = store.profile.with(Fields.HowMuch, volume).with(Fields.HowHeavy, reps)

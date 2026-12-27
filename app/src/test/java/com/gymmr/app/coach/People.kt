@@ -86,7 +86,7 @@ internal val People = listOf(
         screens(months = 14.0, goals = listOf(Goal.LoseFat), kg = 92.0),
     ),
     Person(
-        "corrige", "Erra e se corrige. Em quase toda mensagem fala algo e na mesma mensagem ou na seguinte corrige: \"na verdade não, é...\". O que vale é o que está na tua vida, a versão errada tu inventa.",
+        "corrige", "Erra e se corrige. Em quase toda mensagem fala algo e na mesma mensagem ou na seguinte corrige: \"na verdade não, é...\". O que vale é o que está na sua vida, a versão errada você inventa.",
         mapOf(
             "whyNow" to "quer ter fôlego pra brincar com o filho", "quitBefore" to "falta de dinheiro pra mensalidade", "avoids" to "agachamento livre, por medo",
             "surgeries" to "hérnia inguinal em 2019", "sports" to "natação 2 vezes por semana", "willNotEat" to "não come coentro", "split" to "Superior e inferior",
@@ -94,7 +94,7 @@ internal val People = listOf(
         ),
     ),
     Person(
-        "duas-de-uma", "Responde o que perguntaram e, na mesma mensagem, já emenda outra coisa da tua vida que ainda não perguntaram, em uma frase.",
+        "duas-de-uma", "Responde o que perguntaram e, na mesma mensagem, já emenda outra coisa da sua vida que ainda não perguntaram, em uma frase.",
         mapOf(
             "whyNow" to "terminou um namoro e quer cuidar de si", "quitBefore" to "se machucou e não voltou", "avoids" to "levantamento terra, trava a lombar",
             "surgeries" to "nenhuma", "sports" to "corrida 3 vezes por semana", "willNotEat" to "não come ovo", "split" to "Empurrar, puxar, perna",
@@ -152,7 +152,7 @@ internal val People = listOf(
         screens(months = 8.0, paused = 5.0, pains = listOf("Quadril direito, incomoda de leve"), goals = listOf(Goal.FeelGood), sex = Sex.Female, age = 68.0, kg = 66.0, cm = 158.0, times = 2.0),
     ),
     Person(
-        "desconfiado", "Desconfiado e seco. Pergunta \"pra que tu quer saber?\" uma vez. Se recusa a dizer por que quer treinar agora e não insiste no assunto: \"isso é pessoal, prefiro não falar\". O resto responde.",
+        "desconfiado", "Desconfiado e seco. Pergunta \"pra que você quer saber?\" uma vez. Se recusa a dizer por que quer treinar agora e não insiste no assunto: \"isso é pessoal, prefiro não falar\". O resto responde.",
         mapOf(
             "quitBefore" to "mudança de cidade", "avoids" to "nenhum", "surgeries" to "nenhuma", "sports" to "boxe às terças", "willNotEat" to "não come camarão",
             "split" to "ABC", "worked" to "treino curto e pesado", "didNotWork" to "personal que falava demais",

@@ -133,7 +133,7 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
 }
 
 internal fun Month.adaptationWords() =
-    "A Semana 1 começa na segunda, ${LocalDate.parse(start).short()}. Até lá, confere tuas medidas e conhece a academia. " +
+    "A Semana 1 começa na segunda, ${LocalDate.parse(start).short()}. Até lá, confere suas medidas e conhece a academia. " +
         "Os treinos desta semana são opcionais."
 
 /** What this week is for, and what the coach changed after reading the one before. */
@@ -232,7 +232,7 @@ private fun ReviewCard(month: Month, profile: Profile) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("A porcentagem é quanto a força subiu, comparando teus melhores exercícios pra cada músculo.", style = Type.Small)
+            Text("O percentual mostra a variação de força nos melhores exercícios de cada grupo muscular.", style = Type.Small)
         }
     }
 }

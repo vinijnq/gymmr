@@ -41,14 +41,14 @@ data class Making(val month: String? = null, val weeks: List<MadeWeek> = emptyLi
 
 /** Why there is no plan, in words for the person. */
 enum class Trouble(val text: String) {
-    Offline("Não consegui falar com o servidor. Vê a internet e tenta de novo."),
+    Offline("Sem conexão com o servidor. Verifique a internet e tente novamente."),
     OldServer("O servidor ainda não sabe montar treino. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra montar o treino."),
-    Quota("Por hoje já montei planos demais. Amanhã a gente faz outro."),
-    AiQuota("${Silence.Day.text} Teu treino de agora continua igual."),
+    Quota("Limite diário de planos atingido. Tente novamente amanhã."),
+    AiQuota("${Silence.Day.text} O treino atual continua disponível."),
     Busy("${Silence.Busy.text} Depois toca em tentar de novo, que eu sigo de onde parei."),
     Gym("Falta registrar a academia, com pelo menos um aparelho."),
-    Doctor("Antes de montar, um médico precisa te liberar."),
+    Doctor("É preciso ter liberação médica antes de montar o treino."),
     Failed("A IA se enrolou montando o plano. Tenta de novo."),
 }
 
