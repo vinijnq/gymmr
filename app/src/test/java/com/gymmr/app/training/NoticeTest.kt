@@ -1,0 +1,147 @@
+package com.gymmr.app.training
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.View.MeasureSpec
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.gymmr.app.R
+import com.gymmr.app.notify.Notices
+import com.gymmr.app.ui.Scene
+import kotlin.math.roundToInt
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** What the notification of a workout looks like, inside the frame that Android itself puts around it. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "pt-rBR-w411dp-h891dp-420dpi")
+class NoticeTest {
+    private val activity by lazy { Robolectric.buildActivity(ComponentActivity::class.java).setup().get() }
+    private val catalog by lazy { Catalog.of(activity) }
+    private val now = 1_773_230_400_000L
+
+    @Before
+    fun setUp() { Underway.clock = { now } }
+
+    @After
+    fun tearDown() { Underway.clock = System::currentTimeMillis }
+
+    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).roundToInt()
+
+    /** A workout with some of its sets done, resting or not. */
+    private fun at(workout: Int, sets: Int, resting: Boolean = false): Session {
+        var session = Sample.session(workout = workout, now = now)
+        repeat(sets) { session = session.complete(session.current!!.kg, session.current!!.reps, Feel.Good, now - 32_000) }
+        return if (resting) session else session.skipRest()
+    }
+
+    private fun scene(session: Session) = session.scene(Sample.book(), catalog) ?: Scene.Sunset
+
+    private fun notice(session: Session, ring: Boolean = false): Notification {
+        val art = NoticeArt(activity, scene(session), session.sun)
+        val board = session.board(catalog, now)
+        val press = PendingIntent.getActivity(activity, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val (title, body) = session.call(catalog)
+        return Notification.Builder(activity, Notices.WORKOUT).setSmallIcon(R.drawable.ic_mark).setShowWhen(false)
+            .setCustomContentView(art.small(if (ring) board.copy(title = title, brief = body) else board))
+            .setCustomBigContentView(art.big(board, if (ring) emptyMap() else board.moves.associateWith { press }))
+            .apply { if (!ring) setColorized(true).setColor(art.ground) }
+            .build().apply { if (!ring) flags = flags or Notification.FLAG_FOREGROUND_SERVICE }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun framed(notice: Notification, open: Boolean): View {
+        val system = Notification.Builder.recoverBuilder(activity, notice)
+        val card = FrameLayout(activity).apply {
+            val dark = resources.configuration.isNightModeActive
+            background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(if (dark) 0xFF26252B.toInt() else 0xFFF4F1F8.toInt()) }
+            clipToOutline = true
+        }
+        card.addView((if (open) system.createBigContentView() else system.createContentView()).apply(activity, card))
+        return card
+    }
+
+    private fun snap(name: String, vararg notices: View) {
+        val wall = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7B93A8.toInt(), 0xFFB9B4A6.toInt()))
+            setPadding(dp(12), dp(14), dp(12), dp(4))
+        }
+        notices.forEach { wall.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }) }
+        activity.setContentView(wall, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        wall.captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    private val everyState by lazy {
+        val pull = at(1, 3)
+        val ride = pull.first(pull.find("stationary-bike")!!)
+        listOf(at(0, 1), at(0, 1, resting = true), at(2, 5, resting = true), at(1, 6), ride, ride.start(now - 60_000), ride.start(now - 3_600_000), at(2, 15))
+    }
+
+    private fun height(view: View, width: Int): Float {
+        view.measure(MeasureSpec.makeMeasureSpec(dp(width), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        return view.measuredHeight / activity.resources.displayMetrics.density
+    }
+
+    /** More than this and some phones cut the buttons off. */
+    private fun fits(width: Int) = everyState.forEach { session ->
+        val notice = notice(session)
+        val state = session.board(catalog, now).text
+        val closed = height(notice.contentView.apply(activity, FrameLayout(activity)), width)
+        val open = height(notice.bigContentView.apply(activity, FrameLayout(activity)), width)
+        assertTrue("$closed dp closed: $state", closed <= 49f)
+        assertTrue("$open dp open: $state", open <= 253f)
+    }
+
+    @Test
+    fun closed() = snap("notice-closed", *listOf(at(0, 1), at(0, 1, resting = true), at(1, 6, resting = true), at(2, 9)).map { framed(notice(it), open = false) }.toTypedArray())
+
+    @Test
+    fun open() {
+        fits(width = 311)
+        snap("notice-open", framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun atNight() = snap("notice-night", framed(notice(at(1, 6, resting = true)), open = true), framed(notice(at(2, 9)), open = true), framed(notice(at(1, 6)), open = false))
+
+    @Test
+    fun cardioAndTheEnd() = snap("notice-cardio", *listOf(4, 5, 7).map { framed(notice(everyState[it]), open = true) }.toTypedArray())
+
+    /** The end of a rest is no service, so Android keeps its own color around it. */
+    @Test
+    fun restOver() = snap("notice-rest-over", framed(notice(at(0, 1), ring = true), open = false), framed(notice(at(0, 1), ring = true), open = true))
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun smallScreenAndLargeText() {
+        fits(width = 220)
+        snap("large-text-notice", framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
+    }
+
+    /** Whoever does not see the arrow hears what it is for, and every button is big enough for a thumb. */
+    @Test
+    fun buttonsAreButtons() {
+        val row = notice(at(0, 1, resting = true)).bigContentView.apply(activity, FrameLayout(activity))
+            .also { height(it, 311) }.findViewById<LinearLayout>(R.id.notice_buttons)
+        val all = (0 until row.childCount).map(row::getChildAt)
+        assertEquals(listOf("Já descansei", "+30 s", "Desfazer"), all.map { (it as? Button)?.text ?: it.contentDescription })
+        all.forEach { assertTrue(it.isClickable && it.measuredHeight >= dp(48) && it.measuredWidth >= dp(48)) }
+    }
+}

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.RemoteViews
 import com.gymmr.app.MainActivity
 import com.gymmr.app.R
 
@@ -68,14 +69,16 @@ object Notices {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Says that the rest is over to somebody who is not looking at the workout. */
-    fun ring(context: Context, title: String, body: String) {
+    /** Says that the rest is over to somebody who is not looking at the workout. [small] and [big] are how it looks. */
+    fun ring(context: Context, title: String, body: String, small: RemoteViews, big: RemoteViews) {
         createChannels(context)
         val notification = Notification.Builder(context, REST)
             .setSmallIcon(R.drawable.ic_mark)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(open(context))
+            .setCustomContentView(small)
+            .setCustomBigContentView(big)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)

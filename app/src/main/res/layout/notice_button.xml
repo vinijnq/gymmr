@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notice_press"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/notice_button"
+    android:ellipsize="end"
+    android:fontFamily="sans-serif-medium"
+    android:gravity="center"
+    android:maxLines="1"
+    android:minWidth="0dp"
+    android:minHeight="0dp"
+    android:paddingHorizontal="6dp"
+    android:paddingVertical="0dp"
+    android:stateListAnimator="@null"
+    android:textAllCaps="false"
+    android:textColor="#F7F7F7" />

@@ -9,6 +9,7 @@ import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.notify.Notices
+import com.gymmr.app.ui.Scene
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,9 @@ class Underway private constructor(context: Context, private val store: AthleteS
 
     /** Null once it was put away. */
     val session: Session? get() = store.going.session?.takeIf { it.id == id }
+
+    /** What the workout is painted with, on the lock screen as in the app. */
+    val scene: Scene get() = session?.scene(store.book, coach.catalog) ?: Scene.Sunset
 
     /** Whether the person has the workout in front of them. Then a buzz is enough, and otherwise it takes a notification. */
     var seen = false
@@ -91,7 +95,9 @@ class Underway private constructor(context: Context, private val store: AthleteS
             return
         }
         val (title, body) = session.call(coach.catalog)
-        Notices.ring(app, title, body)
+        val board = session.board(coach.catalog, clock()).copy(brief = body, kicker = title, moves = emptyList())
+        val art = NoticeArt(app, scene, session.sun)
+        Notices.ring(app, title, body, art.small(board.copy(title = title)), art.big(board))
         // The voice comes after the sound, and not on top of it.
         delay(RING_MILLIS)
     }
