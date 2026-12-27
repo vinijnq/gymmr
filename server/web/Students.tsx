@@ -57,8 +57,8 @@ export function Students({ header }: { header: ReactNode }) {
             <h1>Cada treino, um pouco mais de carga</h1>
             <p>O gymmr monta teu treino e tua dieta, e te diz a hora de subir o peso.</p>
             <div className="act">
-              <a className="button" href="/entrar">
-                Entrar com o Google
+              <a className="button" href="/cadastro">
+                Criar conta
               </a>
               <p>R$ 19,90 por mês, pra Android. Nada é cobrado por enquanto.</p>
             </div>
@@ -117,8 +117,8 @@ export function Students({ header }: { header: ReactNode }) {
               por mês
               <span>Nada é cobrado por enquanto.</span>
             </p>
-            <a className="button" href="/entrar">
-              Entrar com o Google
+            <a className="button" href="/cadastro">
+              Criar conta
             </a>
           </div>
         </section>
@@ -178,7 +178,7 @@ function Owners() {
 const questions = [
   [
     "Como eu começo?",
-    "Entra com a tua conta Google. Ela vale no site e no app. No app tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês. No site tu vê os treinos e a evolução.",
+    "Cria tua conta aqui no site, com o Google, e escolhe o plano. Depois entra no app com a mesma conta: tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês.",
   ],
   ["Quando começa a cobrar?", "Ainda não tem data, e não existe pagamento no app. O preço vai ser R$ 19,90 por mês."],
   ["Funciona em iPhone?", "Ainda não. É pra Android 8 ou mais novo."],
@@ -194,5 +194,5 @@ const questions = [
     "O que vai pra IA?",
     "O que tu conta, fala ou fotografa pra ela passa por empresas de fora, e algumas podem guardar ou usar isso pra treinar os modelos delas. Teus dados tu apaga no próprio app.",
   ],
-  ["Minha academia já tem o gymmr. Muda algo?", "Entra com o mesmo e-mail que ela cadastrou."],
+  ["Minha academia já tem o gymmr. Muda algo?", "Entra com o mesmo e-mail que ela cadastrou, e tu não precisa escolher plano."],
 ] as const;

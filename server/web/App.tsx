@@ -106,9 +106,12 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
           {page === "index" ? "Para academias" : "Monte sua sala"}
         </a>
       )}
+      <a className="sign-in" href="/entrar">
+        Entrar
+      </a>
       {page === "index" ? (
-        <a className="button small" href="/entrar">
-          Entrar
+        <a className="button small" href="/cadastro">
+          Criar conta
         </a>
       ) : (
         <button className="button small" onClick={ask}>

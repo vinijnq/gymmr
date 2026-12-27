@@ -140,8 +140,16 @@ nav a:hover,
 nav a[aria-current] {
   color: var(--ink);
 }
-.top .button {
+.sign-in {
   margin-left: auto;
+  padding-block: 0.6em;
+  font-size: 0.95rem;
+  font-weight: 540;
+  text-decoration: none;
+}
+.sign-in:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.28em;
 }
 .button {
   display: inline-block;
@@ -201,6 +209,19 @@ a.tour {
     align-items: center;
     min-height: 44px;
     margin-left: auto;
+  }
+  .tour + .sign-in {
+    margin-left: 0;
+  }
+}
+@media (max-width: 359px) {
+  .top {
+    gap: 0.7rem;
+  }
+  .top .tour,
+  .sign-in {
+    font-size: 0.85rem;
+    white-space: nowrap;
   }
 }
 
