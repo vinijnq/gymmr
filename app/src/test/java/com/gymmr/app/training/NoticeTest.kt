@@ -3,6 +3,7 @@ package com.gymmr.app.training
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.View.MeasureSpec
@@ -10,6 +11,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.R
 import com.gymmr.app.notify.Notices
@@ -107,25 +109,25 @@ class NoticeTest {
         assertTrue("$open dp open: $state", open <= 253f)
     }
 
-    @Test
-    fun closed() = snap("notice-closed", *listOf(at(0, 1), at(0, 1, resting = true), at(1, 6, resting = true), at(2, 9)).map { framed(notice(it), open = false) }.toTypedArray())
+    private fun closed(name: String) = snap(name, *listOf(at(0, 1), at(0, 1, resting = true), at(1, 6, resting = true), at(2, 9)).map { framed(notice(it), open = false) }.toTypedArray())
+    private fun open(name: String) = snap(name, framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
+    private fun places(name: String) = snap(name, framed(notice(at(1, 6, resting = true)), open = true), framed(notice(at(2, 9)), open = true))
+    private fun ending(name: String) = snap(name, *listOf(4, 5, 7).map { framed(notice(everyState[it]), open = true) }.toTypedArray())
+
+    /** The end of a rest is no service, so Android keeps its own color around it. */
+    private fun ringing(name: String) = notice(at(0, 1), ring = true).let { snap(name, framed(it, open = false), framed(it, open = true)) }
 
     @Test
-    fun open() {
-        fits(width = 311)
-        snap("notice-open", framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
+    fun inTheLight() {
+        fits(width = 319)
+        open("notice-open"); closed("notice-closed"); places("notice-places"); ringing("notice-rest-over")
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun atNight() = snap("notice-night", framed(notice(at(1, 6, resting = true)), open = true), framed(notice(at(2, 9)), open = true), framed(notice(at(1, 6)), open = false))
-
-    @Test
-    fun cardioAndTheEnd() = snap("notice-cardio", *listOf(4, 5, 7).map { framed(notice(everyState[it]), open = true) }.toTypedArray())
-
-    /** The end of a rest is no service, so Android keeps its own color around it. */
-    @Test
-    fun restOver() = snap("notice-rest-over", framed(notice(at(0, 1), ring = true), open = false), framed(notice(at(0, 1), ring = true), open = true))
+    fun inTheDark() {
+        open("notice-open-dark"); closed("notice-closed-dark"); places("notice-places-dark"); ringing("notice-rest-over-dark"); ending("notice-cardio-dark")
+    }
 
     @Test
     @Config(qualifiers = "pt-rBR-w320dp-h960dp-320dpi", fontScale = 1.5f)
@@ -133,6 +135,34 @@ class NoticeTest {
         fits(width = 220)
         snap("large-text-notice", framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
     }
+
+    /** Android's own margins are not the same on both sides. */
+    @Test
+    fun itIsInTheMiddle() {
+        val card = framed(notice(at(0, 1, resting = true)), open = true) as FrameLayout
+        height(card, 387)
+        card.layout(0, 0, card.measuredWidth, card.measuredHeight)
+        listOf(R.id.notice_scene, R.id.notice_buttons).forEach { id ->
+            val view = card.findViewById<View>(id)
+            val at = Rect(0, 0, view.width, view.height).also { card.offsetDescendantRectToMyCoords(view, it) }
+            assertEquals(at.left.toFloat(), (card.width - at.right).toFloat(), 1f)
+        }
+    }
+
+    private fun readable() = Scene.entries.forEach { scene ->
+        val art = NoticeArt(activity, scene, 0f)
+        assertTrue("$scene accent", NoticeArt.contrast(art.accent, art.ground) >= 4.5f)
+        assertTrue("$scene text", NoticeArt.contrast(activity.getColor(R.color.notice_text), art.ground) >= 7f)
+        val soft = ColorUtils.compositeColors(activity.getColor(R.color.notice_soft), art.ground)
+        assertTrue("$scene soft text", NoticeArt.contrast(soft, art.ground) >= 4.5f)
+    }
+
+    @Test
+    fun everyColorCanBeReadInTheLight() = readable()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun everyColorCanBeReadInTheDark() = readable()
 
     /** Whoever does not see the arrow hears what it is for, and every button is big enough for a thumb. */
     @Test

@@ -20,6 +20,7 @@ import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Voice
 import com.gymmr.app.notify.Notices
+import com.gymmr.app.ui.Scene
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.awaitCancellation
 import org.junit.After
@@ -218,6 +219,17 @@ class WorkoutServiceTest {
         assertEquals("Deu o tempo. Toca como foi.", shown!!.text)
         press(button("Na medida"))
         assertEquals(9, now.blocks.first { it.id == "stationary-bike" }.done.single().reps)
+    }
+
+    @Test
+    fun itGoesDarkWithThePhone() {
+        withVoice()
+        begin()
+        val light = shown!!.color
+        RuntimeEnvironment.setQualifiers("+night")
+        service.onConfigurationChanged(service.resources.configuration)
+        assertEquals(Scene.Dusk.front.toInt(), shown!!.color)
+        assertFalse(light == shown!!.color)
     }
 
     /** Android closed the app and started the service again by itself, with nothing but what was saved. */

@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.PowerManager
@@ -139,6 +140,13 @@ class WorkoutService : Service() {
     private fun press(move: Move, sets: Int): PendingIntent = PendingIntent.getForegroundService(
         this, 0, Intent(this, WorkoutService::class.java).setData("gymmr://${move.name}/$sets".toUri()), PendingIntent.FLAG_IMMUTABLE,
     )
+
+    /** From light to dark in the middle of a workout, or to bigger letters. */
+    override fun onConfigurationChanged(config: Configuration) {
+        val underway = following ?: return
+        val session = underway.session?.takeUnless { it.stopped } ?: return
+        if (up) show(session.board(underway.coach.catalog, Underway.clock()), session, underway.scene)
+    }
 
     private fun leave() {
         up = false
