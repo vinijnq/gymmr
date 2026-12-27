@@ -53,12 +53,22 @@ O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em
 
 ## Notificações
 
+### Atualizações do Android
+
+Ao publicar uma versão assinada na branch `main`, o workflow do app anexa o APK e o arquivo `version.txt` à mesma release pública do GitHub. O arquivo contém o `versionCode` do APK, hoje igual a `github.run_number`. Mantenha esse número crescente. Não é necessário publicar uma versão do servidor.
+
+O app de produção verifica o número ao voltar ao primeiro plano e em uma tarefa diária do Android, quando houver rede. A consulta não envia dados da conta. Uma resposta válida fica em cache por 12 horas. Se a consulta falhar, a próxima tentativa pode ocorrer após 15 minutos. O app continua funcionando offline.
+
+Uma versão mais nova gera um aviso no canal **Atualizações do app**. Sem permissão de notificações, aparece uma faixa dispensável no app. Dispensar o aviso silencia aquela versão. O botão abre o APK oficial da release mais recente no navegador e a instalação é manual. Versões de depuração não consultam releases. Quem usa uma versão anterior à inclusão do aviso precisa instalar uma versão com esse recurso uma vez para receber os próximos alertas.
+
+### Lembretes e mensagens
+
 **Lembrete de treino:** fica na aba Treino. É o próprio celular que agenda, sem servidor. Começa com os dias e o horário do cadastro.
 
 **Push:** pelo Firebase Cloud Messaging. Precisa de três coisas:
 
 1. No [console do Firebase](https://console.firebase.google.com), adiciona o Firebase ao projeto `gymmr` e registra um app Android `com.gymmr.app`. O `google-services.json` vai no secret `GOOGLE_SERVICES_JSON` do GitHub (ou em `app/`, que não vai pro git).
-2. Em Configurações do projeto, Contas de serviço, gera uma chave. No servidor, `FCM_SERVICE_ACCOUNT` é o arquivo em base64 e `PUSH_SECRET` é um segredo teu (`openssl rand -hex 32`).
+2. Em Configurações do projeto, Contas de serviço, gera uma chave. No servidor, `FCM_SERVICE_ACCOUNT` é o arquivo em base64 e `PUSH_SECRET` é um segredo privado (`openssl rand -hex 32`).
 3. Pra mandar:
 
 ```
@@ -144,7 +154,7 @@ cp .env.example .env    # preenche as chaves da Agnes e do OpenRouter, o segredo
 docker compose up
 ```
 
-Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclui a tua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin, e entra no app sem criar conta. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclua sua conta Google em `ALLOWED_EMAILS`. Quem está ali é admin, e entra no app sem criar conta. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
@@ -262,7 +272,7 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 ### Evolução
 
-"Tua evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
+"Evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
 
 ### Dados no servidor
 

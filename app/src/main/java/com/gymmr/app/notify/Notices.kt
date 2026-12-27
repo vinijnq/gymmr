@@ -15,6 +15,7 @@ import com.gymmr.app.R
 
 object Notices {
     const val TRAINING = "training"
+    const val UPDATES = "updates"
     const val WEIGHT = "weight"
 
     /** Stays for as long as a workout goes on, see [com.gymmr.app.training.WorkoutService]. */
@@ -34,6 +35,7 @@ object Notices {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(TRAINING, "Lembrete de treino", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(UPDATES, "Atualizações do app", NotificationManager.IMPORTANCE_LOW),
                 NotificationChannel(WEIGHT, "Lembrete de se pesar", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(PUSH, "Avisos", NotificationManager.IMPORTANCE_DEFAULT),
                 // Changes with every set, so it makes no sound, but it still belongs among what matters on a locked phone.

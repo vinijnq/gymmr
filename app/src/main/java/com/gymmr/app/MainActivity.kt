@@ -58,6 +58,8 @@ import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.Notices
 import com.gymmr.app.notify.Push
 import com.gymmr.app.notify.Reminders
+import com.gymmr.app.notify.UpdateNotice
+import com.gymmr.app.notify.Updates
 import com.gymmr.app.onboarding.ChangedNotice
 import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
@@ -95,7 +97,11 @@ class MainActivity : ComponentActivity() {
         val session = SessionStore(this)
         Notices.createChannels(this)
         Reminders.scheduleAll(this)
-        setContent { GymmrApp(session) }
+        if (!BuildConfig.DEBUG) Updates.schedule(this)
+        setContent {
+            if (BuildConfig.DEBUG) GymmrApp(session)
+            else UpdateNotice { GymmrApp(session) }
+        }
     }
 }
 
