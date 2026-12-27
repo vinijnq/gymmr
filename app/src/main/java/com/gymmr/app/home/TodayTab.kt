@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -59,12 +60,13 @@ import com.gymmr.app.ui.ButtonShape
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
-import com.gymmr.app.ui.LivingScene
 import com.gymmr.app.ui.Icon
 import com.gymmr.app.ui.Icons
+import com.gymmr.app.ui.LivingScene
 import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
+import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
@@ -100,7 +102,8 @@ fun TodayTab(
     val sets = going?.let { it.doneSets / it.totalSets.toFloat() } ?: if (log != null) 1f else 0f
     val scroll = rememberScrollState()
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val landscape = (maxHeight * 0.30f / LocalDensity.current.fontScale).coerceIn(132.dp, 260.dp)
         Column(Modifier.verticalScroll(scroll)) {
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box {
@@ -108,7 +111,7 @@ fun TodayTab(
                 LivingScene(
                     scene,
                     if (log != null) Actor.Dog else Actor.Athlete,
-                    Modifier.fillMaxWidth().height(276.dp + statusBar),
+                    Modifier.fillMaxWidth().height(landscape + statusBar),
                     sun = { sets },
                     ceiling = statusBar + 60.dp,
                 )
@@ -117,7 +120,7 @@ fun TodayTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) { AccountBar(account, onSignOut, onErase, onVoice) }
             }
-            Column(Modifier.align(Alignment.CenterHorizontally).column()) {
+            Column(Modifier.align(Alignment.CenterHorizontally).column().padding(top = 8.dp)) {
                 TodayBlock(today, workout, log, going, catalog, scene.accent, onTrain, onMake)
             }
             Column(
@@ -173,15 +176,15 @@ private fun TodayBlock(today: Today, workout: Workout, log: Log?, going: Session
         }
         return
     }
+    if (log == null) {
+        Button(if (today.isToday(workout.day) || today.missed(workout)) "Começar treino" else "Fazer hoje mesmo", { onTrain(workout) }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.Section))
+    }
     CoachBlock(today, workout, log, catalog, accent)
     Spacer(Modifier.height(8.dp))
     workout.items.forEach { item ->
         catalog[item.id]?.let { ExerciseRow(it, item.sets, item.reps, item.kg, if (log != null) item.sets else 0, accent) }
         Divider()
-    }
-    if (log == null) {
-        Spacer(Modifier.height(20.dp))
-        Button(if (today.isToday(workout.day) || today.missed(workout)) "Começar treino" else "Fazer hoje mesmo", { onTrain(workout) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -191,16 +194,17 @@ private fun CoachBlock(today: Today, workout: Workout, log: Log?, catalog: Catal
     val up = workout.items.mapNotNull { item ->
         gain(today.book.best(item.id), item.kg)?.let { item to it }
     }.maxByOrNull { it.second }.takeIf { log == null }
-    val box = Modifier.fillMaxWidth().clip(CardShape).background(accent).semantics(mergeDescendants = true) {}.padding(16.dp, 14.dp)
+    val box = Modifier.fillMaxWidth().clip(CardShape).background(accent).semantics(mergeDescendants = true) {}.padding(Space.CardInset)
     val number = @Composable { if (up != null) Text("+${kilos(up.second)}", style = Type.Title.copy(color = Colors.Black, fontSize = Type.Title.fontSize * 1.25f)) }
     val words = @Composable {
-        val strong = Type.Small.copy(color = Colors.Black, fontWeight = Type.Strong.fontWeight)
+        val strong = Type.Strong.copy(color = Colors.Black)
         Text(if (up != null) "${catalog[up.first.id]?.name} vai pra ${kilos(up.first.kg)}" else today.week.focus, style = strong)
+        Spacer(Modifier.height(4.dp))
         Text(up?.first?.why ?: workout.why, style = Type.Small.copy(color = Colors.Black))
     }
     // Side by side, large text would break in the middle of a word.
     if (LocalDensity.current.fontScale > 1.3f) {
-        Column(box) { number(); words() }
+        Column(box, Arrangement.spacedBy(8.dp)) { number(); words() }
     } else {
         Row(box, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { number(); Column(Modifier.weight(1f)) { words() } }
     }
@@ -319,7 +323,7 @@ private val TileShape = RoundedCornerShape(10.dp)
 private fun ExerciseRow(exercise: Exercise, sets: Int, reps: Int, kg: Double, done: Int, accent: Color) {
     val spoken = if (exercise.cardio) "${exercise.name}, ${exercise.say(sets, reps, kg)}" else "${exercise.name}, $sets séries de ${exercise.count(reps)}, ${exercise.say(kg)}, $done feitas"
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumb(exercise, 58.dp)

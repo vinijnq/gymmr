@@ -70,9 +70,11 @@ fun SceneScreen(
             val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             // Without room for both, the answers win over the view.
             val spare = maxHeight / LocalDensity.current.fontScale
+            val compact = spare < 700.dp
+            val gap = if (compact) 8.dp else 12.dp
             val view = tall ?: if (spare < 520.dp) 84.dp else (maxHeight * 0.27f).coerceAtMost(260.dp)
             // What the landscape may shrink to, so that answers which nearly fit do not leave a little scroll behind.
-            val smallest = tall ?: minOf(view, 84.dp)
+            val smallest = tall ?: minOf(view, if (compact) 76.dp else 84.dp)
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 key(id) {
                     val scroll = rememberScrollState()
@@ -92,19 +94,19 @@ fun SceneScreen(
                                         )
                                     }
                                     Column(
-                                        Modifier.column().graphicsLayer {
+                                        Modifier.column().padding(top = if (compact) 0.dp else 8.dp).graphicsLayer {
                                             alpha = arrival.value
                                             translationY = (1 - arrival.value) * 28.dp.toPx()
                                         },
                                     ) {
                                         Text(title, Modifier.semantics { heading() }, Headline)
                                         if (subtitle != null) {
-                                            Spacer(Modifier.height(6.dp))
+                                            Spacer(Modifier.height(8.dp))
                                             Text(subtitle, style = Type.Muted)
                                         }
-                                        Spacer(Modifier.height(20.dp))
+                                        Spacer(Modifier.height(if (compact) 16.dp else Space.Section))
                                         content()
-                                        Spacer(Modifier.height(8.dp))
+                                        Spacer(Modifier.height(gap))
                                     }
                                 },
                             ) { (art, body), limits ->
@@ -122,11 +124,11 @@ fun SceneScreen(
                     }
                 }
                 if (footer != null) {
-                    Column(Modifier.align(Alignment.CenterHorizontally).column().padding(top = 8.dp, bottom = 16.dp), content = footer)
+                    Column(Modifier.align(Alignment.CenterHorizontally).column().padding(top = gap, bottom = 16.dp), content = footer)
                 }
             }
         }
     }
 }
 
-val Headline = Type.Display.copy(fontSize = 34.sp, lineHeight = 37.sp)
+val Headline = Type.Display.copy(fontSize = 34.sp, lineHeight = 39.sp)

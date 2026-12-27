@@ -240,7 +240,7 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
                     ExerciseScene(scene, exercise, Modifier.fillMaxSize(), sun = { sun }, ceiling = statusBar + 58.dp, pixel = pixel)
                     TopBar(coach, session, online, muted, Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp), onClose, onList = { onSheet(Sheet.List) })
                 }
-                Column(Modifier.column().padding(top = 4.dp, bottom = 12.dp).animateContentSize(tween(220))) {
+                Column(Modifier.column().padding(top = 8.dp, bottom = 16.dp).animateContentSize(tween(220))) {
                     Naming(exercise, block, resting = rest > 0, cue = !tight && coach.note == null && !typing, scene.accent)
                     if (!typing) {
                         Spacer(Modifier.height(14.dp))
@@ -307,13 +307,14 @@ private fun Naming(exercise: Exercise, block: Block, resting: Boolean, cue: Bool
 }
 
 private val Figures = Type.Display.copy(fontSize = 42.sp, lineHeight = 46.sp, textAlign = TextAlign.Center)
-private val PanelHeight = 136.dp
+private val PanelHeight
+    @Composable get() = 80.dp + 68.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
 @Composable
 private fun Working(session: Session, exercise: Exercise, block: Block, coach: SessionCoach) {
     val reps = session.repsNow ?: block.reps
     val few = if (exercise.timed) 5 else 1
-    Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(12.dp)) {
         if (exercise.load != Load.Body) {
             val step = exercise.load.step
             Dial(
@@ -341,7 +342,7 @@ private fun Moving(session: Session, exercise: Exercise, block: Block, coach: Se
     val since = session.since
     val left = rememberRest(since?.plus(minutes * 60_000L) ?: 0)
     if (since == null) {
-        Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(12.dp)) {
             Dial(
                 minutes.toString(), "minutos", "minutos",
                 onLess = { coach.session.current?.let { coach.adjust(it.kg, ((coach.session.repsNow ?: it.reps) - 1).coerceAtLeast(1)) } },
@@ -400,7 +401,7 @@ private fun Feeling(question: String, session: Session, coach: SessionCoach) {
 @Composable
 private fun SmallUndo(text: String, onClick: () -> Unit) {
     Row(
-        Modifier.pressable(onClick = onClick).defaultMinSize(minHeight = 36.dp).padding(horizontal = 8.dp),
+        Modifier.pressable(onClick = onClick).defaultMinSize(minHeight = 48.dp).padding(horizontal = 8.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
         Icon(Icons.Undo, color = Colors.Gray, size = 16.dp)
@@ -489,8 +490,8 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button("+30 s", coach::moreRest, Modifier.weight(1f).height(66.dp), outlined = true)
-        Button("Bora, já descansei", coach::skipRest, Modifier.weight(2.2f).height(66.dp))
+        Button("+30 s", coach::moreRest, Modifier.weight(1f).heightIn(min = 66.dp), outlined = true)
+        Button("Bora, já descansei", coach::skipRest, Modifier.weight(2.2f).heightIn(min = 66.dp))
     }
 }
 

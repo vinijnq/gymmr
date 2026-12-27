@@ -221,6 +221,7 @@ class ScreensTest {
         openHome(Sample.Day.minusDays(2))
         compose.onNodeWithText("Peito e tríceps").assertExists()
         compose.onNodeWithText("Supino reto com barra vai pra 62\u00A0kg").assertExists()
+        compose.onNodeWithText("Começar treino").assertIsDisplayed()
         snap("today")
         compose.onNodeWithText("acima de", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sobrando de 2.100").performScrollTo()
@@ -259,6 +260,7 @@ class ScreensTest {
         openHome()
         tap("Treino")
         compose.onNodeWithText("Base forte").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Semana 4").assertIsDisplayed()
         snap("training")
         compose.onNodeWithText("Costas e bíceps").performScrollTo().performClick()
         compose.onNodeWithText("Sobe 2\u00A0kg.").assertExists()
@@ -751,6 +753,7 @@ class ScreensTest {
     @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
     fun workoutOnASmallPhone() {
         openHome()
+        compose.onNodeWithText("Começar treino").assertIsDisplayed()
         snap("small-today")
     }
 

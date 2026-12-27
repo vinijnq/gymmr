@@ -183,7 +183,7 @@ private fun Lines(coach: Coach, modifier: Modifier) {
     val scroll = rememberScrollState()
     LaunchedEffect(conversation.lines.size, coach.saying, coach.thinking, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
     Column(modifier.fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.column().padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.column().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             conversation.lines.forEachIndexed { index, line ->
                 key(index) {
                     when (line.speaker) {
@@ -225,10 +225,10 @@ private fun Said(text: String, latest: Boolean, live: Boolean = false) {
 @Composable
 private fun Mine(line: Line) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        Box(Modifier.widthIn(max = 320.dp).background(Colors.Border, MineShape).padding(16.dp, 11.dp)) { Text(line.text) }
+        Box(Modifier.widthIn(max = 320.dp).background(Colors.Border, MineShape).padding(16.dp, 12.dp)) { Text(line.text) }
         val fields = line.learned.mapNotNull { Fields[it] }
         if (fields.isNotEmpty()) {
-            FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
+            FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp, Alignment.End)) {
                 fields.forEach { field ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Check, color = NightScene.accent, size = 14.dp)

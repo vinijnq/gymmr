@@ -71,7 +71,7 @@ fun HomeScreen(scene: Scene, food: @Composable () -> Unit, training: @Composable
 private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Divider()
-        Row(Modifier.widthIn(max = Space.MaxWidth).fillMaxWidth().padding(8.dp).selectableGroup()) {
+        Row(Modifier.widthIn(max = Space.MaxWidth).fillMaxWidth().padding(horizontal = Space.Margin, vertical = 8.dp).selectableGroup()) {
             Tab.entries.forEach { tab ->
                 val on = tab == selected
                 Box(
@@ -80,7 +80,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
                         .pressable(role = Role.Tab) { onSelect(tab) }
                         .semantics { this.selected = on }
                         .background(if (on) Colors.Border else Color.Transparent)
-                        .defaultMinSize(minHeight = 48.dp),
+                        .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(tab.label, style = Type.Strong.copy(color = if (on) Colors.White else Colors.Gray))

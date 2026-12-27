@@ -2,7 +2,7 @@ package com.gymmr.app.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -88,8 +89,15 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
                 Spacer(Modifier.height(4.dp))
                 Text(month.why, style = Type.Muted)
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                month.weeks.forEach { one -> Chip("Semana ${one.number}", { number = one.number }, selected = one.number == week.number, accent = Scene.Sunset.accent) }
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                Text("Semana", Modifier.align(Alignment.CenterVertically).padding(end = 4.dp), Type.Muted)
+                month.weeks.forEach { one ->
+                    Chip(
+                        one.number.toString(), { number = one.number },
+                        Modifier.semantics { contentDescription = "Semana ${one.number}" },
+                        selected = one.number == week.number, accent = Scene.Sunset.accent,
+                    )
+                }
             }
             WeekWords(week)
             repeat(7) { day ->
@@ -119,8 +127,8 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
 /** What this week is for, and what the coach changed after reading the one before. */
 @Composable
 private fun WeekWords(week: Week) {
-    Column(Modifier.fillMaxWidth().background(Scene.Sunset.accent, CardShape).padding(16.dp, 14.dp)) {
-        Text(week.focus, style = Type.Small.copy(color = Colors.Black, fontWeight = Type.Strong.fontWeight))
+    Column(Modifier.fillMaxWidth().background(Scene.Sunset.accent, CardShape).padding(Space.CardInset), Arrangement.spacedBy(4.dp)) {
+        Text(week.focus, style = Type.Strong.copy(color = Colors.Black))
         week.note?.let { Text(it, style = Type.Small.copy(color = Colors.Black)) }
     }
 }
@@ -136,8 +144,8 @@ private fun RestDay(day: String) {
 private fun DaySummary(scene: Scene, actor: Actor, day: String, title: String, details: String) {
     Row(Modifier.height(IntrinsicSize.Min)) {
         // Held still halfway through a rep: a whole week moving at once would be a lot.
-        PixelScene(scene, Modifier.width(118.dp).fillMaxHeight(), actor = actor, pose = { 0.8f }, pixel = 1.5.dp, animated = false)
-        Column(Modifier.weight(1f).padding(20.dp)) {
+        PixelScene(scene, Modifier.fillMaxWidth(0.30f).fillMaxHeight(), actor = actor, pose = { 0.8f }, pixel = 1.5.dp, animated = false)
+        Column(Modifier.weight(1f).padding(Space.CardInset)) {
             Text(day, style = Type.Small)
             Text(title, style = Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.15f))
             Spacer(Modifier.height(8.dp))
@@ -157,9 +165,9 @@ private fun TrainingDay(day: String, workout: Workout, catalog: Catalog, open: B
         AnimatedVisibility(open) {
             Column {
                 Divider()
-                Text(workout.why, Modifier.padding(20.dp, 14.dp, 20.dp, 6.dp), Type.Small)
+                Text(workout.why, Modifier.padding(Space.CardInset, Space.RowInset, Space.CardInset, 6.dp), Type.Small)
                 workout.items.forEach { PlannedRow(it, catalog) }
-                if (onTrain != null) TextButton("Fazer esse agora", onTrain, Modifier.padding(horizontal = 4.dp), color = scene.accent)
+                if (onTrain != null) TextButton("Fazer esse agora", onTrain, Modifier, color = scene.accent)
             }
         }
     }
@@ -169,7 +177,7 @@ private fun TrainingDay(day: String, workout: Workout, catalog: Catalog, open: B
 @Composable
 private fun PlannedRow(item: Item, catalog: Catalog) {
     val exercise = catalog[item.id] ?: return
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(20.dp, 9.dp), Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(Space.CardInset, 10.dp), Arrangement.spacedBy(14.dp)) {
         Thumb(exercise, 58.dp)
         Column(Modifier.weight(1f)) {
             Text(exercise.name, style = Type.Strong)
@@ -188,7 +196,7 @@ private fun ReviewCard(month: Month, profile: Profile) {
     val of = trained.associateBy { it.muscle }
     val best = trained.maxOfOrNull { it.strength ?: 0.0 }?.coerceAtLeast(1.0) ?: 1.0
     Card(color = Color(Scene.Valley.front)) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Space.CardInset)) {
             Text("O que evoluiu no mês ${month.number}", Modifier.semantics { heading() }, Type.Title)
             Text("${review.done} de ${review.planned} treinos feitos", style = Type.Small)
             Spacer(Modifier.height(10.dp))

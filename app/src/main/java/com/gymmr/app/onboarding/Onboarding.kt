@@ -56,6 +56,7 @@ import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.Ruler
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.SceneScreen
+import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
@@ -181,10 +182,11 @@ private fun GoalStep(store: AthleteStore, firstName: String, onNext: () -> Unit)
                         .semantics(mergeDescendants = true) { selected = place >= 0 }
                         .background(if (place == 0) Stage.Goal.scene.accent else Colors.Card)
                         .border(1.dp, if (place == 1) Stage.Goal.scene.accent else Colors.Border, CardShape)
-                        .padding(18.dp, 14.dp),
+                        .padding(Space.CardInset, Space.RowInset),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                         Text(goal.label, style = Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.12f, color = if (place == 0) Colors.Black else Colors.White))
                         Text(goal.means, style = Type.Small.copy(color = if (place == 0) Colors.Black else Colors.Gray))
                     }
@@ -216,7 +218,7 @@ private fun YouStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Un
             onNext()
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             OneOf(Sex.entries, { if (it == Sex.Unsaid) "Não dizer" else it.label }, sex, accent) { sex = it }
             rulers.forEach { (field, kind, value) ->
                 Ruler(field.label, kind, value.doubleValue, accent, { value.doubleValue = it }, compact = true)
@@ -239,7 +241,7 @@ internal fun <T> OneOf(options: List<T>, label: (T) -> String, picked: T?, accen
                     .background(if (on) accent else Colors.Card)
                     .border(1.dp, if (on) Color.Transparent else Colors.Border, CircleShape)
                     .defaultMinSize(minHeight = 48.dp)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 Alignment.Center,
             ) {
                 FitText(label(option), Type.Strong.copy(color = if (on) Colors.Black else Colors.White, textAlign = TextAlign.Center))

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -60,6 +61,7 @@ import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
+import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
@@ -111,14 +113,15 @@ private fun Valley(sun: Float, footer: (@Composable ColumnScope.() -> Unit)?, ta
     val height by animateFloatAsState(sun, tween(700), label = "sun")
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+            val landscape = (maxHeight * 0.28f).coerceIn(100.dp, tall)
             Column(Modifier.verticalScroll(scroll)) {
-                PixelScene(FoodScene, Modifier.fillMaxWidth().height(tall), sun = { height }, ceiling = 48.dp)
-                Column(Modifier.align(Alignment.CenterHorizontally).column().padding(bottom = 24.dp), content = content)
+                PixelScene(FoodScene, Modifier.fillMaxWidth().height(landscape), sun = { height }, ceiling = 48.dp)
+                Column(Modifier.align(Alignment.CenterHorizontally).column().padding(top = 12.dp, bottom = Space.Section), content = content)
             }
             StatusBarScrim { scroll.value }
         }
-        if (footer != null) Column(Modifier.column().padding(vertical = 10.dp), content = footer)
+        if (footer != null) Column(Modifier.column().padding(vertical = 12.dp), content = footer)
     }
 }
 
@@ -251,10 +254,10 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
     Card {
         plate.meals.forEach { meal ->
             Row(
-                Modifier.fillMaxWidth().pressable(label = "Corrigir") { onOpen(meal) }.semantics(mergeDescendants = true) {}.padding(18.dp, 13.dp),
+                Modifier.fillMaxWidth().pressable(label = "Corrigir") { onOpen(meal) }.semantics(mergeDescendants = true) {}.padding(Space.CardInset, Space.RowInset),
                 Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(meal.name.replaceFirstChar(Char::uppercase), style = Type.Strong)
                     Text(meal.items.joinToString(", ") { it.name }, style = Type.Small)
                 }
@@ -264,11 +267,11 @@ private fun Meals(plate: Plate, onOpen: (Meal) -> Unit, onClose: (Boolean) -> Un
         }
         Row(
             Modifier.fillMaxWidth().pressable(label = if (full) "Desmarcar" else "Marcar", role = Role.Checkbox) { onClose(!full) }
-                .semantics(mergeDescendants = true) { toggleableState = if (full) ToggleableState.On else ToggleableState.Off }.padding(18.dp, 13.dp),
+                .semantics(mergeDescendants = true) { toggleableState = if (full) ToggleableState.On else ToggleableState.Off }.padding(Space.CardInset, Space.RowInset),
             Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {
             Tick(full)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Text("Anotei tudo desse dia", style = Type.Strong)
                 Text("Só dia completo conta na hora de ajustar a dieta.", style = Type.Small)
             }
@@ -291,7 +294,7 @@ internal fun MenuCard(menu: List<MenuDay>, accent: Color, ate: (Int, Int) -> Boo
     var at by rememberSaveable { mutableIntStateOf(0) }
     val shown = at.coerceIn(menu.indices)
     Card {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(Space.CardInset)) {
             Text("Cardápio", Modifier.semantics { heading() }, Type.Title)
             if (menu.size > 1) {
                 Spacer(Modifier.height(12.dp))
@@ -302,7 +305,7 @@ internal fun MenuCard(menu: List<MenuDay>, accent: Color, ate: (Int, Int) -> Boo
         }
         menu[shown].meals.forEachIndexed { index, meal ->
             Divider()
-            Column(Modifier.padding(18.dp, 13.dp)) {
+            Column(Modifier.padding(Space.CardInset, Space.RowInset)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(listOf(meal.name.replaceFirstChar(Char::uppercase), meal.time).filter(String::isNotEmpty).joinToString(", "), Modifier.weight(1f), Type.Strong)
                     Text("${meal.total.kcal.formatted()} kcal", style = Type.Strong)
@@ -329,7 +332,7 @@ internal fun MenuCard(menu: List<MenuDay>, accent: Color, ate: (Int, Int) -> Boo
 private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions) {
     if (goals == null) {
         Card {
-            Column(Modifier.padding(18.dp)) {
+            Column(Modifier.padding(Space.CardInset)) {
                 Text("Tua dieta", Modifier.semantics { heading() }, Type.Title)
                 Text("Calorias, macros e um cardápio com comida que tu gosta, do teu objetivo e da tua rotina.", style = Type.Small)
                 Spacer(Modifier.height(14.dp))
@@ -340,9 +343,9 @@ private fun GoalsCard(goals: DietGoals?, today: LocalDate, actions: FoodActions)
     }
     val due = goals.reviewDue(today)
     Card {
-        Column(Modifier.padding(18.dp)) { GoalsText(goals) }
+        Column(Modifier.padding(Space.CardInset)) { GoalsText(goals) }
         Divider()
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(Space.CardInset)) {
             if (goals.review.isNotEmpty()) {
                 Text(if (due) "Já dá pra revisar com o que tu anotou." else "Próxima revisão ${LocalDate.parse(goals.review).named(today)}.", style = Type.Small)
                 Spacer(Modifier.height(12.dp))
@@ -435,7 +438,7 @@ fun FoodCard(store: AthleteStore, today: LocalDate, onFood: () -> Unit) {
     val off = store.off
     Card(Modifier.pressable(label = "Abrir dieta", shape = CardShape, onClick = onFood), Color(FoodScene.front)) {
         PixelScene(FoodScene, Modifier.fillMaxWidth().height(if (plate.goals != null && off == null) 150.dp else 96.dp), sun = { if (off != null) 0.5f else plate.fraction })
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Space.CardInset)) {
             when {
                 off != null -> {
                     Text("Ideia de comida", style = Type.Title)

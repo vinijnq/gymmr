@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 val ChipShape = RoundedCornerShape(24.dp)
@@ -39,7 +40,7 @@ fun Chip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selec
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.Strong.copy(color = if (selected) Colors.Black else if (quiet) Colors.Gray else Colors.White))
+        Text(text, style = Type.Strong.copy(textAlign = TextAlign.Center, color = if (selected) Colors.Black else if (quiet) Colors.Gray else Colors.White))
     }
 }
 
@@ -53,7 +54,7 @@ fun TextInput(
     keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
     action: ImeAction = ImeAction.Done,
-    padding: PaddingValues = PaddingValues(16.dp, 13.dp),
+    padding: PaddingValues = PaddingValues(18.dp, 14.dp),
     onDone: (() -> Unit)? = null,
 ) {
     BasicTextField(
@@ -67,7 +68,7 @@ fun TextInput(
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = keyboard, imeAction = action),
         keyboardActions = KeyboardActions { onDone?.invoke() },
         decorationBox = { field ->
-            Box(Modifier.defaultMinSize(minHeight = 50.dp).padding(padding), Alignment.CenterStart) {
+            Box(Modifier.defaultMinSize(minHeight = 52.dp).padding(padding), Alignment.CenterStart) {
                 if (value.isEmpty()) Text(hint, style = style.copy(color = Colors.Gray))
                 field()
             }
