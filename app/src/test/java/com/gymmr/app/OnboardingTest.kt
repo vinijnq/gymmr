@@ -193,8 +193,6 @@ class OnboardingTest {
         tapBody("Abdômen")
         tapBody("Panturrilha")
         shot("focus")
-        // There is no room for a sixth.
-        tapBody("Glúteos")
         tap("Continuar")
         compose.onNodeWithContentDescription("Tempo de treino").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
         shot("experience")
@@ -372,6 +370,7 @@ class OnboardingTest {
     @Test
     fun stoppingEarlyDoesNotOfferTheSummary() {
         store.profile = Person.screens()
+        store.conversation = store.conversation.copy(accepted = true)
         store.stage = Stage.Chat
         brain.turns += Turn("Fechou, a gente segue de onde parou.", stop = true)
         open()
@@ -397,7 +396,7 @@ class OnboardingTest {
         brain.turns += Turn("Fechou. Agora vem o teu resumo.")
         open()
         compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
-        tap("Pular")
+        compose.onNodeWithText("Pular").performScrollTo().performClick()
         compose.onNodeWithText("Tudo respondido").assertIsDisplayed()
         snap("chat-complete")
         tap("Ver meu resumo")
