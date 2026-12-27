@@ -1,3 +1,4 @@
+import { testAccount, testToken } from "./session";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +39,7 @@ beforeEach(() => {
 
 function setUp(lines: string[], changes: Record<string, string> = {}) {
   const config = readConfig({
-    DATA_FILE: ":memory:", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
+    DATA_FILE: ":memory:", ...testAccount, OPENROUTER_API_KEY: "voice-key",
     OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), LIVE_SPEECH_MODEL: "off", ...changes,
   });
   return { config, bank: new Bank(config, lines) };
@@ -49,7 +50,7 @@ async function open(setup: ReturnType<typeof setUp>) {
   servers.push(server);
   const post = (path: string, body: unknown, token = "") =>
     fetch(server.url.origin + path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
-  const { token } = (await (await post("/v1/session", { dev: true })).json()) as { token: string };
+  const token = await testToken();
   return {
     say: (body: unknown) => post("/v1/audio/speech", body, token),
     get: (path: string, bearer = token) => fetch(server.url.origin + path, { headers: { authorization: `Bearer ${bearer}` } }),

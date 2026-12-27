@@ -26,6 +26,11 @@ class SessionStore(context: Context) {
         get() = prefs.getString("serverToken", null)
         set(value) = prefs.edit { putString("serverToken", value) }
 
+    init {
+        // Remove sessions saved by older builds that allowed skipping Google sign-in.
+        if (account == Account("Teste", "teste@gymmr.app")) signOut()
+    }
+
     val seenLanding get() = prefs.getBoolean("seenLanding", false)
 
     fun markLandingSeen() = prefs.edit { putBoolean("seenLanding", true) }

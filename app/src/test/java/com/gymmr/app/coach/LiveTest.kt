@@ -9,15 +9,7 @@ import com.gymmr.app.training.Floor
 import com.gymmr.app.training.Outcome
 import com.gymmr.app.training.Sample
 import com.gymmr.app.training.Session
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -29,25 +21,19 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** A server that lets anybody in. */
-internal class DevDoor(override val url: String) : Door {
-    private val token by lazy {
-        val request = Request.Builder().url("$url/v1/session").post("""{"dev":true}""".toRequestBody()).build()
-        OkHttpClient().newCall(request).execute().use { Json.parseToJsonElement(it.body.string()).jsonObject.getValue("token").jsonPrimitive.content }
-    }
-
-    override suspend fun token() = withContext(Dispatchers.IO) { token }
+internal class LiveDoor(override val url: String) : Door {
+    override suspend fun token() = requireNotNull(System.getenv("GYMMR_SESSION_TOKEN"))
 }
 
-/** Against a server of ours with `DEV_LOGIN` on, which uses up its requests of the day. Only runs with `GYMMR_SERVER` set, like `http://127.0.0.1:8787`. */
+/** Uses the configured account's daily quota. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LiveTest {
     private val url = System.getenv("GYMMR_SERVER").orEmpty()
-    private val ai by lazy { AiApi(DevDoor(url)) }
+    private val ai by lazy { AiApi(LiveDoor(url)) }
 
     @Before
-    fun needsAServer() = assumeTrue(url.isNotEmpty())
+    fun needsAServer() = assumeTrue(url.isNotEmpty() && !System.getenv("GYMMR_SESSION_TOKEN").isNullOrBlank())
 
     @Test
     fun oneAnswerFillsInSeveralFields() = runBlocking {

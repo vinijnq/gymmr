@@ -54,6 +54,11 @@ android {
         }
     }
 
+    // CI installs the existing app signing key in the default Android keystore.
+    if (providers.gradleProperty("ciSigning").orNull == "true") {
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("debug")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

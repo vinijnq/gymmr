@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-const flag = z.enum(["true", "false"]).default("false").transform((value) => value === "true");
 const quota = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
 // Firebase's service account file, as it is or in base64 so that it fits on one line of an .env.
@@ -40,7 +39,6 @@ const Env = z.object({
   SPEECH_MODEL: z.string().default("fish-audio/s3-pro:free"),
   SESSION_SECRET: z.string().min(32, "use at least 32 characters, like `openssl rand -hex 32`"),
   GOOGLE_WEB_CLIENT_ID: z.string().default(""),
-  DEV_LOGIN: flag,
   // The only Google accounts let in, separated by commas. Empty lets no Google account in.
   ALLOWED_EMAILS: z
     .string()

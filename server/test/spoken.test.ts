@@ -1,3 +1,4 @@
+import { testAccount, testToken } from "./session";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,14 +62,14 @@ beforeEach(() => {
 
 async function open(lines: string[] = [], changes: Record<string, string> = {}) {
   const config = readConfig({
-    DATA_FILE: ":memory:", SESSION_SECRET: "x".repeat(32), DEV_LOGIN: "true", OPENROUTER_API_KEY: "voice-key",
+    DATA_FILE: ":memory:", ...testAccount, OPENROUTER_API_KEY: "voice-key",
     OPENROUTER_URL: openrouter.url.origin, BANK_FOLDER: mkdtempSync(join(tmpdir(), "voice-")), ...changes,
   });
   const clock = { now: 1_000_000 };
   const mouth = new Mouth(config, () => clock.now);
   const server = Bun.serve({ port: 0, fetch: createApp(config, new Sessions(config), undefined, undefined, mouth, new Bank(config, lines, mouth)).fetch, websocket });
   servers.push(server);
-  const { token } = (await (await fetch(`${server.url.origin}/v1/session`, { method: "POST", body: JSON.stringify({ dev: true }) })).json()) as { token: string };
+  const token = await testToken();
   /** A phone on the line: what it heard so far and how it ended. */
   const line = (bearer = token) => {
     const socket = new WebSocket(`${server.url.origin.replace("http", "ws")}/v1/audio/live`, { headers: { authorization: `Bearer ${bearer}` } } as any);

@@ -3,11 +3,7 @@ import { paid, readConfig } from "./config";
 import { Sessions } from "./session";
 
 const config = readConfig(process.env);
-if (config.ALLOWED_EMAILS.size) {
-  if (config.DEV_LOGIN) console.warn("DEV_LOGIN is ignored because ALLOWED_EMAILS is set.");
-} else if (config.DEV_LOGIN) {
-  console.warn("DEV_LOGIN is on: anybody who finds this server can spend your credits and requests.");
-} else {
+if (!config.ALLOWED_EMAILS.size) {
   console.warn("ALLOWED_EMAILS is empty: nobody can sign in.");
 }
 

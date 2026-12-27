@@ -34,7 +34,7 @@ Abre a pasta no Android Studio, ou:
 ./gradlew installDebug
 ```
 
-No debug, a tela de login tem um "Pular login" pra entrar sem conta Google.
+O login com Google é obrigatório em todas as versões.
 
 ## Login com Google
 
@@ -49,7 +49,7 @@ Sem esta configuração, o botão avisa que falta configurar.
 google.webClientId=SEU_ID.apps.googleusercontent.com
 ```
 
-O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em base64, com alias `androiddebugkey` e senha `android`). O SHA-1 dela vai no cliente Android e aparece no log do job "Debug APK". Sem o secret o CI assina com uma chave descartável: o login Google não funciona nesse APK e não sai release.
+O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em base64, com alias `androiddebugkey` e senha `android`). O SHA-1 dela vai no cliente Android e aparece no log do job "Release APK". Sem o secret o CI assina com uma chave descartável: o login Google não funciona nesse APK e não sai release.
 
 ## Notificações
 
@@ -65,8 +65,6 @@ O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em
 curl -X POST https://gymmr.vendua.com.br/push/send -H "Authorization: Bearer $PUSH_SECRET" \
   -H "Content-Type: application/json" -d '{"title":"gymmr","body":"Bora treinar"}'
 ```
-
-**Testar o push:** no build de debug, o fim da aba Hoje tem o botão "Testar push em 30 segundos". Toca, fecha o app e espera. Quem conta os 30 segundos é o servidor (`POST /v1/push/test`), então vale como push de verdade. Vai só pro celular que tocou, um de cada vez. O Firebase confere o pedido na hora, sem entregar, e o botão diz o que tá no caminho: push desligado no servidor, servidor sem a rota (falta o redeploy), celular sem registro, notificação bloqueada ou recusa do Firebase. O envio, 30 segundos depois, sai no log como `push test sent`. Se o servidor reiniciar nesse meio, o teste se perde.
 
 ## Releases
 
@@ -146,7 +144,7 @@ cp .env.example .env    # preenche as chaves da Agnes e do OpenRouter, o segredo
 docker compose up
 ```
 
-Pra testar com o celular na mesma rede, usa `DEV_LOGIN=true` no `.env` (com `ALLOWED_EMAILS` vazio) e `server.url=http://IP_DO_COMPUTADOR:8787`. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787, e o `DEV_LOGIN` fica desligado. Os limites diários ficam na memória e zeram quando o servidor reinicia.
+Pra testar com o celular, configura `server.url` com o endereço HTTPS do servidor e inclui a conta Google em `ALLOWED_EMAILS`. Pelo Docker a porta não fica publicada, então sobe com `docker compose run --rm -p 8787:8787 api`. No Dokploy, o HTTPS é do Traefik dele: adiciona o domínio no serviço `api`, porta 8787. Os limites diários ficam na memória e zeram quando o servidor reinicia.
 
 O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter as animações, então precisa de internet e leva uns minutos na primeira vez.
 
@@ -298,7 +296,7 @@ Cada resposta da pessoa passa por um laço (`coach/Brain.kt` e `coach/Coach.kt`)
 
 ### Avaliação
 
-`EvalTest` roda conversas inteiras com a IA de verdade. Quem responde são as pessoas de `People.kt` (fala muito, só diz "não", muda de assunto, se corrige, sente dor, nunca treinou), feitas por outro modelo, e um terceiro confere campo por campo. Gasta uns 40 pedidos por pessoa e leva alguns minutos, então só roda se pedir, com um servidor de pé (`DEV_LOGIN=true`):
+`EvalTest` roda conversas inteiras com a IA de verdade. Quem responde são as pessoas de `People.kt` (fala muito, só diz "não", muda de assunto, se corrige, sente dor, nunca treinou), feitas por outro modelo, e um terceiro confere campo por campo. Gasta uns 40 pedidos por pessoa e leva alguns minutos, então só roda se pedir, com um servidor de pé. Exporta `GYMMR_SESSION_TOKEN` com o token de sessão que `POST /v1/session` devolve ao receber o `googleIdToken` da conta de teste.
 
 ```
 GYMMR_SERVER=http://127.0.0.1:8787 OPENROUTER_API_KEY=... EVAL=nome EVAL_ONLY=giria ./gradlew testDebugUnitTest --tests '*EvalTest*'
@@ -332,6 +330,6 @@ Hoje ele serve pro foco, pra dor, pro resumo e pra evolução do mês. Pra um ra
 cd server && bun test
 ```
 
-Com `GYMMR_SERVER` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `AGNES_API_KEY` ou `OPENROUTER_API_KEY`. Os dois gastam da cota da conta.
+Com `GYMMR_SERVER` e `GYMMR_SESSION_TOKEN` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `AGNES_API_KEY` ou `OPENROUTER_API_KEY`. Os dois gastam da cota da conta.
 
 Os prints usam um boneco desenhado no próprio teste (`training/Sample.kt`), nunca a arte do RepDB.

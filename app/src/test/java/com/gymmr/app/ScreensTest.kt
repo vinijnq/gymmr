@@ -57,8 +57,6 @@ import com.gymmr.app.home.ReadyActions
 import com.gymmr.app.home.Tab
 import com.gymmr.app.home.TodayTab
 import com.gymmr.app.home.TrainingTab
-import com.gymmr.app.notify.TestPush
-import com.gymmr.app.notify.TestPushButton
 import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.training.Backend
 import com.gymmr.app.training.Book
@@ -127,8 +125,12 @@ class ScreensTest {
     private fun snap(name: String) =
         compose.onNode(isRoot()).captureRoboImage("src/test/screenshots/$name.png")
 
-    private fun openApp(): SessionStore {
+    private fun openApp(signedIn: Boolean = false): SessionStore {
         val session = SessionStore(compose.activity)
+        if (signedIn) {
+            session.markLandingSeen()
+            session.signIn(account)
+        }
         compose.setContent { GymmrApp(session, GoogleAuth(webClientId = ""), Ai()) }
         return session
     }
@@ -138,7 +140,7 @@ class ScreensTest {
 
     private val kitchen by lazy { Kitchen(store, null, Mutex(), CoroutineScope(Dispatchers.Unconfined)) }
 
-    private fun openHome(day: LocalDate = Sample.Day, book: Book = Sample.book(day), going: Session? = null, test: (suspend () -> TestPush)? = null) {
+    private fun openHome(day: LocalDate = Sample.Day, book: Book = Sample.book(day), going: Session? = null) {
         Sample.drawStandIns(compose.activity)
         val catalog = Catalog.of(compose.activity)
         val today = Today.of(book, day)!!
@@ -151,7 +153,6 @@ class ScreensTest {
                     if (tab == Tab.Today) TodayTab(today, going, catalog, account, {}, {}, {}, {}) {
                         WeightCard(store.pantry.scale, day, {}, {})
                         FoodCard(store, day, onFood)
-                        if (test != null) TestPushButton(test)
                     }
                     else TrainingTab(today, catalog, Sample.Athlete, Sample.Gym, ReadyActions({}, {}, {}, {}, {}, {}, {}), {})
                 }
@@ -219,13 +220,22 @@ class ScreensTest {
     }
 
     @Test
-    fun skipOpensHomeAndSignOutReturnsToLogin() {
-        AthleteStore(compose.activity, "teste@gymmr.app").stage = Stage.Done
-        openApp()
-        compose.onNodeWithText("Começar").performClick()
-        compose.onNodeWithText("Pular login (só no debug)").performClick()
+    fun oldTestSessionIsClearedOnStartup() {
+        SessionStore(compose.activity).apply {
+            signIn(Account("Teste", "teste@gymmr.app"))
+            serverToken = "old-token"
+        }
+        val session = openApp()
+        assertNull(session.account)
+        assertNull(session.serverToken)
+    }
+
+    @Test
+    fun signOutReturnsToLogin() {
+        AthleteStore(compose.activity, account.email).stage = Stage.Done
+        openApp(signedIn = true)
         compose.onNodeWithText("Registrar academia").assertExists()
-        compose.onNodeWithContentDescription("Conta de Teste").performClick()
+        compose.onNodeWithContentDescription("Conta de Rafa").performClick()
         compose.onNodeWithText("Sair da conta").performClick()
         compose.onNodeWithText("Continuar com o Google").assertIsDisplayed()
     }
@@ -240,21 +250,6 @@ class ScreensTest {
         compose.onNodeWithText("acima de", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sobrando de 2.100").performScrollTo()
         snap("today-end")
-    }
-
-    @Test
-    fun aPushToTestIsAskedForAtTheEndOfToday() {
-        val answers = ArrayDeque(listOf(TestPush("O push tá desligado no servidor."), TestPush("Pedido aceito. Fecha o app e espera.", 30)))
-        openHome(Sample.Day.minusDays(2), test = { answers.removeFirst() })
-        compose.onNodeWithText("Só no debug", substring = true).performScrollTo()
-        snap("today-push-test")
-        tap("Testar push em 30 segundos")
-        // What is wrong is said, and it can be tried again.
-        compose.onNodeWithText("O push tá desligado no servidor.").assertExists()
-        tap("Testar push em 30 segundos")
-        compose.onNodeWithText("Pedido aceito. Fecha o app e espera.").assertExists()
-        compose.onNodeWithText("Chega em 30 s").assertIsNotEnabled()
-        snap("today-push-asked")
     }
 
     @Test
@@ -921,30 +916,28 @@ class ScreensTest {
         val today = LocalDate.now()
         // The plan ends on Friday, so on a weekend that one is left to do.
         val book = Sample.book(minOf(today, today.with(DayOfWeek.FRIDAY)))
-        AthleteStore(compose.activity, "teste@gymmr.app").let {
+        AthleteStore(compose.activity, account.email).let {
             it.stage = Stage.Done
             it.profile = Sample.Athlete
             it.gym = Sample.Gym
             it.book = book
             it.noticed = NOTICE
         }
-        openApp()
-        tap("Começar")
-        tap("Pular login (só no debug)")
+        openApp(signedIn = true)
         compose.onNodeWithText(Today.of(book, today)!!.workout!!.title).assertExists()
         compose.onNode(hasText("Começar treino") or hasText("Fazer hoje mesmo")).performScrollTo().performClick()
         compose.onNodeWithText("Série 1 de 4").assertExists()
         tap("Fácil")
         compose.onNodeWithContentDescription("Voltar pro início, o treino fica salvo").performClick()
         compose.onNodeWithText("Continuar treino").assertExists()
-        assertEquals(1, AthleteStore(compose.activity, "teste@gymmr.app").going.session!!.doneSets)
+        assertEquals(1, AthleteStore(compose.activity, account.email).going.session!!.doneSets)
     }
 
     /** Whoever said yes when the data went somewhere else is told before anything else, and loses nothing by saying no. */
     @Test
     @Config(qualifiers = "pt-rBR-w360dp-h640dp-320dpi")
     fun whoSaidYesToTheOldNoticeSeesTheNewOne() {
-        fun kept() = AthleteStore(compose.activity, "teste@gymmr.app")
+        fun kept() = AthleteStore(compose.activity, account.email)
         val book = Sample.book(LocalDate.now().with(DayOfWeek.MONDAY)).copy(told = "{}")
         kept().let {
             it.stage = Stage.Done
@@ -953,9 +946,7 @@ class ScreensTest {
             it.book = book
             it.conversation = it.conversation.copy(accepted = true)
         }
-        openApp()
-        tap("Começar")
-        tap("Pular login (só no debug)")
+        openApp(signedIn = true)
         compose.onNodeWithText("Muse Ember", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Aceito, pode seguir").assertIsDisplayed()
         snap("small-changed-notice")
@@ -972,17 +963,15 @@ class ScreensTest {
 
     @Test
     fun aYesToTheNewNoticeIsAskedOnlyOnce() {
-        AthleteStore(compose.activity, "teste@gymmr.app").let {
+        AthleteStore(compose.activity, account.email).let {
             it.stage = Stage.Done
             it.profile = Sample.Athlete
             it.book = Sample.book()
         }
-        openApp()
-        tap("Começar")
-        tap("Pular login (só no debug)")
+        openApp(signedIn = true)
         tap("Aceito, pode seguir")
         compose.onNodeWithText("Troquei de IA").assertDoesNotExist()
-        AthleteStore(compose.activity, "teste@gymmr.app").let {
+        AthleteStore(compose.activity, account.email).let {
             assertTrue(it.book.agreed)
             assertEquals(false, it.outdated)
             assertEquals(NOTICE, it.athlete().notice)

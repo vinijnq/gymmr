@@ -46,9 +46,6 @@ interface Door {
     fun expired() = Unit
 }
 
-/** The server does not take this login, and trying again will not change that. */
-class NoSession : IOException("No session: turned down")
-
 /** The server or the AI turned it down. @param why one of the reasons in `server/src/ai.ts` or `server/src/app.ts`. */
 class AiRefused(val why: String) : IOException("Refused: $why")
 
@@ -174,19 +171,12 @@ class ServerDoor(override val url: String, private val session: SessionStore, pr
 
     override suspend fun token(): String {
         session.serverToken?.let { return it }
-        val login = buildJsonObject {
-            val google = session.googleIdToken
-            when {
-                google != null -> put("googleIdToken", google)
-                BuildConfig.DEBUG -> put("dev", true)
-                else -> throw IOException("Signed in before there was a server")
-            }
-        }
+        val google = session.googleIdToken ?: throw IOException("Missing Google ID token")
+        val login = buildJsonObject { put("googleIdToken", google) }
         val request = Request.Builder().url("$url/v1/session")
             .post(login.toString().toRequestBody("application/json".toMediaType())).build()
         return withContext(Dispatchers.IO) {
             http.newCall(request).await().use { response ->
-                if (response.code == 401) throw NoSession()
                 if (!response.isSuccessful) throw IOException("No session: ${response.code}")
                 val token = Json.parseToJsonElement(response.body.string()).jsonObject["token"]?.jsonPrimitive?.contentOrNull
                     ?: throw IOException("No session: no token")
