@@ -29,7 +29,7 @@ const item = (id: string, changes = {}) => ({
 });
 const cardio = (minutes: number, id = "walking") => item(id, { series: 1, repeticoes: minutes, carga_kg: 0, carga_leve_kg: 0, descanso_s: 0, essencial: false, trocas: [] });
 /** Four times 7.5 minutes, and 27 of walking: 58 of the 60 there are. */
-const full = () => [item("db-bench-press"), ...["single-arm-db-row", "bicep-curl", "hammer-curl"].map((id) => item(id, { trocas: [] })), cardio(27)];
+const full = () => [item("db-bench-press"), ...["single-arm-db-row", "bicep-curl", "crunches"].map((id) => item(id, { trocas: [] })), cardio(27)];
 const week = (semana: number, items = full()) => ({
   semana, foco: "Aprender", treinos: ["seg", "qua", "sex"].map((dia) => ({ dia, titulo: "Corpo todo", porque: "Pega tudo", exercicios: items })),
 });
@@ -172,6 +172,7 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   const { months, making } = await state(ana);
   expect(making).toBe(false);
   expect(months[0]).toMatchObject({ number: 1, start: MONDAY, title: "Base" });
+  expect(months[0]!.adaptation).toBeUndefined();
   expect(months[0]!.weeks.map((one) => one.start)).toEqual([0, 7, 14, 21].map((days) => addDays(MONDAY, days)));
   expect(months[0]!.weeks[0]!.workouts[0]!.items[0]).toMatchObject({ id: "db-bench-press", sets: 3, reps: 10, kg: 14, lightKg: 12, rest: 90, swaps: [{ id: "knee-push-ups", kg: 0 }] });
 });
@@ -226,27 +227,96 @@ test("a week that forgets a muscle, overdoes one or gives a bar's weight to each
   const of = (id: string, kg: number, series = 3) => item(id, { carga_kg: kg, carga_leve_kg: kg, series, trocas: [] });
   const upper = [of("single-arm-db-row", 14), of("bicep-curl", 8), of("db-bench-press", 14)];
   // Three times a week with nothing for the legs.
-  const forgets = await answer([...upper, of("hammer-curl", 8), cardio(27)], { trainingMonths: 24 });
+  const forgets = await answer([...upper, of("crunches", 0), cardio(27)], { trainingMonths: 24 });
   expect(forgets).toContain("Quadríceps: só 0 séries na semana inteira. Dá pelo menos 5");
   expect(forgets).not.toContain("Peito:");
   // Somebody starting is left to the AI, and so is what gets enough.
-  expect(await answer([...upper, of("hammer-curl", 8), cardio(27)], { trainingMonths: 1 })).toBe("OK");
-  expect(await answer([of("single-arm-db-row", 14), of("squat", 60), of("romanian-deadlift", 50), of("db-bench-press", 14), cardio(27)], { trainingMonths: 24 })).toBe("OK");
+  expect(await answer([...upper, of("crunches", 0), cardio(27)], { trainingMonths: 1 })).toBe("OK");
+  expect(await answer([of("single-arm-db-row", 14), of("squat", 60), of("romanian-deadlift", 50), of("db-bench-press", 14), of("crunches", 0, 2), cardio(22)], { trainingMonths: 24 })).toBe("OK");
   expect(await answer([of("db-bench-press", 14, 5), of("incline-db-press", 12, 5), cardio(26)])).toContain("Peito: 30 séries na semana é demais");
   expect(await answer([of("bench-press", 24), of("incline-db-press", 20), of("bicep-curl", 8), of("single-arm-db-row", 14), cardio(27)]))
     .toContain("incline-db-press: 20kg em CADA mão não combina com bench-press de 24kg na barra");
 });
 
-test("a month asked for halfway through the week only uses the days that are left", async () => {
-  world.clock = new Date("2027-01-07T12:00:00Z"); // Thursday
+test("the abs have a place in every week, but not for whoever should or would rather leave them out", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const plan = async (withAbs: number, changes = {}) => {
+    world.asked = [];
+    const ana = await start().as("ana");
+    await ana("PUT", "/athlete", athlete(changes));
+    const without = [...full().slice(0, 3), item("hammer-curl", { trocas: [] }), cardio(27)];
+    const one = week(1);
+    one.treinos.forEach((workout, at) => (workout.exercicios = at < withAbs ? full() : without));
+    world.turns = [[HEAD, ["salvar_semana", one]], 429];
+    const told = await steps(await ana("POST", "/month"));
+    const brief = (world.asked[0].messages[1].content as string).match(/ABDÔMEN: .*/)![0];
+    return { brief, answer: told.some((step) => step.week === 1) ? "OK" : (world.asked[1].messages.findLast((one: any) => one.role === "tool").content as string) };
+  };
+  const forgotten = await plan(0);
+  expect(forgotten.answer).toContain("abdômen em 0 treinos, e esta semana pede em pelo menos 2");
+  expect(forgotten.brief).toBe("ABDÔMEN: põe em pelo menos 2 treinos da semana, com 2 ou 3 séries.");
+  expect((await plan(1)).answer).toContain("abdômen em 1 treinos");
+  expect((await plan(2)).answer).toBe("OK");
+  // A bad disc is about the back, and there is something for the abs that spares it.
+  expect((await plan(0, { surgeries: ["Hérnia de disco em 2015"] })).answer).toContain("abdômen em 0 treinos");
+  for (const changes of [{ avoids: ["Abdominal, por causa da diástase"] }, { surgeries: ["Cesárea em 2025"] }, { pregnancy: "Pregnant" }, { hates: ["Abdominal"] }, { injuries: ["Abdômen, dói no treino"] }]) {
+    expect((await plan(0, changes)).answer).toBe("OK");
+  }
+  // Why it is left out is nobody else's business.
+  expect((await plan(0, { pregnancy: "Pregnant" })).brief).toBe("ABDÔMEN: fica de fora deste plano, em todos os treinos e nas trocas.");
+  // Picking it says more than not liking one of the exercises.
+  expect((await plan(1, { hates: ["Abdominal"], priorityMuscles: ["Chest", "Back", "Quads", "Glutes", "Abs"] })).answer).toContain("pelo menos 2");
+});
+
+test("Friday night leaves an optional Saturday before four full weeks", async () => {
+  world.clock = new Date("2027-01-09T02:30:00Z"); // Friday 23:30 in São Paulo
+  const { as, coach } = start();
+  const ana = await as("ana");
+  await ana("PUT", "/athlete", athlete({ days: ["Yes", "No", "Yes", "No", "No", "Yes", "No"] }));
+  world.turns = goodMonth();
+  for (const turn of world.turns) goodWeek(turn).treinos[2]!.dia = "sab";
+  await steps(await ana("POST", "/month"));
+  const month = (await state(ana)).months[0]!;
+  expect(month.start).toBe("2027-01-11");
+  expect(month.weeks.map((one) => one.workouts.length)).toEqual([3, 3, 3, 3]);
+  expect(month.weeks.map((one) => one.start)).toEqual([7, 14, 21, 28].map((n) => addDays(MONDAY, n)));
+  const zero = month.adaptation!;
+  expect(zero).toMatchObject({ number: 0, start: MONDAY });
+  expect(zero.workouts.map((one) => one.day)).toEqual([5]);
+  const practice = zero.workouts[0]!;
+  const saturday = month.weeks[0]!.workouts[2]!;
+  expect(practice.id).not.toBe(saturday.id);
+  expect(practice.minutes).toBeLessThan(saturday.minutes);
+  expect(practice.items.every((item) => item.essential && item.kg === (item.id === "crunches" ? 0 : 12) && item.sets === 2)).toBe(true);
+  expect(saturday.items[0]).toMatchObject({ sets: 3, kg: 14 });
+  await ana("POST", "/logs", { logs: [log("practice", "2027-01-09", zero.start, 12, { workout: practice.id })] });
+  world.clock = new Date("2027-01-10T23:30:00Z");
+  await coach.tick();
+  expect(world.asked).toHaveLength(4);
+  expect((await state(ana)).months[0]).toEqual(month);
+
+  await ana("POST", "/logs", { logs: [log("last", "2027-02-01", "2027-02-01", 14)] });
+  world.clock = new Date("2027-02-07T23:30:00Z");
+  world.turns = [[["fechar_mes", { texto: "Fechou." }]], ...goodMonth()];
+  for (const turn of world.turns.slice(1)) goodWeek(turn).treinos[2]!.dia = "sab";
+  await coach.tick();
+  const [next, closed] = (await state(ana)).months;
+  expect(closed!.review).toMatchObject({ done: 1, planned: 12 });
+  expect(closed!.review!.muscles.find((one) => one.muscle === "Chest")).toMatchObject({ sets: 3, before: 0 });
+  expect(next!.start).toBe("2027-02-08");
+  expect(next!.adaptation).toBeUndefined();
+});
+
+test("a local Sunday with no training days left still has Week 0 for measurements", async () => {
+  world.clock = new Date("2027-01-11T01:00:00Z");
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
   world.turns = goodMonth();
-  goodWeek(world.turns[0]).treinos.splice(0, 2);
   await steps(await ana("POST", "/month"));
   const { months } = await state(ana);
-  expect(months[0]!.start).toBe(MONDAY);
-  expect(months[0]!.weeks.map((one) => one.workouts.length)).toEqual([1, 3, 3, 3]);
+  expect(months[0]!.start).toBe("2027-01-11");
+  expect(months[0]!.adaptation).toMatchObject({ number: 0, start: MONDAY, workouts: [] });
+  expect(months[0]!.weeks.map((one) => one.workouts.length)).toEqual([3, 3, 3, 3]);
 });
 
 test("a plan that fails says so, and nothing of the person is logged", async () => {

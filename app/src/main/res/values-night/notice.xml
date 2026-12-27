@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification is written in, with the phone in the dark. Android looks these up, so they change along with the phone. -->
+<resources>
+    <color name="notice_text">#F7F7F7</color>
+    <color name="notice_soft">#B3FFFFFF</color>
+    <color name="notice_empty">#29FFFFFF</color>
+    <color name="notice_button">#1AFFFFFF</color>
+    <color name="notice_edge">#1CFFFFFF</color>
+    <color name="notice_press">#40FFFFFF</color>
+    <color name="notice_main">#F7F7F7</color>
+    <color name="notice_on_main">#080808</color>
+</resources>

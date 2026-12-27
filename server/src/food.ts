@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { FOODS, search } from "../food/ferramentas/ferramentas";
-import { Day, Id } from "./data";
-import { type Dietitian, Talk } from "./diet";
+import { addDays, Day, Id } from "./data";
+import { DIARY_DAYS, type Dietitian, Talk } from "./diet";
 import { live } from "./job";
 import type { Quota } from "./quota";
 import type { Store } from "./store";
@@ -138,6 +138,10 @@ export function food(store: Store, dietitian: Dietitian, meals: Quota, diets: Qu
     const { person } = c.var;
     const sent = Talk.safeParse(await body(c.req));
     if (!sent.success) return c.json({ error: "bad_request" }, 400);
+    if (sent.data.day) {
+      const today = dietitian.today(person).day;
+      if (sent.data.skill !== "log" || sent.data.day > today || sent.data.day < addDays(today, -DIARY_DAYS)) return c.json({ error: "bad_request" }, 400);
+    }
     const before = dietitian.job(person, sent.data.id);
     if (before) return live(c, before);
     if (!store.athlete(person)) return c.json({ error: "no_profile" }, 409);

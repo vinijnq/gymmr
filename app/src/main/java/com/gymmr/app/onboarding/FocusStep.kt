@@ -40,10 +40,10 @@ import com.gymmr.app.ui.pressable
 internal fun figureHeight(rest: Dp): Dp =
     with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() - rest * fontScale }.coerceIn(200.dp, 420.dp)
 
-/** The first pick is the strongest color, and the others fade towards white. */
-internal fun focusColor(place: Int, accent: Color) = lerp(accent, Color.White, place * 0.30f)
+/** The first pick is the strongest color, and the others fade towards white, with the fifth still short of it. */
+internal fun focusColor(place: Int, accent: Color) = lerp(accent, Color.White, place * 0.18f)
 
-/** Up to three muscles, picked on the figure itself. */
+/** Up to five muscles, picked on the figure itself. */
 @Composable
 internal fun FocusStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () -> Unit) {
     var picked by remember { mutableStateOf(store.profile[Fields.Priority].orEmpty()) }
@@ -51,7 +51,7 @@ internal fun FocusStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () ->
     Step(
         Stage.Focus, store.profile,
         "Qual teu foco?",
-        if (picked.isEmpty()) "Toca em até três músculos." else "O primeiro manda mais.", onBack,
+        if (picked.isEmpty()) "Toca em até cinco músculos." else "O primeiro manda mais.", onBack,
         ready = true,
         onNext = {
             store.profile = if (picked.isEmpty()) store.profile.without(Fields.Priority).skip(Fields.Priority) else store.profile.with(Fields.Priority, picked)
@@ -60,7 +60,7 @@ internal fun FocusStep(store: AthleteStore, onBack: (() -> Unit)?, onNext: () ->
         nextText = if (picked.isEmpty()) "Treinar tudo igual" else "Continuar",
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            MusclePicker(store.profile[Fields.SexField], picked, figureHeight(rest = 372.dp), accent) { picked = it }
+            MusclePicker(store.profile[Fields.SexField], picked, figureHeight(rest = 414.dp), accent) { picked = it }
         }
     }
 }
@@ -82,15 +82,16 @@ internal fun MusclePicker(sex: Sex?, picked: List<Muscle>, tall: Dp, accent: Col
 
 @Composable
 private fun Picked(muscles: List<Muscle>, accent: Color, onRemove: (Muscle) -> Unit) {
-    FlowRow(Modifier.defaultMinSize(minHeight = 44.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(6.dp)) {
+    // Room for two rows from the start, so that the figure stays put under the finger.
+    FlowRow(Modifier.defaultMinSize(minHeight = 86.dp), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(6.dp)) {
         muscles.forEachIndexed { place, muscle ->
             Row(
                 Modifier.pressable(shape = CircleShape, label = "Tirar") { onRemove(muscle) }
-                    .background(focusColor(place, accent)).defaultMinSize(minHeight = 44.dp).padding(horizontal = 14.dp),
-                Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
+                    .background(focusColor(place, accent)).defaultMinSize(minHeight = 40.dp).padding(horizontal = 10.dp),
+                Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
             ) {
                 Text("${place + 1}", style = Type.Small.copy(color = Colors.Black))
-                Text(muscle.label, style = Type.Strong.copy(color = Colors.Black))
+                Text(muscle.label, style = Type.Small.copy(color = Colors.Black, fontWeight = Type.Strong.fontWeight))
             }
         }
     }

@@ -13,6 +13,7 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
   <img src="app/src/test/screenshots/today.png" width="200" alt="Treino de hoje">
   <img src="app/src/test/screenshots/session.png" width="200" alt="Treino rodando">
   <img src="app/src/test/screenshots/session-coach.png" width="200" alt="Coach mudando a carga no meio do treino">
+  <img src="app/src/test/screenshots/notice-open.png" width="200" alt="Notificação do treino">
   <img src="app/src/test/screenshots/training-review.png" width="200" alt="O que cada músculo evoluiu no mês">
 </p>
 
@@ -171,6 +172,7 @@ UPDATE_BANK=1 ./gradlew testDebugUnitTest --tests '*BankTest'
 
 A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: divisão, exercícios, séries, repetições e carga, com o porquê de cada uma. O código entrega os números prontos (`server/src/numbers.ts`: últimas séries, tendência, o que foi fácil ou pesado) e confere o que volta.
 
+- **Semana 0**. Quem monta o primeiro plano entre terça e domingo tem até segunda pra conferir medidas e testar os movimentos. Nos dias de treino que ainda cabem, dá pra fazer os exercícios essenciais da primeira semana com a carga leve e até duas séries. Tudo opcional. A Semana 1 começa na segunda local, inclusive se o plano for feito na própria segunda. O fechamento conta só as quatro semanas completas.
 - **Montar** (`server/src/planner.ts`): o app pede em `POST /v1/training/month` e recebe o andamento em streaming. A IA pensa em `medium` e escreve por tool calling, **uma semana por pedido**: `definir_mes` e a semana 1, depois a 2, a 3 e a 4, cada uma com as anteriores na frente. Num pedido só, ela copiava a semana 1 ou subia a carga em saltos. O servidor recusa o que não vale e diz por quê, e a IA corrige. Nesse tempo a tela mostra qual exercício ela está avaliando. Do pensamento só sai o id do exercício. Se a IA parar no meio, o que já deu certo fica na memória do servidor, e pedir de novo no mesmo dia continua dali.
 - **Jeito de treinar**: a pessoa diz se prefere poucas ou muitas séries (`volume`) e carga pesada ou leve (`repStyle`), no cadastro, na conversa ou no perfil. A IA monta séries, repetições e descanso por aí. Dor e pouco tempo de treino valem mais que o gosto.
 - **O que volta pra IA corrigir na semana**: músculo grande com menos de 5 ou mais de 28 séries, e halteres que somados passam muito da barra no mesmo movimento (`Room.uneven` e `Room.mismatched`).
@@ -186,6 +188,8 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 `training/SessionScreen.kt` é a tela, `Session.kt` é o estado e `Changer.kt` é tudo que pode mudar nele.
 
 - Dizer como foi a série já marca ela como feita. Cada mudança é salva na hora, então fechar o app ou ficar sem internet não perde nada, e o treino vai pro servidor quando a conexão volta.
+- **Tela apagada**: com o celular bloqueado ou outro app na frente, o treino segue (ver [Tela apagada](#tela-apagada)).
+- **Exercício a mais**: "bora mais um" chama `incluir_exercicio`, que põe um exercício sem tirar nenhum (`Changer.add`). Vale a mesma conferência das trocas: catálogo, aparelhos, dores e o que a pessoa evita, e a carga não pode passar de longe do que ela já fez. Dá pra pedir também na tela de treino feito. O exercício vai no treino salvo como qualquer outro, e em "o que mudou" aparece como "Incluí", que a revisão de domingo sabe ler.
 - **O coach muda de verdade** (`GymBrain.kt`): a primeira resposta tem que ser uma ferramenta, o `Changer` aplica ou recusa, e só depois a IA fala, a partir do que as ferramentas disseram que aconteceu. A tela mostra o que mudou e um toque desfaz tudo daquela vez, sem perder as séries feitas.
 - **O coach lembra do treino inteiro** (`training/Memory.kt`): o que a pessoa disse é guardado no celular antes da resposta, junto com o que mudou, os botões, o que ela desfez e o que ficou sem resposta. Vai tudo em cada pedido. Sair da tela ou fechar o app não apaga, encerrar o treino e "Apagar meus dados" sim.
 - **Pouco tempo**: a IA diz quantos minutos dá pra cada exercício, e o `Changer` transforma em séries (`fit`). Se sobrar ou faltar tempo, volta pra ela.
@@ -194,6 +198,22 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 - **Enquanto a IA pensa**, o coach solta na hora um "deixa eu ver" (`thinking` em `server/src/lines`, 8 variações). O app baixa essas falas ao abrir o treino, então elas não esperam a internet, e a resposta corta a fala assim que chega.
 - **O locutor** (`Announcer.kt`) fala série, descanso, próximo exercício, carga e dica com as falas fixas. Ele nunca fala por cima de uma resposta do coach.
 - Dor no peito, tontura e parecidos param o treino na hora, com aviso fixo e a voz calma, sem esperar a IA.
+
+### Tela apagada
+
+`Underway.kt` é o treino fora da tela: conta o tempo, fala e tem o coach. `WorkoutService.kt` é o serviço que segura o celular acordado enquanto isso, com uma notificação fixa que `Board.kt` escreve e `NoticeArt.kt` desenha.
+
+- **A notificação** mostra a série de agora, ou o descanso contando e o que vem depois. "Feito" são três botões, Fácil, Na medida e Pesado, porque aqui também é dizer como foi que marca a série. No descanso são "Já descansei", "+30 s" e "Desfazer". As repetições e a carga são as que estão na tela: quem fez diferente muda no app.
+- **O visual** é nosso (`res/layout/notice_*.xml`): a paisagem do treino em pixel, com o sol subindo conforme as séries, e o cartão no modo do celular: no escuro a cor do chão dela, no claro um tom do horizonte. Troca junto com o celular no meio do treino. Quem desenha notificação é o sistema, então não tem Compose nem a Mona Sans ali, e do Android 12 em diante ele põe o ícone, o nome e a seta em volta, com mais margem de um lado, que o layout devolve do outro pra ficar no centro. Aberta, cabe em 252 dp: com letra grande, a paisagem encolhe antes dos botões. O descanso conta sozinho, sem redesenhar a cada segundo. Notificação com layout próprio não pode mostrar a contagem do lado do relógio no Android 16.
+- **O fim do descanso** toca e vibra por uma notificação à parte, que obedece o modo silencioso do celular. Com o treino na frente é só a vibração.
+- **A música** de outro app abaixa enquanto o coach fala (`Loudspeaker.kt`). Numa ligação ele fica quieto.
+- **Permissões**: o serviço é do tipo `health`, que o Android reserva pra app de exercício, e começa sempre com o app na frente. Pra publicar na Play Store é preciso declarar esse uso. Sem a permissão de notificação ele roda igual, só que não aparece nada, e o fim do descanso vibra.
+- **App morto no meio**: o que foi feito já estava salvo. Se foi o Android que fechou, o serviço volta sozinho quando o sistema deixa. A voz pode não voltar até a pessoa abrir o app, porque o Android 17 cala quem recomeçou no fundo. Se foi "Forçar parada", nada volta até abrir.
+- **Fim**: sai quando o treino é salvo, na parada de emergência e ao sair da conta. Um treino esquecido some da notificação depois de 90 minutos e continua salvo.
+
+### Evolução
+
+"Tua evolução", na aba Treino, mostra cada exercício ao longo do tempo (`Progress.kt` faz as contas, `ProgressScreen.kt` mostra). Conta a série mais pesada de cada treino. Peso do corpo conta repetições, prancha conta segundos e cardio conta minutos. "Agora" é o melhor dos últimos três treinos, pra um dia leve não parecer que a pessoa piorou. O servidor devolve pro celular os últimos 400 dias de treino.
 
 ### Dados no servidor
 
@@ -231,6 +251,9 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 
 A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
 
+- **Primeira vez**. Anotar o peso ou aceitar guardar os dados deixa a escolha em aberto. Dá pra montar a dieta, conversar ou ir pro diário. O Plano continua disponível pra montar ou revisar depois.
+- **Diário, Conversa e Plano** usam a mesma data. Em **Anotar e conversar** dá pra pedir uma receita com o que tem em casa e depois contar o que comeu na mesma conversa. Em **Só ideias** dá pra pedir uma estimativa sem registrar a refeição. O servidor impede que a sugestão mude o diário nesse modo.
+- **Histórico**. Cada dia pode ter várias conversas. As mensagens ficam no celular, separadas por conta e por modo com ou sem números. O histórico mostra os últimos 120 dias. Dá pra reabrir ou apagar uma conversa sem perder as refeições. O app manda o contexto da conversa atual pra IA e só envia a foto junto da mensagem que a acompanha.
 - **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
 - **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
 - **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.

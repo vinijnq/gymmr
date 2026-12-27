@@ -96,9 +96,9 @@ fun TodayTab(
     onVoice: (() -> Unit)? = null,
     more: @Composable () -> Unit = {},
 ) {
-    val workout = today.workout
-    val scene = workout.scene(catalog)
-    val log = today.done(workout)
+    val workout = going?.let { session -> today.week.workouts.find { it.id == session.workout } } ?: today.workout
+    val scene = workout?.scene(catalog) ?: Scene.Beach
+    val log = workout?.let(today::done)
     val sets = going?.let { it.doneSets / it.totalSets.toFloat() } ?: if (log != null) 1f else 0f
     val scroll = rememberScrollState()
 
@@ -121,13 +121,20 @@ fun TodayTab(
                 ) { AccountBar(account, onSignOut, onErase, onVoice) }
             }
             Column(Modifier.align(Alignment.CenterHorizontally).column().padding(top = 8.dp)) {
-                TodayBlock(today, workout, log, going, catalog, scene.accent, onTrain, onMake)
+                if (today.adapting) {
+                    Text("Semana 0", Modifier.semantics { heading() }, Type.Display)
+                    Text(today.week.focus, style = Type.Title)
+                    Spacer(Modifier.height(8.dp))
+                    Text(today.month.adaptationWords(), style = Type.Muted)
+                    if (workout != null) Spacer(Modifier.height(24.dp))
+                }
+                if (workout != null) TodayBlock(today, workout, log, going, catalog, scene.accent, onTrain, onMake)
             }
             Column(
                 Modifier.align(Alignment.CenterHorizontally).column().padding(vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(32.dp),
             ) {
-                WeekStrip(today, catalog)
+                if (today.week.workouts.isNotEmpty()) WeekStrip(today, catalog)
                 more()
             }
         }
@@ -140,6 +147,7 @@ private fun Today.say(workout: Workout): String {
     val time = "uns ${workout.minutes}\u00A0minutos"
     val name = DayNames[workout.day].lowercase(Portuguese)
     return when {
+        adapting -> "${if (isToday(workout.day)) "Hoje" else DayNames[workout.day]}, $time · Opcional"
         isToday(workout.day) -> "Hoje, $time"
         !started -> "Começa ${if (workout.day == weekday) "$name que vem" else name}, $time"
         workout.day == weekday + 1 && !over -> "Hoje é descanso. Amanhã, $time"

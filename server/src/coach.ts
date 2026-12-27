@@ -88,18 +88,18 @@ export class Coach {
     const athlete = this.store.athlete(person)!;
     const { day } = localTime(this.now(), athlete.zone);
     return this.run(person, async (job) => {
-      await this.month(person, firstMonday(athlete, day), day, job);
+      await this.month(person, day, job);
       if (!job.watched) await this.notify(person, "Teu mês tá pronto", "Terminei de montar teu treino. Vem ver.").catch(() => {});
     });
   }
 
-  private async month(person: string, start: string, today: string, job: PlanJob) {
+  private async month(person: string, today: string, job: PlanJob, due?: string) {
     const facts = this.facts(person, today);
     const last = facts.months[0];
-    if (last && !last.review) {
-      if (facts.logs.some((log) => log.week >= last.start && log.week < addDays(last.start, WEEKS * 7))) await this.close(person, facts, last, start, job.stop.signal);
-      else facts.months = facts.months.slice(1);
-    }
+    const trained = last && facts.logs.some((log) => log.week >= last.start && log.week < addDays(last.start, WEEKS * 7));
+    if (last && !last.review && !trained) facts.months = facts.months.slice(1);
+    const start = due ?? firstMonday(facts.athlete, today, facts.months.length === 0);
+    if (last && !last.review && trained) await this.close(person, facts, last, start, job.stop.signal);
     const draft = this.drafts.get(person) ?? noDraft();
     this.drafts.set(person, draft);
     const month = await makeMonth(this.ai, facts, start, (step) => job.tell(step), job.stop.signal, draft);
@@ -114,7 +114,7 @@ export class Coach {
   private async close(person: string, facts: Facts, month: Month, next: string, signal: AbortSignal) {
     const muscles = evolution(
       facts.logs.filter((log) => log.week < addDays(month.start, WEEKS * 7)),
-      facts.muscles.filter((week) => week.week < addDays(month.start, WEEKS * 7)),
+      facts.muscles.filter((week) => week.week !== month.adaptation?.start && week.week < addDays(month.start, WEEKS * 7)),
       month.start, addDays(month.start, -WEEKS * 7), bodyOn(facts.athlete, facts.weights),
     );
     const logs = facts.logs.filter((log) => log.week >= month.start && log.week < addDays(month.start, WEEKS * 7));
@@ -157,7 +157,7 @@ export class Coach {
     if (!month) return;
     const index = daysBetween(month.start, due) / 7;
     if (index >= WEEKS) {
-      await this.month(person, due, today, job);
+      await this.month(person, today, job, due);
       await this.notify(person, "Mês fechado", "Teu mês novo tá pronto. Vem ver o que evoluiu.").catch(() => {});
       return;
     }

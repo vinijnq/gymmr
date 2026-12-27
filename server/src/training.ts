@@ -11,8 +11,8 @@ import type { Store } from "./store";
 
 type Env = { Variables: { person: string } };
 
-/** What the phone gets back: enough for its history and to put a new phone where the old one was. */
-const HISTORY_DAYS = 120;
+/** What the phone gets back: a year of each exercise for its history and to put a new phone where the old one was. */
+const HISTORY_DAYS = 400;
 
 /**
  * The plan, the workouts and the profile behind them. Everything here is about whoever the session says it

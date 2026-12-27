@@ -10,6 +10,7 @@ import com.gymmr.app.athlete.Clearance
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Tone
 import com.gymmr.app.coach.Alarm
+import com.gymmr.app.coach.Ear
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.coach.Talk
 import com.gymmr.app.coach.Voice
@@ -237,6 +238,11 @@ class SessionCoach(
     }
 
     fun hush() = talk.hush()
+
+    /** Android takes the microphone away from an app nobody sees. What was already said still gets its answer. */
+    fun unseen() {
+        if (talk.ear == Ear.Open) talk.cancel()
+    }
 
     /** Arrows and units are for reading. */
     private fun aloud(text: String) = text.replace(Regex("""(\d\S*) → """), "de $1 pra ").replace(" → ", " vira ").replace("\u00A0kg", " quilos").replace("×", "de")

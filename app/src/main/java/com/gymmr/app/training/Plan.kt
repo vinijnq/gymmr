@@ -54,9 +54,16 @@ data class Evolution(val muscle: Muscle, val sets: Double, val before: Double, v
 data class Review(val text: String, val done: Int, val planned: Int, val muscles: List<Evolution>)
 
 @Serializable
-data class Month(val id: String, val number: Int, val start: String, val title: String, val why: String, val weeks: List<Week>, val review: Review? = null) {
-    /** The week that [day] is in, or null before it starts and after it is over. */
-    fun weekOf(day: LocalDate): Week? = weeks.getOrNull(Math.floorDiv(ChronoUnit.DAYS.between(LocalDate.parse(start), day), 7L).toInt())
+data class Month(
+    val id: String, val number: Int, val start: String, val title: String, val why: String, val weeks: List<Week>,
+    val review: Review? = null, val adaptation: Week? = null,
+) {
+    /** Week 0 can be empty. It precedes the four training weeks and doesn't move the end of the month. */
+    val calendar get() = listOfNotNull(adaptation) + weeks
+    fun weekOf(day: LocalDate): Week? {
+        val index = Math.floorDiv(ChronoUnit.DAYS.between(LocalDate.parse(start), day), 7L).toInt()
+        return if (index == -1) adaptation else weeks.getOrNull(index)
+    }
     fun over(day: LocalDate) = day >= LocalDate.parse(start).plusWeeks(weeks.size.toLong())
 }
 
@@ -106,6 +113,11 @@ fun Workout.scene(catalog: Catalog): Scene {
     val push = sets.sumOf { (muscle, count) -> if (muscle in Pushing) count else 0 }
     val pull = sets.sumOf { (muscle, count) -> if (muscle in Pulling) count else 0 }
     return listOf(Scene.Sunset to push, Scene.Night to pull, Scene.Dusk to sets.sumOf { it.second } - push - pull).maxBy { it.second }.first
+}
+
+/** The one of the workout it came from, or null if that is no longer in any plan. */
+fun Session.scene(book: Book, catalog: Catalog): Scene? = workout?.let { id ->
+    book.months.firstNotNullOfOrNull { month -> month.calendar.flatMap { it.workouts }.find { it.id == id } }?.scene(catalog)
 }
 
 fun monday(day: LocalDate): LocalDate = day.minusDays(day.dayOfWeek.value - 1L)

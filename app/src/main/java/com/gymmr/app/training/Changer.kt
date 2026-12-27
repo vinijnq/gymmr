@@ -1,5 +1,6 @@
 package com.gymmr.app.training
 
+import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Muscle
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.gym.Gym
@@ -30,6 +31,9 @@ enum class Place(val label: String, val joint: String? = null, val muscle: Muscl
     }
 }
 
+/** When something that joins the workout is done, by the names the AI has for it. */
+enum class Turn(val label: String) { Now("agora"), Next("proximo"), Last("fim") }
+
 /**
  * Everything that may change about a workout, whether the AI asks or a quick button does. It makes sure that
  * what comes in exists, can be done at this gym and does not go against what hurts.
@@ -45,7 +49,7 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         return catalog.limits(profile, (recent + session.pains).map { it.place }.distinct())
     }
 
-    /** What could take the place of [block] now, what works the same first. */
+    /** What could take the place of [block] now, or come on top of it, what works the same first. */
     fun allowed(session: Session, block: Block? = session.current): List<Exercise> {
         val limits = limits(session)
         val taken = session.blocks.map { it.id }.toSet()
@@ -120,6 +124,47 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
             }
         }
     }
+
+    /** Puts in one more that the plan did not have. What hurts and what the gym has count here like everywhere. */
+    fun add(session: Session, id: String, turn: Turn?, sets: Int, reps: Int, kg: Double): Outcome {
+        val new = catalog[id] ?: return session.no("$id não existe no catálogo.")
+        val refusal = catalog.refusal(new, gym, limits(session))
+        val count = if (new.cardio) 1 else sets
+        val load = if (new.load == Load.Body) 0.0 else kg
+        val heaviest = logs.flatMap { it.entries }.filter { it.id == id }.flatMap { it.sets }.maxOfOrNull { it.kg }
+        return when {
+            session.blocks.any { it.id == id } -> session.no("${new.name} já está no treino.")
+            refusal != null -> session.no("${new.name} não pode: $refusal.")
+            turn == null -> session.no("quando é agora, proximo ou fim.")
+            count !in 1..8 || reps !in 1..most(new) || load !in 0.0..500.0 -> session.no("$sets séries de $reps com ${kilos(kg)} não faz sentido.")
+            load == 0.0 && new.load != Load.Body && new.load != Load.Added -> session.no("Falta a carga de ${new.name}.")
+            heaviest != null && load > maxOf(heaviest * 1.25, heaviest + 5) -> session.no("${kilos(load)} é demais: o máximo que ela já fez de ${new.name} foi ${kilos(heaviest)}.")
+            heaviest == null && tooMuchForAHand(new, reps, load) -> session.no("${kilos(load)} em cada mão é demais. A carga é a de UM halter.")
+            else -> did(session.add(id, place(session, new, turn), count, reps, load, if (new.cardio) 0 else restOf(session), "Incluí ${new.name}, ${new.say(count, reps, load)}"))
+        }
+    }
+
+    /** The same as `tooHeavy` in `server/src/planner.ts`: nobody of this weight would lift it, so it is the weight of a bar. */
+    private fun tooMuchForAHand(exercise: Exercise, reps: Int, kg: Double): Boolean {
+        val body = profile[Fields.Weight] ?: return false
+        return (exercise.load == Load.Each || exercise.load == Load.One) && kg * (1 + minOf(reps, 15) / 30.0) > body * MOST_IN_A_HAND
+    }
+
+    private fun place(session: Session, new: Exercise, turn: Turn): Int {
+        val blocks = session.blocks
+        val now = blocks.indexOfFirst { !it.finished }
+        // Cardio closes a workout, so what comes last still comes before it, unless it is already running.
+        val end = if (new.cardio) blocks.size else blocks.indexOfLast { catalog[it.id]?.cardio != true || it.finished } + 1
+        return when {
+            now < 0 -> blocks.size
+            turn == Turn.Now -> now
+            turn == Turn.Next -> now + 1
+            else -> maxOf(end, if (session.since != null) now + 1 else now)
+        }
+    }
+
+    /** What it already rests, up to what one more at the end of a workout is worth. */
+    private fun restOf(session: Session) = ((session.current?.takeIf { it.rest > 0 } ?: session.blocks.lastOrNull { it.rest > 0 })?.rest ?: MOST_REST).coerceAtMost(MOST_REST)
 
     fun postpone(session: Session, id: String) = session.on(id) { block, exercise ->
         if (session.blocks.count { !it.finished } < 2) session.no("${exercise.name} é o último, não tem pra depois de quê.")
@@ -272,6 +317,10 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
     companion object {
         /** How long a pain from a workout counts. The server has the same number. */
         private const val PAIN_DAYS = 14L
+
+        /** Of what somebody weighs, for one dumbbell once. The server has the same number. */
+        private const val MOST_IN_A_HAND = 0.75
+        private const val MOST_REST = 90
     }
 }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.body.BodyMap
+import com.gymmr.app.food.short
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.notify.ReminderCard
 import com.gymmr.app.training.Catalog
@@ -45,6 +46,7 @@ import com.gymmr.app.training.Credit
 import com.gymmr.app.training.Evolution
 import com.gymmr.app.training.Item
 import com.gymmr.app.training.Month
+import com.gymmr.app.training.ProgressCard
 import com.gymmr.app.training.Thumb
 import com.gymmr.app.training.Today
 import com.gymmr.app.training.Week
@@ -64,16 +66,17 @@ import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.pressable
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** The whole month, a week at a time and one card per day. Tap a day to see its exercises. */
 @Composable
-fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit) {
+fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}) {
     val month = today.month
     var number by rememberSaveable(month.id, today.week.number) { mutableIntStateOf(today.week.number) }
-    val week = month.weeks.find { it.number == number } ?: today.week
+    val week = month.calendar.find { it.number == number } ?: today.week
     val thisWeek = week.number == today.week.number
-    var open by rememberSaveable(month.id, week.number) { mutableStateOf(today.workout.id.takeIf { thisWeek }) }
+    var open by rememberSaveable(month.id, week.number) { mutableStateOf(today.workout?.id.takeIf { thisWeek }) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
@@ -91,7 +94,7 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
             }
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                 Text("Semana", Modifier.align(Alignment.CenterVertically).padding(end = 4.dp), Type.Muted)
-                month.weeks.forEach { one ->
+                month.calendar.forEach { one ->
                     Chip(
                         one.number.toString(), { number = one.number },
                         Modifier.semantics { contentDescription = "Semana ${one.number}" },
@@ -100,17 +103,22 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
                 }
             }
             WeekWords(week)
+            ProgressCard(today.book, catalog, onProgress)
+            if (week.number == 0 && thisWeek) {
+                Text(month.adaptationWords(), style = Type.Muted)
+                Button("Conferir minhas medidas", actions.onProfile, Modifier.fillMaxWidth(), outlined = true)
+            }
             repeat(7) { day ->
                 val workout = week.workouts.find { it.day == day }
                 val name = if (thisWeek && today.isToday(day)) "Hoje" else DayNames[day]
                 if (workout == null) {
-                    RestDay(name)
+                    if (week.number != 0) RestDay(name)
                 } else {
                     val log = today.book.logOf(workout, week)
                     TrainingDay(
                         if (log != null) "$name, feito" else name, workout, catalog, workout.id == open,
                         onClick = { open = if (open == workout.id) null else workout.id },
-                        onTrain = if (log == null && thisWeek) ({ onTrain(workout) }) else null,
+                        onTrain = if (log == null && thisWeek && (!today.adapting || day >= today.weekday)) ({ onTrain(workout) }) else null,
                     )
                 }
             }
@@ -123,6 +131,10 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
         }
     }
 }
+
+internal fun Month.adaptationWords() =
+    "A Semana 1 começa na segunda, ${LocalDate.parse(start).short()}. Até lá, confere tuas medidas e conhece a academia. " +
+        "Os treinos desta semana são opcionais."
 
 /** What this week is for, and what the coach changed after reading the one before. */
 @Composable

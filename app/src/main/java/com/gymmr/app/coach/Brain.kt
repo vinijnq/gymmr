@@ -97,7 +97,7 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
     }
 
     /** The question as the app would ask it. */
-    private fun Checked.plainly() = next?.let { Feeling.curious(it.opener) } ?: GOODBYE
+    private fun Checked.plainly() = next?.let { Feeling.curious(it.opener) } ?: if (open.isEmpty()) GOODBYE else LATER
 
     private fun messages(rules: String, said: List<Line>, now: String): JsonArray = buildJsonArray {
         fun message(role: String, content: String) = addJsonObject {
@@ -158,6 +158,9 @@ class ChatBrain(private val ai: AiApi, private val today: () -> LocalDate = Loca
     companion object {
         private const val MEMORY = 10_000
         private const val GOODBYE = "[warm] Fechou, já deu pra te conhecer. Agora vem o teu resumo."
+
+        /** For whoever stops halfway. The summary only comes once nothing is missing. */
+        private const val LATER = "[warm] Beleza, a gente para por aqui. Quando tu quiser, seguimos de onde parou."
 
         /** How much of the conversation it takes to understand one message. */
         private const val RECENT = 60

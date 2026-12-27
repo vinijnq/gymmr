@@ -101,7 +101,7 @@ fun DietScreen(store: AthleteStore, kitchen: Kitchen, voice: Voice?, building: B
         footer = {
             if (done) Button("Pronto", onClose, Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Composer(table, talk, "Quer mudar alguma coisa?", accent, photos = false) { text, _ -> kitchen.say(table, text) }
+            Composer(table, talk, "Quer mudar alguma coisa?", accent, photos = true) { text, photo -> kitchen.say(table, text, photo) }
         },
     ) {
         // The first message was put together here out of taps, so nobody needs to read it.

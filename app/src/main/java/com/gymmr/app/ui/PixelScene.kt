@@ -379,7 +379,7 @@ private val Fronds = listOf(
 private val Craters = listOf(Triple(-0.35f, -0.25f, 0.24f), Triple(0.38f, 0.12f, 0.17f), Triple(-0.12f, 0.48f, 0.15f), Triple(0.18f, -0.6f, 0.11f))
 
 private val Bayer = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
-private fun bayer(x: Int, y: Int) = (Bayer[(y and 3) * 4 + (x and 3)] + 0.5f) / 16f
+internal fun bayer(x: Int, y: Int) = (Bayer[(y and 3) * 4 + (x and 3)] + 0.5f) / 16f
 
 /** Cuts a smooth value into [steps] and blends the edges with the classic pixel art checker. */
 private fun stepped(value: Float, steps: Int, x: Int, y: Int) = floor(value * steps + bayer(x, y)) / steps

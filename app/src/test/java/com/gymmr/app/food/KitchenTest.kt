@@ -150,6 +150,47 @@ class KitchenTest {
     }
 
     @Test
+    fun dailyChatsResumeIndependentlyWithoutSavingPictures() = runBlocking {
+        store.pantry = Pantry(agreed = true)
+        val yesterday = today.minusDays(1)
+        val first = kitchen.chats.current(yesterday, false)
+        first.ideasOnly = true
+        suspend fun send(table: Table, text: String, reply: String, photo: String? = null): Question {
+            answers += steps("""{"step":"text","text":"$reply"}""", """{"step":"done"}""")
+            kitchen.say(table, text, photo)
+            wait { !table.thinking }
+            return Json.decodeFromString(Question.serializer(), asked.last { it.first == "POST /v1/food/talk" }.second)
+        }
+        val recipe = send(first, "O que dá pra fazer?", "Faz uma omelete.", "/9j/AA==")
+        assertTrue(recipe.ideasOnly)
+        assertEquals(yesterday.toString(), recipe.day)
+        assertEquals("/9j/AA==", recipe.photo)
+        val other = kitchen.chats.new(yesterday, false)
+        assertEquals("Sem misturar assuntos", 1, send(other, "Café", "Anotei.").messages.size)
+        assertEquals("Sem misturar dias", 1, send(kitchen.log, "Arroz", "Almoço.").messages.size)
+        val phone = AthleteStore(context, "rafa@example.com")
+        val restored = FoodChats(phone)
+        assertEquals("Café", restored.current(yesterday, false).lines.first().text)
+        assertTrue(restored.history(true).isEmpty())
+        assertTrue(restored.current(yesterday, true).lines.isEmpty())
+        assertTrue(AthleteStore(context, "bia@example.com").foodHistory.chats.isEmpty())
+        val original = restored.history(false).last()
+        assertTrue(original.lines.first().photo)
+        assertFalse(Json.encodeToString(FoodHistory.serializer(), phone.foodHistory).contains("/9j/"))
+        val resumed = kitchen.chats.select(original)
+        resumed.ideasOnly = false
+        val ate = send(resumed, "Comi a omelete", "Anotei.")
+        assertFalse(ate.ideasOnly)
+        assertEquals(null, ate.photo)
+        assertEquals(listOf("O que dá pra fazer?", "Faz uma omelete.", "Comi a omelete"), ate.messages.map { it.text })
+        kitchen.chats.remove(original)
+        assertEquals("Café", kitchen.chats.current(yesterday, false).lines.first().text)
+        assertEquals(2, store.foodHistory.chats.size)
+        kitchen.forget()
+        assertTrue(AthleteStore(context, "rafa@example.com").foodHistory.chats.isEmpty())
+    }
+
+    @Test
     fun aDroppedLineAsksTheSameQuestionAgain() = runBlocking {
         store.pantry = Pantry(agreed = true)
         answers += steps("""{"step":"text","text":"Ano"}""")

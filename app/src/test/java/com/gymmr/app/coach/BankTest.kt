@@ -28,7 +28,7 @@ class BankTest {
     private fun openers(): List<String> {
         fun about(field: com.gymmr.app.athlete.Field<*>, profiles: List<Profile>) =
             // Half of a question that goes in pairs may be settled already.
-            profiles.flatMap { profile -> listOf(profile, profile.skip(Fields.WhyNow), profile.skip(Fields.QuitBefore), profile.skip(Fields.DidNotWork)) }
+            profiles.flatMap { profile -> listOf(profile, profile.with(Fields.WhyNow, "Saúde"), profile.with(Fields.QuitBefore, emptyList()), profile.with(Fields.DidNotWork, emptyList())) }
                 .mapNotNull { profile -> plan(profile).find { field in it.fields }?.opener }
         val pains = BodyPart.entries.filter { it.one != null }.flatMap { part -> if (part.sided) Side.entries.map(part::name) else listOf(part.name(null)) }
         val hates = Muscle.entries.flatMap { muscle ->
@@ -45,7 +45,7 @@ class BankTest {
             about(Fields.Sports, (6..12).map { Profile().with(Fields.Sleep, it / 2.0) }) +
             about(Fields.DidNotWork, listOf(strong)) +
             about(Fields.Worked, listOf(12, 18, 24, 36, 48, 60, 72, 84, 96, 120, 180, 240).map { Profile().with(Fields.Experience, it.toDouble()) }) +
-            listOf(Profile(), hurt).flatMap { plan(it, later = true) + plan(it, asked = chat, later = true) }.map { it.opener } +
+            listOf(Profile(), hurt).flatMap { plan(it) + plan(it, asked = chat) }.map { it.opener } +
             Fields.Asked.map { it.question }
     }
 

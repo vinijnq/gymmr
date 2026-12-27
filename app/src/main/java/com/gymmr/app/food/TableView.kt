@@ -1,6 +1,7 @@
 package com.gymmr.app.food
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,12 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,7 @@ fun HitchCard(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Boolean, modifier: Modifier = Modifier, onSay: (text: String, photo: String?) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by table::draft
     // Not saved with the state of the screen: it is too big for that.
     var photo by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -123,7 +124,7 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
         val note = trouble ?: talk.deaf
         if (note != null) Text(note, style = Type.Small)
         if (picking) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Tirar foto", { picking = false; camera.take() })
                 Chip("Da galeria", { picking = false; camera.choose() })
                 Chip("Deixa", { picking = false }, quiet = true)
@@ -132,7 +133,8 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
         if (photo != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Check, color = accent, size = 18.dp)
-                Text("Foto pronta. Diz o que não dá pra ver, tipo o óleo.", Modifier.weight(1f).padding(horizontal = 8.dp), Type.Small)
+                Text("Foto pronta", Modifier.weight(1f).padding(horizontal = 8.dp), Type.Small)
+                if (talk.able && text.isBlank()) IconButton(Icons.Mic, "Falar sobre a foto", microphone, enabled = !table.thinking)
                 TextButton("Tirar", { photo = null })
             }
         }

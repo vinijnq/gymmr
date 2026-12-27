@@ -1,9 +1,14 @@
 package com.gymmr.app.coach
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -14,15 +19,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** The phone's own. */
-object Loudspeaker : Player {
-    private val Attributes: AudioAttributes
-        get() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+/** The phone's own. The music of another app goes on, quieter for as long as there is something to say. */
+class Loudspeaker(context: Context) : Player {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val later = Handler(Looper.getMainLooper())
+    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private val quieter = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(attributes).setOnAudioFocusChangeListener({}, later).build()
+    private val release = Runnable { audio.abandonAudioFocusRequest(quieter) }
+    private var talking = 0
 
-    override suspend fun recording(file: File) {
+    /** Says nothing at all when Android refuses, which it does during a phone call. */
+    private suspend fun over(play: suspend () -> Unit) {
+        synchronized(this) {
+            later.removeCallbacks(release)
+            if (audio.requestAudioFocus(quieter) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+            talking++
+        }
+        try {
+            play()
+        } finally {
+            // Several lines in a row are one speech, or the music would jump up and down between them.
+            synchronized(this) { if (--talking == 0) later.postDelayed(release, BREATH_MILLIS) }
+        }
+    }
+
+    override suspend fun recording(file: File) = over {
         val player = MediaPlayer()
         try {
-            player.setAudioAttributes(Attributes)
+            player.setAudioAttributes(attributes)
             player.setDataSource(file.path)
             player.prepare()
             suspendCancellableCoroutine { waiting ->
@@ -38,7 +63,7 @@ object Loudspeaker : Player {
         }
     }
 
-    override suspend fun samples(rate: Int, samples: ReceiveChannel<ByteArray>) {
+    override suspend fun samples(rate: Int, samples: ReceiveChannel<ByteArray>) = over {
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setSampleRate(rate)
@@ -46,7 +71,7 @@ object Loudspeaker : Player {
             .build()
         val smallest = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = AudioTrack.Builder()
-            .setAudioAttributes(Attributes)
+            .setAudioAttributes(attributes)
             .setAudioFormat(format)
             .setBufferSizeInBytes(maxOf(smallest, rate * SAMPLE / 2))
             .build()
@@ -75,6 +100,9 @@ object Loudspeaker : Player {
         }
     }
 
-    /** Bytes in one. */
-    private const val SAMPLE = 2
+    private companion object {
+        /** Bytes in one. */
+        const val SAMPLE = 2
+        const val BREATH_MILLIS = 700L
+    }
 }

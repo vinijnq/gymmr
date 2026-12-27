@@ -324,6 +324,22 @@ class GymBrainTest {
     }
 
     @Test
+    fun oneMoreExerciseGoesInEvenWhenTheWorkoutIsOver() = runBlocking {
+        val over = Sample.session().let { all -> (1..all.totalSets).fold(all) { now, _ -> now.complete(now.current!!.kg, now.current!!.reps, Feel.Good, 0) } }
+        val floor = TestFloor(over)
+        calls("incluir_exercicio" to """{"entra":"leg-extension","quando":"fim","series":3,"repeticoes":12,"carga_kg":35}""")
+        words("[energetic] Botei a extensora.")
+        assertNotNull(brain.turn(floor, "bora mais um", emptyList()) {})
+        assertEquals("leg-extension", floor.session.current!!.id)
+        val asked = sent()
+        assertTrue("Já fez tudo" in asked.said().last()["content"]!!.jsonPrimitive.content)
+        val tools = asked["tools"]!!.jsonArray.map { it.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content }
+        assertTrue("incluir_exercicio" in tools && "mudar_carga" !in tools)
+        val rules = asked.said().first()["content"]!!.jsonPrimitive.content
+        assertTrue("incluir_exercicio(" in rules && "Não tem ferramenta" !in rules)
+    }
+
+    @Test
     fun anEmergencyStopsWithoutAWordFromTheAi() = runBlocking {
         val floor = TestFloor(Sample.session())
         calls("parar_treino" to "{}")

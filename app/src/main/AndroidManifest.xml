@@ -7,6 +7,13 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- For a workout to go on with the phone locked. Of the ways Android has to allow the kind "health", declaring
+         the sensors is the one that asks the person for nothing. The app reads no sensor. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
@@ -34,6 +41,11 @@
             </intent-filter>
         </receiver>
 
+        <service
+            android:name=".training.WorkoutService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+
         <!-- Where the camera leaves the photo of a meal, which is erased as soon as it is read. -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -55,6 +67,6 @@
             android:value="push" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_mark" />
+            android:resource="@drawable/ic_notice" />
     </application>
 </manifest>
