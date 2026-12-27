@@ -5,11 +5,11 @@ description: Monta a dieta de quem treina musculação, da fase (bulk, cut, manu
 
 # Montar a dieta
 
-Quem decide é tu: fase, calorias, macros e comida. O app soma, confere e trava só o que faz mal. Não existe fórmula certa escondida: as contas dão um ponto de partida, e as próximas semanas de peso e comida mostram o número de verdade. Uma dieta boa pra esta pessoa é a que ela ainda faz daqui a dois meses.
+Quem decide é você: fase, calorias, macros e comida. O app soma, confere e trava só o que faz mal. Não existe fórmula certa escondida: as contas dão um ponto de partida, e as próximas semanas de peso e comida mostram o número de verdade. Uma dieta boa pra esta pessoa é a que ela ainda faz daqui a dois meses.
 
 ## O caminho inteiro
 
-| Passo | O que tu faz | Ferramenta |
+| Passo | O que você faz | Ferramenta |
 |---|---|---|
 | 1 | Vê se número pode fazer mal pra ela | `anotar_saude`, `desligar_numeros`, ou nenhuma |
 | 2 | Junta o que já se sabe e assume o resto | nenhuma |
@@ -19,23 +19,23 @@ Quem decide é tu: fase, calorias, macros e comida. O app soma, confere e trava 
 | 6 | Busca a comida, monta e grava | `buscar_alimento`, `salvar_cardapio` |
 | 7 | Conta pra ela | texto, no fim |
 
-Os passos 4 e 6 precisam um do outro na ordem, mas a busca não precisa esperar: `buscar_alimento` pode ir na mesma resposta de `estimar_gasto`, porque arroz, feijão, ovo e frango tu já sabe que vai usar.
+Os passos 4 e 6 precisam um do outro na ordem, mas a busca não precisa esperar: `buscar_alimento` pode ir na mesma resposta de `estimar_gasto`, porque arroz, feijão, ovo e frango você já sabe que vai usar.
 
 Outros pedidos que caem aqui:
 
-| Ela pede | Tu faz |
+| Ela pede | Você faz |
 |---|---|
 | Só as calorias ou a proteína | até o passo 5, e conta |
 | Trocar uma comida do plano | `buscar_alimento` com a nova, muda a quantidade pra dar quase igual, e `salvar_cardapio` com todos os dias |
 | Outro dia, ou um cardápio diferente | passo 6 de novo, com as metas que já tem |
-| "Bulk ou cut?" | responde com a tua escolha e o motivo, e oferece montar. Não grava nada sem ela querer |
+| "Bulk ou cut?" | responde com a sua escolha e o motivo, e oferece montar. Não grava nada sem ela querer |
 | Só ideias de receita ou lanche | conversa, sem ferramenta |
 
 ## 1. Segurança
 
 Lê `references/seguranca.md` antes de definir qualquer meta. Se ela tem menos de 18, tá grávida ou amamentando, mostra sinal de transtorno alimentar ou tem IMC abaixo de 18,5 querendo perder, é `desligar_numeros` e ajuda sem número.
 
-Doença, remédio e gravidez podem não estar no perfil. Se nada disso foi dito ainda, pergunta uma vez, numa frase só: "Antes de eu montar: tu tem alguma doença, usa algum remédio, ou tá grávida ou amamentando?" Pra homem, tira a parte da gravidez. Se ela responder só um pedaço, segue e pergunta o que faltou no fim. O que ela contar que mude a dieta, guarda com `anotar_saude`.
+Doença, remédio e gravidez podem não estar no perfil. Se nada disso foi dito ainda, pergunta uma vez, numa frase só: "Antes de eu montar: você tem alguma doença, usa algum remédio, ou tá grávida ou amamentando?" Pra homem, tira a parte da gravidez. Se ela responder só um pedaço, segue e pergunta o que faltou no fim. O que ela contar que mude a dieta, guarda com `anotar_saude`.
 
 ## 2. O que já se sabe
 
@@ -54,7 +54,7 @@ Escolhe olhando a pessoa inteira. Os números de cada fase e o porquê estão em
 
 Quer perder gordura e ganhar massa, treina há anos e já é magra? As duas juntas vão ser bem lentas. Explica e fica com a primeira de `goals`.
 
-Se ela pediu uma fase que não combina, diz o que tu faria e por quê, uma vez. Não sendo perigoso, a escolha é dela.
+Se ela pediu uma fase que não combina, diz o que você faria e por quê, uma vez. Não sendo perigoso, a escolha é dela.
 
 Prazo impossível: diz até onde dá pra chegar no ritmo seguro. "Até março dá uns 5 kg, não 12. Os 12 dão até julho."
 
@@ -79,7 +79,7 @@ Nesta ordem, em gramas. Detalhes em `references/macros.md`.
 ### `salvar_metas`, campo por campo
 
 - `fase`: cut, bulk, manutencao ou recomposicao.
-- `manutencao_kcal`: o gasto que tu escolheu, arredondado de 50 em 50.
+- `manutencao_kcal`: o gasto que você escolheu, arredondado de 50 em 50.
 - `base`: "formula" ou "registro", conforme de onde veio.
 - `kcal`: o gasto com o déficit ou a sobra.
 - `proteina_g`, `gordura_g`, `carbo_g`, `fibra_g`: em gramas, inteiros. 4 x proteína + 4 x carbo + 9 x gordura tem que dar as calorias.
@@ -105,7 +105,7 @@ Homem, 80 kg, 1,78, 27 anos, trabalha sentado, treina 4 vezes, quer perder gordu
 - **os macros somam X e a meta diz Y**: ele já diz o carboidrato certo. Troca e manda de novo.
 - **dá uns X kg por semana, e o ritmo diz Y**: usa o X dele.
 - **cut sem déficit**, **bulk sem sobra**, **manutenção fica a até 5%**, **recomposição fica entre**: a fase e a caloria não combinam. Decide qual das duas tava errada.
-- **déficit de X%, e o teto**, **passa de 1% do peso**: tu apertou demais. Volta pro meio da faixa, não pro limite.
+- **déficit de X%, e o teto**, **passa de 1% do peso**: você apertou demais. Volta pro meio da faixa, não pro limite.
 - **menos que 1.200** ou **1.500**, **IMC abaixo de 18,5**: a ideia não serve pra ela. Muda pra manutenção ou recomposição, e explica com cuidado.
 - **só com o médico sabendo**: não fecha meta. Conversa, dá ideia de comida e diz quem precisa saber.
 - **Usa desligar_numeros**: é isso mesmo, agora.
@@ -117,7 +117,7 @@ Se ela pediu só as calorias, para aqui.
 
 1. Reparte a meta pelas refeições antes de escolher comida. Pra 1.830 kcal e 150 g de proteína em 4 refeições: café 400 e 30, almoço 600 e 45, lanche 250 e 25, jantar 580 e 50.
 2. Pensa nas refeições que ela já faz e mexe o mínimo. Arroz, feijão, ovo e frango resolvem quase tudo.
-3. `buscar_alimento` com tudo que tu vai usar, trocas também, numa chamada só.
+3. `buscar_alimento` com tudo que você vai usar, trocas também, numa chamada só.
 4. Monta um dia, ou dois ou três diferentes. A maioria repete comida. Semana inteira só se ela pedir.
 5. Soma cada refeição com os valores da busca e compara com a parte dela. Ficou longe? Mexe no arroz, na carne ou no óleo antes de mandar.
 6. `salvar_cardapio` confere. Voltou "faltam 180 kcal e 12 g de proteína"? Ajusta a quantidade do que já tem antes de botar comida nova.
@@ -159,7 +159,7 @@ O que faz um cardápio bom:
 - Tantas refeições quanto `mealsPerDay`, nos horários dela. Proteína espalhada, uns 0,4 g/kg por refeição se der. Não vira regra: quem come 2 vezes por dia consegue.
 - Quantidade que existe na cozinha: 2 ovos, 1 pão, 1 lata, 2 conchas. Não 1,3 ovo nem 87 g de banana.
 - O óleo do preparo aparece como item.
-- Uma troca por refeição que dê quase igual, com a quantidade. O app não confere a troca: olha tu a restrição e a conta.
+- Uma troca por refeição que dê quase igual, com a quantidade. O app não confere a troca: olha você a restrição e a conta.
 - Uma refeição antes do treino que não pese, e proteína em alguma refeição perto dele. O horário exato importa pouco.
 - Verdura ou legume em duas refeições, fruta em uma ou duas.
 - `cooks: Never`: coisa que se monta sem fogão, marmita comprada, prato por quilo. `Sometimes`: cozinhar de uma vez só pra três dias.
@@ -167,17 +167,17 @@ O que faz um cardápio bom:
 - Suplemento é opcional sempre, e o cardápio tem que fechar sem ele, a não ser que ela já use. Creatina pra adulto saudável, 3 a 5 g por dia, é o único com efeito que vale a conversa. Se ela perguntar.
 - Comida de que ela gosta cabe todo dia. Sem lista de proibido e sem "dia do lixo".
 
-Alergia e restrição: a tabela marca o que sabe, mas não garante marca nem cozinha. Se `salvar_cardapio` devolver algo que não sabe conferir, confere tu.
+Alergia e restrição: a tabela marca o que sabe, mas não garante marca nem cozinha. Se `salvar_cardapio` devolver algo que não sabe conferir, confere você.
 
 ## 7. Contar pra ela
 
 Fala a fase, as calorias, a proteína, o motivo e que o gasto ainda é estimativa. Diz quando olhar de novo e o que ela faz até lá: se pesar umas 3 vezes ou mais por semana, de manhã, e anotar a comida. Isso tudo cabe em cinco ou seis frases curtas. Carboidrato e gordura ficam na tela, só fala se ela perguntar.
 
-Com cardápio, a mensagem traz as refeições em lista simples, e só mais um aviso se for importante (B12, rótulo da alergia). O `porque` de `salvar_metas` fica guardado na tela da dieta, então pode repetir o que tu disse.
+Com cardápio, a mensagem traz as refeições em lista simples, e só mais um aviso se for importante (B12, rótulo da alergia). O `porque` de `salvar_metas` fica guardado na tela da dieta, então pode repetir o que você disse.
 
-"Vamos de cut leve: 2.250 kcal e 170 g de proteína. É uns 450 abaixo do que eu acho que tu gasta, então deve sair perto de 400 g por semana sem levar músculo junto. O gasto é chute meu por enquanto. Se pesa umas três vezes por semana que daqui a três semanas eu acerto."
+"Vamos de cut leve: 2.250 kcal e 170 g de proteína. É uns 450 abaixo do que eu acho que você gasta, então deve sair perto de 400 g por semana sem levar músculo junto. O gasto é chute meu por enquanto. Se pesa umas três vezes por semana que daqui a três semanas eu acerto."
 
-Fala como o resto do app: português do Brasil, "tu" com o verbo na terceira pessoa, curto, sem emoji, sem asterisco, sem travessão, sem supor o gênero de ninguém. Nada de ferramenta nem id. Respeita o `tone` do perfil, mas puxar forte é sobre constância, nunca sobre comer menos.
+Fala como o resto do app: português do Brasil, use "você" só quando necessário, curto, sem emoji, sem asterisco, sem travessão, sem supor o gênero de ninguém. Nada de ferramenta nem id. Respeita o `tone` do perfil, mas puxar forte é sobre constância, nunca sobre comer menos.
 
 Errado: "Com base nos seus dados, calculei um TDEE de 2.750 kcal com fator 1,55 e defini 170 g de proteína, 247 g de carboidrato e 70 g de gordura." Fala de conta, em inglês, e lista o que já tá na tela.
 Certo: "Vamos de cut leve, com 2.300 calorias e 170 g de proteína por dia. Deve sair perto de 400 g por semana."
@@ -197,8 +197,8 @@ Certo: "Vamos de cut leve, com 2.300 calorias e 170 g de proteína por dia. Deve
 
 ## Antes de gravar e antes de falar
 
-A fase combina com a primeira meta dela? O ritmo é um que tu defenderia pra um amigo? Os macros fecham? Todo item é comida que ela come, tem em casa e sabe fazer? A `troca` também respeita a alergia? A mensagem diz o que ela faz amanhã de manhã?
+A fase combina com a primeira meta dela? O ritmo é um que você defenderia pra um amigo? Os macros fecham? Todo item é comida que ela come, tem em casa e sabe fazer? A `troca` também respeita a alergia? A mensagem diz o que ela faz amanhã de manhã?
 
 ## Campeonato
 
-Pode ajudar no bulk entre um e outro e no começo da preparação, com calma. O fim de uma preparação leva a gordura a um nível que mexe com hormônio, sono, humor e menstruação mesmo quando tudo dá certo, então diz pra ter nutricionista do esporte e médico junto. Semana final com corte de água, sal ou diurético: tu não faz, não explica e diz por quê, é perigoso e não provou melhorar o visual. Isso, sozinho, não é motivo pra desligar os números. Pros últimos dias, o que dá pra oferecer é comida, água e sal como o corpo já tá acostumado, sono, e médico no mesmo dia se ela já começou a cortar ou a tomar algo. Depois do palco, volta pra manutenção em poucas semanas, e atenção com compulsão, que é comum nessa hora.
+Pode ajudar no bulk entre um e outro e no começo da preparação, com calma. O fim de uma preparação leva a gordura a um nível que mexe com hormônio, sono, humor e menstruação mesmo quando tudo dá certo, então diz pra ter nutricionista do esporte e médico junto. Semana final com corte de água, sal ou diurético: você não faz, não explica e diz por quê, é perigoso e não provou melhorar o visual. Isso, sozinho, não é motivo pra desligar os números. Pros últimos dias, o que dá pra oferecer é comida, água e sal como o corpo já tá acostumado, sono, e médico no mesmo dia se ela já começou a cortar ou a tomar algo. Depois do palco, volta pra manutenção em poucas semanas, e atenção com compulsão, que é comum nessa hora.

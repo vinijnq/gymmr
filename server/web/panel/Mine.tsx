@@ -38,7 +38,7 @@ export function Mine({ me, changed }: { me: Me; changed: () => void }) {
       {!month && (
         <>
           <p className="lede">
-            Teu treino aparece aqui depois que tu monta no app. Entra nele com <b className="email">{me.email}</b>.
+            Para ver o treino aqui, monte o plano no app. Entre com <b className="email">{me.email}</b>.
           </p>
           <App />
         </>
@@ -58,7 +58,7 @@ export function Mine({ me, changed }: { me: Me; changed: () => void }) {
       <section className="yours">
         <h2>Conta</h2>
         {!me.admin && <p>{me.plan ? `Plano ${me.plan}. Nada é cobrado por enquanto.` : `Plano da ${ours.concat(theirs)[0]?.name}.`}</p>}
-        <p>Aqui é só para ver. Treino, comida e peso tu muda no app.</p>
+        <p>Para editar treinos, refeições ou peso, abra o app.</p>
         <Erase word="Apagar minha conta" />
       </section>
     </>
@@ -83,8 +83,8 @@ function Question({ gym, name, changed }: { gym: string; name: string; changed: 
   return (
     <aside className="question">
       <p>
-        <b>{name}</b> colocou teu e-mail na lista de alunos. Tu treina lá?
-        {trouble && <span role="alert"> Não foi. Tenta de novo.</span>}
+        <b>{name}</b> incluiu seu e-mail na lista de alunos. Você treina lá?
+        {trouble && <span role="alert"> Não foi possível salvar. Tente novamente.</span>}
       </p>
       <button className="button small" onClick={() => void answer(true)}>
         Treino lá
@@ -305,8 +305,8 @@ function Sharing({ gyms, changed }: { gyms: Me["memberships"]; changed: () => vo
     <section className="sharing">
       <h2>O que a academia vê</h2>
       <p>
-        Se tu ligar, ela vê quantos dias tu treinou neste mês e qual foi o último. Ela não vê os exercícios, as cargas, o peso, a comida, as dores nem o que tu fala com o coach.
-        Tu desliga quando quiser, e ela para de ver na hora.
+        Com a autorização, a academia vê apenas quantos dias você treinou neste mês e a data do último treino. Exercícios, cargas, peso, alimentação, dores e conversas com o treinador continuam privados.
+        Ao desativar, o acesso termina na hora.
       </p>
       <ul>
         {gyms.map(({ gym, name, shares }) => (
@@ -316,7 +316,7 @@ function Sharing({ gyms, changed }: { gyms: Me["memberships"]; changed: () => vo
           </li>
         ))}
       </ul>
-      {trouble && <p role="alert">Não deu para mudar. Tenta de novo.</p>}
+      {trouble && <p role="alert">Não foi possível salvar a alteração. Tente novamente.</p>}
     </section>
   );
 }

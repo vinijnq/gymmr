@@ -67,7 +67,7 @@ export function Door() {
       setMe(null);
       if (back.signup) setView("cadastro");
       if (!back.credential) return setTrouble("O login foi cancelado. Dá para tentar de novo.");
-      void run(() => ask("/login", "POST", back), "Não deu para entrar. Tenta de novo.", back.signup);
+      void run(() => ask("/login", "POST", back), "Não foi possível entrar. Tente novamente.", back.signup);
       return;
     }
     // Anybody may open this one, like a phone that got here from the code on a computer.
@@ -91,12 +91,12 @@ export function Door() {
     setTrouble(undefined);
     toGoogle(signup).catch(() => {
       setBusy(false);
-      setTrouble("O login não abriu. Confere a internet e tenta de novo.");
+      setTrouble("Não foi possível abrir o login. Verifique a conexão e tente novamente.");
     });
   };
   const pending = view === "plano" ? me?.memberships.find(({ joined }) => !joined) : undefined;
   const plan = me?.plans[0];
-  const answer = (mine: boolean) => run(() => ask(`/mine/gyms/${pending!.gym}`, "PUT", { mine }), "Não foi. Tenta de novo.");
+  const answer = (mine: boolean) => run(() => ask(`/mine/gyms/${pending!.gym}`, "PUT", { mine }), "Não foi possível salvar. Tente novamente.");
 
   let words: ReactNode, action: ReactNode, small: ReactNode;
   if (view === "entrar") {
@@ -111,10 +111,10 @@ export function Door() {
       </>
     );
   } else if (view === "cadastro") {
-    words = <h1>Cria tua conta</h1>;
+    words = <h1>Crie sua conta</h1>;
     if (me) {
       action = (
-        <button className="button" disabled={busy} onClick={() => void run(() => ask("/account", "POST"), "Não deu para criar. Tenta de novo.")}>
+        <button className="button" disabled={busy} onClick={() => void run(() => ask("/account", "POST"), "Não foi possível criar a conta. Tente novamente.")}>
           Criar conta
         </button>
       );
@@ -135,10 +135,10 @@ export function Door() {
     const back = ready && sessionStorage.getItem(BACK) !== null;
     words = (
       <>
-        <h1>{ready ? "Tudo pronto" : "Baixa o app"}</h1>
+        <h1>{ready ? "Tudo pronto" : "Baixe o app"}</h1>
         {ready && device !== "apple" && (
           <p>
-            {back ? "Volta para o app, que ele já abre com" : "No app, entra com"} <b>{me.email}</b>.
+            {back ? "Volte ao app para continuar com" : "No app, entre com"} <b>{me.email}</b>.
           </p>
         )}
       </>
@@ -149,7 +149,7 @@ export function Door() {
     words = (
       <>
         <h1 className={pending.name.length > 26 ? "long" : undefined}>{pending.name}</h1>
-        <p>Colocou teu e-mail na lista de alunos, e o plano fica por conta da academia. Tu treina lá?</p>
+        <p>A academia cadastrou seu e-mail e vai pagar pelo plano. Você treina lá?</p>
       </>
     );
     action = (
@@ -172,7 +172,7 @@ export function Door() {
       </>
     );
     action = (
-      <button className="button" disabled={busy} onClick={() => void run(() => ask("/account/plan", "PUT", { plan: plan.id }), "Não deu para escolher. Tenta de novo.")}>
+      <button className="button" disabled={busy} onClick={() => void run(() => ask("/account/plan", "PUT", { plan: plan.id }), "Não foi possível salvar o plano. Tente novamente.")}>
         Escolher este plano
       </button>
     );

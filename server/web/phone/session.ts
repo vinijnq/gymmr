@@ -101,7 +101,7 @@ export function fewer(session: Session): Session {
   const block = current(session);
   if (!block) return session;
   const reps = block.reps - 2;
-  if (reps < 4) return say(session, "Menos que isso já não vale a série. Me conta o que tá pegando.");
+  if (reps < 4) return say(session, "A série já está no mínimo. O que está dificultando o exercício?");
   return changed(session, put(session, { ...block, reps }), `${name(block)}: ${block.reps} → ${reps} repetições`);
 }
 
@@ -137,7 +137,7 @@ export function hurry(session: Session): Session {
   if (extra.length === left.length) extra = extra.slice(1);
   if (extra.length) return changed(session, session.blocks.filter((block) => !extra.includes(block)), `Tirei ${listed(extra.map(name))}`);
   const long = left.filter((block) => block.sets - block.done.length > 1 && block.sets > 2);
-  if (!long.length) return say(session, "Já tá no mínimo que vale a pena.");
+  if (!long.length) return say(session, "A série já está no mínimo.");
   return changed(session, session.blocks.map((block) => (long.includes(block) ? { ...block, sets: block.sets - 1 } : block)), ...long.map((block) => `${name(block)}: ${block.sets} → ${block.sets - 1} séries`));
 }
 

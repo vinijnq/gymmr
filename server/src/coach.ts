@@ -92,7 +92,7 @@ export class Coach {
     const { day } = localTime(this.now(), athlete.zone);
     return this.run(person, async (job) => {
       await this.month(person, day, job);
-      if (!job.watched) await this.notify(person, "Teu mês tá pronto", "Terminei de montar teu treino. Vem ver.").catch(() => {});
+      if (!job.watched) await this.notify(person, "Plano de treino disponível", "Confira os treinos das próximas quatro semanas.").catch(() => {});
     });
   }
 
@@ -163,7 +163,7 @@ export class Coach {
     const index = daysBetween(month.start, due) / 7;
     if (index >= WEEKS) {
       await this.month(person, today, job, due);
-      await this.notify(person, "Mês fechado", "Teu mês novo tá pronto. Vem ver o que evoluiu.").catch(() => {});
+      await this.notify(person, "Mês fechado", "Veja o resumo do mês e o novo plano de treino.").catch(() => {});
       return;
     }
     // Too late to change a week somebody already started.
@@ -172,7 +172,7 @@ export class Coach {
       job.stop.signal.throwIfAborted();
       month.weeks[index] = week;
       this.store.saveMonth(person, month);
-      await this.notify(person, "Semana nova", "Li tua semana e ajustei a próxima. Dá uma olhada.").catch(() => {});
+      await this.notify(person, "Semana nova", "O treino da próxima semana foi ajustado com base nos últimos registros.").catch(() => {});
       job.stop.signal.throwIfAborted();
     }
     this.store.markPlanned(person, due);

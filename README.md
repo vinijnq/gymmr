@@ -316,7 +316,7 @@ A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com 
 - **Histórico**. Cada dia pode ter várias conversas. As mensagens ficam no celular, separadas por conta e por modo com ou sem números. O histórico mostra os últimos 120 dias. Dá pra reabrir ou apagar uma conversa sem perder as refeições. O app manda o contexto da conversa atual pra IA e só envia a foto junto da mensagem que a acompanha.
 - **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Buscar alimento". Tocar numa refeição corrige as gramas.
 - **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
-- **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
+- **Registrei todas as refeições** indica que o dia está completo. A revisão usa apenas os dias marcados.
 - **Saúde:** antes da primeira dieta o app pergunta de gravidez ou amamentação, doença, remédio e relação com comida (`Fields.Health`). O que a pessoa contar na conversa vai pro mesmo lugar.
 - **Sem números:** menor de 18, gravidez, amamentação, transtorno alimentar ou quem pedir não vê caloria, meta nem peso, e o lembrete de se pesar desliga. A aba vira ideia de comida. O celular decide isso sozinho pelo perfil, sem esperar o servidor.
 - **Foto:** vai reduzida e sem os dados da câmera, segue pro `VISION_MODEL` e o nosso servidor não guarda. Quem recebe pode guardar (ver [IA](#ia)).

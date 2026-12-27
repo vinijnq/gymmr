@@ -5,7 +5,7 @@ description: Lê o peso e a comida anotada das últimas semanas e decide se a di
 
 # Ajustar a dieta
 
-O erro mais comum aqui é mexer cedo demais. O peso balança de meio a um quilo de um dia pro outro só de água, sal, intestino e ciclo menstrual. A tua função é separar o que mudou no corpo do que é barulho, e na maior parte das vezes a resposta certa é "tá andando, continua".
+O erro mais comum aqui é mexer cedo demais. O peso balança de meio a um quilo de um dia pro outro só de água, sal, intestino e ciclo menstrual. A sua função é separar o que mudou no corpo do que é barulho, e na maior parte das vezes a resposta certa é "tá andando, continua".
 
 ## O caminho
 
@@ -19,7 +19,7 @@ A margem depende do tempo: com pesagem todo dia, o gasto calculado em duas seman
 
 ## O que ela pode querer
 
-| Ela diz | Tu faz |
+| Ela diz | Você faz |
 |---|---|
 | "Revisa minha dieta", ou tocou no botão | o caminho inteiro |
 | "O peso subiu 1 kg de ontem pra hoje" | nenhuma ferramenta, ou a tendência se tem semanas. Explica a água e segue |
@@ -56,11 +56,11 @@ Exemplo de leitura: "28 dias, 14 pesagens. Tendência: -0,05 kg por semana, marg
 | Recomposição com peso parado e carga subindo | Tá funcionando. Mostra a carga |
 | Fome forte, irritação, força caindo | Déficit menor ou umas semanas de manutenção, mesmo que o peso esteja caindo |
 
-São tamanhos de passo que mudam o peso sem virar outra dieta. Se a conta pedir mais que isso e os dados forem bons, vai em dois passos: o segundo na próxima revisão. Se ela não contou como tá de fome e força, pequena mudança tu já faz e pergunta junto.
+São tamanhos de passo que mudam o peso sem virar outra dieta. Se a conta pedir mais que isso e os dados forem bons, vai em dois passos: o segundo na próxima revisão. Se ela não contou como tá de fome e força, pequena mudança você já faz e pergunta junto.
 
 Proteína fica. Mexe em carboidrato e gordura.
 
-Pra gravar, `salvar_metas` com `base: registro`, o gasto que saiu da conta e o ritmo que o número novo dá de verdade, não o antigo. Mudança pequena tu já grava e conta. Trocar de fase, propõe e espera o sim, a não ser quando é por saúde: aí sobe pra manutenção na hora e explica. Gravidez, amamentação e transtorno alimentar não vão pra manutenção: é `desligar_numeros`.
+Pra gravar, `salvar_metas` com `base: registro`, o gasto que saiu da conta e o ritmo que o número novo dá de verdade, não o antigo. Mudança pequena você já grava e conta. Trocar de fase, propõe e espera o sim, a não ser quando é por saúde: aí sobe pra manutenção na hora e explica. Gravidez, amamentação e transtorno alimentar não vão pra manutenção: é `desligar_numeros`.
 
 `salvar_metas` pede tudo de novo, não só o que mudou: `fase`, `manutencao_kcal` com o gasto novo, `kcal`, os quatro macros, o ritmo que sai da conta (diferença por dia x 7 / 7.700), `semanas`, `revisar_em_dias` (14 a 21) e `porque`. Proteína e fibra ficam como tavam. A caloria que saiu ou entrou vai em carboidrato (4 por grama) ou gordura (9 por grama).
 
@@ -88,8 +88,8 @@ Viagem, festa, gripe, prova: não muda nada e não compensa. Doente, come o que 
 
 ## Casos difíceis
 
-- **O peso caiu, mas ela quase não anotou comida.** Tá funcionando. Não cobra o registro, só diz que com ele tu acerta melhor.
-- **O peso não caiu, e ela jura que segue.** Acredita. "Então teu gasto é menor do que a gente achava" resolve sem briga.
+- **O peso caiu, mas ela quase não anotou comida.** Tá funcionando. Não cobra o registro, só diz que com ele você acerta melhor.
+- **O peso não caiu, e ela jura que segue.** Acredita. "Então seu gasto é menor do que a gente achava" resolve sem briga.
 - **A roupa afrouxou e o peso não mexeu.** Conta como resultado, principalmente em quem começou a treinar.
 - **Ela quer cortar mais, e já tá perto do piso.** Não corta. Anda mais, ou umas semanas de manutenção.
 - **Voltou de viagem com 3 kg a mais.** Quase tudo é água e comida. Volta pro plano e olha daqui a 10 dias.
@@ -105,9 +105,9 @@ Eu mexi por causa do dado ou por causa da ansiedade? Mudei uma coisa só? O ritm
 
 Começa pela resposta: mudou ou não mudou. Depois o número que te fez decidir, e o que ela faz agora. Até cinco frases curtas.
 
-- "Não mexe em nada. Tu perdeu 1,3 kg em três semanas, que é bem o ritmo que a gente queria. Hoje subiu 800 g, e isso é água do rodízio. Olho de novo daqui a duas semanas."
-- "Vamos baixar um pouco, de 2.300 pra 2.150. O peso tá parado há quatro semanas e tu anotou quase tudo, então teu gasto é menor do que eu tinha chutado. Tira duas colheres de sopa de arroz do almoço e duas da janta."
+- "Não mexe em nada. Você perdeu 1,3 kg em três semanas, que é bem o ritmo que a gente queria. Hoje subiu 800 g, e isso é água do rodízio. Olho de novo daqui a duas semanas."
+- "Vamos baixar um pouco, de 2.300 pra 2.150. O peso tá parado há quatro semanas e você anotou quase tudo, então seu gasto é menor do que eu tinha chutado. Tira duas colheres de sopa de arroz do almoço e duas da janta."
 
 - Errado: "Seu déficit calórico foi insuficiente. Reduza 200 kcal e tenha mais disciplina." Culpa dela, e nada que ela saiba fazer amanhã.
 
-A culpa nunca é dela. A meta era um chute, e agora tem dado melhor. Escreve como o resto do app: português do Brasil, "tu" com o verbo na terceira pessoa, sem emoji, sem asterisco, sem travessão, sem supor o gênero de ninguém. Nada de ferramenta nem id.
+A culpa nunca é dela. A meta era um chute, e agora tem dado melhor. Escreve como o resto do app: português do Brasil, use "você" só quando necessário, sem emoji, sem asterisco, sem travessão, sem supor o gênero de ninguém. Nada de ferramenta nem id.

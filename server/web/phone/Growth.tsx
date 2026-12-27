@@ -30,7 +30,7 @@ export function Growth({ onOpen }: { onOpen: () => void }) {
   const { style } = useLook("valley");
   return (
     <button className="growth" style={style} onClick={onOpen}>
-      <b>Tua evolução</b>
+      <b>Evolução</b>
       <span>{words}</span>
     </button>
   );
@@ -43,7 +43,7 @@ export function ProgressScreen({ onBack }: { onBack?: () => void }) {
   return (
     <SceneScreen
       scene="valley" actor="dog" sun={picked ? 0.8 : 0.5} tall={picked ? 150 : 215}
-      title={picked ? exercises[picked.id]!.name : "Tua evolução"}
+      title={picked ? exercises[picked.id]!.name : "Evolução"}
       subtitle={picked ? `+${kilos(picked.change)} desde ${short(picked.marks[0]!.at)}.` : words}
       bar={back && <Round icon="back" label="Voltar" className="veil" onClick={back} />}
     >
@@ -51,7 +51,7 @@ export function ProgressScreen({ onBack }: { onBack?: () => void }) {
         <Closer one={picked} />
       ) : (
         <>
-          <p className="small tap">Toca num exercício pra ver mês a mês.</p>
+          <p className="small tap">Selecione um exercício para ver a evolução mensal.</p>
           <ul className="card growing">
             {progress.map((one, i) => (
               <li key={one.id}>

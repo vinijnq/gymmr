@@ -121,7 +121,7 @@ export const Thinking = () => (
 export const Care = () => (
   <div className="care">
     <b>Fala com um médico primeiro</b>
-    <p>Isso é coisa pra médico ver antes de tu treinar. Se estiver acontecendo agora, para tudo e liga 192.</p>
+    <p>Procure avaliação médica antes de treinar. Se os sintomas estiverem acontecendo agora, pare e ligue 192.</p>
   </div>
 );
 

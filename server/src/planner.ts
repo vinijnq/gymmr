@@ -215,7 +215,7 @@ class Room {
       `CATÁLOGO (só estes existem, e todos cabem na academia e nos limites da pessoa)\nid | nome | trabalha | ajuda | carga\n${this.allowed.map(line).join("\n")}`,
       `PESSOA: ${JSON.stringify(known)}`,
       bodyWords(this.facts),
-      `LIMITES QUE O APP NÃO SABE CONFERIR (tu cuida): ${this.limits.unclear.join("; ") || "nenhum"}`,
+      `LIMITES QUE O APP NÃO SABE CONFERIR (você cuida): ${this.limits.unclear.join("; ") || "nenhum"}`,
       `CARGAS QUE A PESSOA DISSE NO COMEÇO\n${startingNumbers(athlete).join("\n") || "nenhuma"}`,
       `MESES ANTERIORES\n${past.join("\n") || "nenhum, este é o primeiro"}`,
       `ÚLTIMAS SÉRIES DE CADA EXERCÍCIO\n${exerciseNumbers(recent, bodyOn(athlete, this.facts.weights)).join("\n") || "ainda não treinou pelo app"}`,
@@ -333,7 +333,7 @@ function weekTool(room: Room, withNote: boolean): Tool {
     description: "Guarda uma semana inteira de treinos. Obrigatória: a semana só existe se vier aqui. Vai completa, com todos os treinos e exercícios, porque o que não vier some. O app confere tudo e responde OK, e aí acabou, ou ERRO com o que mudar, e aí manda a semana inteira de novo.",
     parameters: shape({
       ...(withNote
-        ? { recado: text("O que tu viu na semana que passou e o que mudou nesta, falando com a pessoa. Duas ou três frases.") }
+        ? { recado: text("O que você viu na semana que passou e o que mudou nesta, falando com a pessoa. Duas ou três frases.") }
         : { semana: int("Qual semana do mês, de 1 a 4") }),
       foco: text("O que esta semana tem de diferente, em até 8 palavras"),
       treinos: list(shape({
@@ -515,18 +515,18 @@ export async function adjustWeek(ai: Ai, facts: Facts, month: Month, index: numb
       {
         role: "user",
         content: `${room.brief()}\n\nMÊS ATUAL: "${month.title}". ${month.why}\n\nSEMANA QUE PASSOU (${last.start})\nO que era: ${show(last)}\nFeito: ${what.join(" | ") || "nada"}\nFaltou: ${missed.join(" | ") || "nada"}\n\n` +
-          `PRÓXIMA SEMANA (${next.start}, a ${next.number} de ${WEEKS}), como estava planejada: ${show(next)}\n${gone.length ? `SAIU DO CATÁLOGO, e tu troca em todos os dias: ${gone.join("; ")}\n` : ""}\n` +
+          `PRÓXIMA SEMANA (${next.start}, a ${next.number} de ${WEEKS}), como estava planejada: ${show(next)}\n${gone.length ? `SAIU DO CATÁLOGO, e você troca em todos os dias: ${gone.join("; ")}\n` : ""}\n` +
           "# TAREFA\nAjusta a próxima semana pelo que aconteceu e chama salvar_semana, uma vez, com a semana inteira. Não existe definir_mes aqui.\n" +
-          "0. Antes de mexer, resume pra ti: o que ela fez, o que faltou, o que doeu, o que ela mudou na hora. Mudou na hora duas vezes a mesma coisa? O plano é que estava errado, então a mudança dela vira o plano. \"Incluí\" é um exercício a mais, que ela pediu na hora e não estava no plano: conta no volume da semana, e uma vez só não obriga a repetir. Se ela incluiu em dois treinos, ele entra no plano, no lugar de uma parte do cardio se faltar tempo.\n" +
+          "0. Antes de mexer, resume pra você: o que ela fez, o que faltou, o que doeu, o que ela mudou na hora. Mudou na hora duas vezes a mesma coisa? O plano é que estava errado, então a mudança dela vira o plano. \"Incluí\" é um exercício a mais, que ela pediu na hora e não estava no plano: conta no volume da semana, e uma vez só não obriga a repetir. Se ela incluiu em dois treinos, ele entra no plano, no lugar de uma parte do cardio se faltar tempo.\n" +
           "1. Vai exercício por exercício, em todos os treinos: acha a última vez dele, série por série, vê a linha certa da DECISÃO e escreve a carga nova. O plano que já existia é só um palpite: o que ela fez de verdade vale mais.\n" +
           "2. Doeu: segue VOLTA DE DOR em todos os dias da semana, sem perder o músculo do dia.\n" +
           "3. Entrou exercício novo no lugar de outro: a carga sai da tabela TROCA, e nunca é a mesma do que saiu.\n" +
           "4. O resto fica como estava, menos o abdômen: falta treino com ele pela linha ABDÔMEN? Põe agora, no lugar de uma parte do cardio. Se ela faltou, não cobra e não empilha o que ficou pra trás. Exercício que ela não fez fica com a mesma carga, e não sobe.\n" +
           "   Não treinou nada na semana: repete a carga da semana passada, com uma série a menos nos grandes.\n" +
           "5. Relê como está no passo 6 do PASSO A PASSO.\n" +
-          "6. Conta o tempo. Treino que está curto, mesmo sem mudança, tu completa como está em TEMPO.\n" +
-          "7. \"recado\": até 3 frases curtas, falando com ela. O que tu viu na semana, a mudança mais importante com o número, e só. Fala do que está na semana que tu mandou, e de mais nada. " +
-          "Exemplo: \"Tu fez três treinos e o supino sobrou, então ele sobe pra 34 quilos. O ombro reclamou na quinta, então troquei o desenvolvimento por elevação lateral leve. O treino que faltou fica pra trás, segue daqui.\"",
+          "6. Conta o tempo. Treino que está curto, mesmo sem mudança, você completa como está em TEMPO.\n" +
+          "7. \"recado\": até 3 frases curtas, falando com ela. O que você viu na semana, a mudança mais importante com o número, e só. Fala do que está na semana que você mandou, e de mais nada. " +
+          "Exemplo: \"Você fez três treinos e o supino sobrou, então ele sobe pra 34 quilos. O ombro reclamou na quinta, então troquei o desenvolvimento por elevação lateral leve. O treino que faltou fica pra trás, segue daqui.\"",
       },
     ],
     [weekTool(room, true)],
@@ -563,7 +563,7 @@ export async function reviewMonth(ai: Ai, facts: Facts, month: Month, muscles: E
           "Força que subiu é a carga que ela aguenta, estimada. Não cobra o que ela faltou.\n" +
           "Músculo com força negativa ou sem número: fala das séries, e não da força. Poucos treinos no mês: conta o que ela fez, e o próximo mês cabe melhor na semana dela. Nada subiu: diz com calma, e o que muda.\n" +
           "Não escreve porcentagem de músculo que não está na lista, nem promete resultado.\n" +
-          "Exemplo: \"Tu fez 13 de 16 treinos. O peito foi o que mais subiu: tu tá 9% mais forte nele. As costas ficaram quase paradas. No próximo mês elas vêm primeiro no treino, com mais séries.\"",
+          "Exemplo: \"Você fez 13 de 16 treinos. O peito foi o que mais subiu: você tá 9% mais forte nele. As costas ficaram quase paradas. No próximo mês elas vêm primeiro no treino, com mais séries.\"",
       },
     ],
     [{ name: "fechar_mes", description: "Guarda o fechamento do mês, que ela lê na tela. Obrigatória, uma vez só.", parameters: shape({ texto: text("Até 4 frases curtas, falando com ela, só com número que está na mensagem") }) }],

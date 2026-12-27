@@ -194,7 +194,7 @@ test("our own lines are kept in the voice that says the rest", async () => {
   expect(sessions).toBe(1);
   expect(readdirSync(join(config.BANK_FOLDER, "Davi"))).toHaveLength(1);
   // What the AI made up is not.
-  const made = await say("Teu joelho melhorou?", "davi");
+  const made = await say("Seu joelho melhorou?", "davi");
   expect(made.headers.get("x-voice")).toBe("inworld");
   await made.arrayBuffer();
   expect(readdirSync(config.BANK_FOLDER)).toEqual(["Davi"]);

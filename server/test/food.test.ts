@@ -124,6 +124,7 @@ test("recipe ideas can use a photo and get estimates without adding a meal or cl
   world.turns = [[lunch({ fecha_o_dia: true })], "Faz o arroz com frango."];
   await (await food("POST", "/talk", say("Uma receita com isso?", { ideasOnly: true, day: MONDAY, photo: "/9j/AA==" }))).text();
   expect(world.asked[0].messages[0].content).toContain("medidas caseiras aproximadas");
+  expect(JSON.stringify(world.asked[0].messages)).toContain("Registrar refeições no diário");
   expect(world.asked[1].messages.at(-1).content).toContain("SÓ A CONTA");
   expect(await view()).toMatchObject({ meals: [], full: [] });
   world.turns = [[lunch()], "Anotei."];

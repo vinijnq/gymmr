@@ -67,6 +67,9 @@ test("every screen can be drawn, and says numbers as in Brazil", () => {
   expect(number(1338)).toBe("1.338");
   expect(number(12.5)).toBe("12,5");
   for (const tab of ["Hoje", "Treino", "Dieta"] as const) expect(renderToStaticMarkup(<AppScreens tab={tab} />)).toContain("Dieta");
+  const diary = renderToStaticMarkup(<AppScreens tab="Dieta" />);
+  for (const words of ["Calorias restantes", "762 kcal consumidas", "1.338", "Buscar alimento"]) expect(diary).toContain(words);
+  expect(diary).not.toContain("Anotar e conversar");
   expect(renderToStaticMarkup(<AppScreens going />)).toContain("Tá pesado");
   for (const from of ["pain", "week", "gym"] as const) expect(renderToStaticMarkup(<Setup from={from} />)).toContain("<h4");
 });

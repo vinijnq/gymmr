@@ -150,7 +150,7 @@ function TrainingTab({ today, done, onTrain, onGrowth }: { today: Workout; done:
         <div>
           <p className="small">Mês 2</p>
           <h4 className="title">Base forte</h4>
-          <p className="muted">Quatro treinos por semana, com peito e perna duas vezes, porque é onde tu quer crescer.</p>
+          <p className="muted">São quatro treinos por semana, com dois dias de peito e dois de pernas.</p>
         </div>
         <div className="week-row" role="group" aria-label="Semana">
           <span className="muted">Semana</span>

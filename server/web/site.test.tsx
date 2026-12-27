@@ -12,6 +12,7 @@ test("every page links to the others, and nothing links to an id that is not the
   const html = Object.fromEntries((Object.keys(pages) as Page[]).map((page) => [page, renderToStaticMarkup(<App page={page} />)]));
   for (const page of Object.values(html)) {
     for (const path of ["/", "/sala", "/academias", "/entrar"]) expect(page).toContain(`href="${path}"`);
+    expect(page.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(?:tu|teus?|tuas?|contigo|ti)\b/i);
     // The license of the equipment asks for credit wherever its pictures are.
     expect(page).toContain("creativecommons.org/licenses/by/4.0/");
   }
@@ -31,7 +32,7 @@ test("the pages say what a gym has to know before it signs", () => {
 
 test("the first page is for students, says what they have to know, and calls the owner of a gym", () => {
   const first = renderToStaticMarkup(<App page="index" />);
-  for (const words of ['href="/cadastro"', 'href="/entrar"', "R$ 19,90", "Nada é cobrado por enquanto", "Android 8", "pra treinar os modelos", "Você é dono de academia?"]) expect(first).toContain(words);
+  for (const words of ['href="/cadastro"', 'href="/entrar"', "R$ 19,90", "Nada é cobrado por enquanto", "Android 8", "para treinar os modelos", "Você é dono de academia?"]) expect(first).toContain(words);
 });
 
 test("every link to sign in or sign up gives its place to the way on, for whoever is in", async () => {

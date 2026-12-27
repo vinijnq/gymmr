@@ -25,13 +25,13 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             <h1>
               O app da <span className={"name" + (name.length > 20 ? " long wrap" : name.length > 13 ? " long" : "")}>{name || "sua academia"}</span>
             </h1>
-            <p>Treino, dieta e um coach com IA no celular de cada aluno. Com o nome da sua academia, não o nosso.</p>
+            <p>Ofereça treinos, acompanhamento por IA e um diário alimentar em um app com a marca da academia.</p>
             <Identity />
             <div className="act">
               <button className="button" onClick={ask}>
                 Quero o app
               </button>
-              <p>O celular é uma prévia. A versão com a sua marca a gente prepara com você.</p>
+              <p>Teste a prévia e veja como ficam o nome e as cores da academia.</p>
             </div>
           </div>
           <figure>
@@ -44,25 +44,25 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
         </section>
         <Heavy />
         <section className="month">
-          <h2>O aluno treina, come e vê o resultado no mesmo lugar.</h2>
+          <h2>O que o aluno acompanha no app</h2>
           <div>
             <article>
-              <h3>O treino já está pronto</h3>
-              <p>A IA monta o mês com a rotina dele e com os aparelhos da sua sala. Carga, séries e tempo já vêm decididos.</p>
+              <h3>Plano de treino</h3>
+              <p>O plano mensal define cargas, séries e duração de cada treino de acordo com a rotina do aluno e os aparelhos da academia.</p>
               <Phone label="O mês de treino no gymmr">
                 <AppScreens tab="Treino" />
               </Phone>
             </article>
             <article>
-              <h3>O almoço entra na conta</h3>
-              <p>Ele conta o que comeu ou tira uma foto, e corrige o que quiser. As calorias saem da tabela brasileira de alimentos.</p>
+              <h3>Diário alimentar</h3>
+              <p>O aluno registra as refeições por texto, voz ou foto e pode corrigir as porções. A estimativa de calorias usa a tabela brasileira de alimentos.</p>
               <Phone label="O diário de comida do gymmr">
                 <AppScreens tab="Dieta" />
               </Phone>
             </article>
             <article>
-              <h3>A força fica registrada</h3>
-              <p>Ele abre o exercício e vê a carga de cada treino. O resumo do mês diz o que subiu e o que parou.</p>
+              <h3>Histórico de cargas</h3>
+              <p>O aluno compara as cargas de cada exercício e acompanha a evolução de força no resumo mensal.</p>
               <Phone label="A evolução de cada exercício no gymmr">
                 <ProgressScreen />
               </Phone>
@@ -75,12 +75,12 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             <i className="tint" style={{ maskImage: "url(/assets/sala-tint.webp)" }} />
           </span>
           <span className="invite">
-            <strong>O treino sai com os aparelhos que você tem.</strong>
+            <strong>Veja quais exercícios cabem na sua academia.</strong>
             <span className="button">Monte sua sala</span>
           </span>
         </a>
         <Price ask={ask} title="Quanto fica">
-          Quanto mais alunos, menor o preço de todos. De 150 em diante, fica em R$ 5.
+          O valor por aluno diminui conforme o número de matrículas. A partir de 150 alunos, a mensalidade é de R$ 5 por pessoa.
         </Price>
         <section className="ready">
           <div>
@@ -94,15 +94,15 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
             </ul>
           </div>
           <div>
-            <h2>O que a gente prepara com você</h2>
+            <h2>Personalização para academias</h2>
             <ul>
               <li>A versão com o nome, o logo e a cor da academia. O celular no topo da página é uma prévia dela.</li>
-              <li>O jeito de o seu professor acompanhar. Hoje não existe painel para ele, só o seu.</li>
+              <li>Podemos discutir como os professores acompanhariam os treinos. Hoje, o painel é exclusivo da administração.</li>
             </ul>
           </div>
           <p>
             <a className="link" href="/sala#perguntas">
-              iPhone, internet, dados dos alunos: as respostas antes de fechar
+              Dúvidas sobre compatibilidade, internet e privacidade
             </a>
           </p>
         </section>
@@ -116,9 +116,9 @@ function Heavy() {
   return (
     <section className="heavy">
       <div className="words">
-        <h2>Pesou? O treino muda na hora.</h2>
-        <p>O aluno toca em “Tá pesado” e a carga cai de 62 para 55 kg, até sem internet. Dá para desfazer.</p>
-        <p>Se alguma coisa dói, o app pergunta onde e tira do treino o que força o lugar. Dor no peito, tontura ou falta de ar param tudo.</p>
+        <h2>Ajustes durante o treino</h2>
+        <p>Nesta demonstração, ao tocar em “Tá pesado”, a carga passa de 62 para 55 kg. O ajuste funciona sem internet e pode ser desfeito.</p>
+        <p>Se o aluno relata dor, o app evita exercícios que forçam a região. Dor no peito, tontura ou falta de ar interrompem o treino.</p>
       </div>
       <figure>
         <Phone label="Um treino de peito no gymmr">

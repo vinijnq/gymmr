@@ -42,7 +42,7 @@ export function Owner({ id }: { id: string }) {
           <h2>Alunos</h2>
           {total >= WORTH_SEARCHING && <input type="search" aria-label="Procurar aluno pelo e-mail" placeholder="Procurar pelo e-mail" value={find} onChange={(event) => setFind(event.target.value)} />}
         </div>
-        {trouble && <p role="alert">Não deu para remover. Tente de novo.</p>}
+        {trouble && <p role="alert">Não foi possível remover o aluno. Tente novamente.</p>}
         {total > 0 && (
           <table className="list rows">
             <thead>
@@ -128,7 +128,7 @@ function Enroll({ id, done }: { id: string; done: () => void }) {
       done();
     } catch (error) {
       const many = error instanceof Refused && (error.reason === "too_many" || emails.length > 1_000);
-      setNote({ text: many ? "São e-mails demais. Cadastre até 1.000 por vez e 5.000 no total." : "Não deu para cadastrar. Tente de novo.", bad: true });
+      setNote({ text: many ? "São e-mails demais. Cadastre até 1.000 por vez e 5.000 no total." : "Não foi possível cadastrar. Tente novamente.", bad: true });
     }
     setBusy(false);
   }
