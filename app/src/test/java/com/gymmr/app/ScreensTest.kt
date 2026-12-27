@@ -653,6 +653,15 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun progressOnASmallPhoneWithLargeText() {
+        openProgress(Sample.history())
+        compose.onNodeWithText("Flexão", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Mês a mês").performScrollTo().assertIsDisplayed()
+        snap("large-text-progress")
+    }
+
+    @Test
     fun withLittleTrainingItSaysWhatIsMissing() {
         openProgress(Book())
         compose.onNodeWithText("Depois do primeiro treino", substring = true).assertIsDisplayed()

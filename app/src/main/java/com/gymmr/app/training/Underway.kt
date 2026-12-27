@@ -27,7 +27,7 @@ class Underway private constructor(context: Context, private val store: AthleteS
     private val app = context.applicationContext
     private val id = store.going.session?.id
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val coach = SessionCoach(store, Catalog.of(app), ai.trainer?.takeIf { store.book.agreed }, ai.voice, scope)
+    val coach = SessionCoach(store, Catalog.of(app), ai.trainer?.takeIf { store.book.agreed }, ai.voice, scope) { clock() }
 
     /** Null once it was put away. */
     val session: Session? get() = store.going.session?.takeIf { it.id == id }
