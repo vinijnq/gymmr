@@ -4,6 +4,7 @@ import { Home } from "./Home";
 import { Mark } from "./Mark";
 import { Room } from "./Room";
 import { Students } from "./Students";
+import { Way } from "./Way";
 import type { Page } from "./pages";
 import { accent, cleanName, type Gym, GymContext, isColor, newGym } from "./theme";
 
@@ -98,11 +99,11 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
           {page === "index" ? "Para academias" : "Monte sua sala"}
         </a>
       )}
-      <a className="sign-in" href="/entrar">
+      <Way className="sign-in" href="/entrar">
         Entrar
-      </a>
+      </Way>
       {page === "index" ? (
-        <a className="button small" href="/cadastro">
+        <a className="button small" href="/cadastro" data-way="">
           Criar conta
         </a>
       ) : (

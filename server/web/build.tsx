@@ -3,6 +3,7 @@ import { cpSync, rmSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
 import { hideClosedStrip } from "./strip";
+import { WAY } from "./Way";
 
 rmSync("dist", { recursive: true, force: true });
 cpSync("web/assets", "dist/assets", { recursive: true });
@@ -36,7 +37,8 @@ for (const page of Object.keys(pages) as Page[]) {
 <meta name="theme-color" content="${page === "sala" ? "#ffffff" : "#c9c8c5"}">
 <title>${title}</title>
 ${page === "index" ? `<script>${hideClosedStrip}</script>
-` : ""}<meta name="description" content="${description}">
+` : ""}<script src="${WAY}"></script>
+<meta name="description" content="${description}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <link rel="icon" href="/assets/logo.svg">
