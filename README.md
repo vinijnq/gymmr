@@ -150,13 +150,17 @@ O build da imagem baixa o RepDB do GitHub e as bibliotecas do PyPI pra converter
 
 ### Site do gymmr
 
-O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página das academias abre em `/` e a dos alunos em `/alunos`. O login do aplicativo continua separado, em `/v1`.
+O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os arquivos do site pelo próprio Hono. Com o serviço `api` já configurado no Dokploy, basta fazer o deploy da nova versão. O domínio, a porta 8787, o volume, o HTTPS e o ambiente continuam os mesmos. A página das academias abre em `/`, a sala em `/sala` e a dos alunos em `/alunos`. O endereço antigo `/guia` leva pra `/sala`. O login do aplicativo continua separado, em `/v1`.
 
-O guia técnico para academias em `/guia` traz o roteiro do piloto, os requisitos do app, o tratamento de dados e o custo mensal. O checklist salva as etapas no navegador. O simulador de aparelhos lê o mesmo `catalog/exercises.json` do app e considera todos os equipamentos exigidos por cada exercício. A contagem mostra compatibilidade com a sala, sem levar em conta o perfil de um aluno. O botão de impressão prepara o guia com as escolhas atuais.
+- **`/`** é o prédio da academia. O letreiro é um campo: o nome escrito nele e a cor da parede mudam a página toda e a prévia do app na porta. "Copiar o link com esse nome" gera um endereço como `/?academia=CT%20Leão&cor=e5484d`, que já abre com a cara daquela academia. As telas dos andares são prints de verdade do app (`app/src/test/screenshots`), e a da porta é uma prévia, porque a versão com marca própria ainda não existe.
+- **`/sala`** é uma sala em 3D com os 14 aparelhos. Ela lê o mesmo `catalog/exercises.json` do app e só conta exercício que tem tudo o que precisa ali. O 3D (three.js) é um arquivo à parte, baixado só nessa página, e cada modelo só quando entra na sala. Quem ligou a economia de dados escolhe se quer abrir. Os modelos, as sombras e as imagens são cópias de `app/src/main`, porque o Docker só enxerga `server/`.
+- **`/alunos`** usa os cenários do app, e o céu muda a cada parte.
+
+Os desenhos em pixel são portados do app: `web/landscape.ts` vem de `PixelScene.kt` e `Stage.kt`, e `web/people.ts` da fachada antiga (`GymBuilding.kt`, commit 580185e). A letra é a Mona Sans só com os caracteres daqui, com outro nome porque a licença pede. `web/assets/sala-3d.webp` é uma foto da própria sala, com fundo `#41b0c4`.
 
 Para rodar localmente, use `bun install --frozen-lockfile` e `bun run dev` em `server/`, com o ambiente do servidor configurado. Depois de editar a interface, rode `bun run build` para atualizar `dist/`. O simulador em `web/rate.ts` dá um desconto maior nas primeiras matrículas. Entre 1 e 149 alunos, o preço em reais por pessoa é `5 + 5 × ((150 − alunos) / 149)²`, arredondado em centavos, com mínimo de R$ 5,01. A partir de 150 alunos, o preço fica em R$ 5. O total mensal é o preço individual arredondado vezes o número de alunos.
 
-O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O logo da demonstração fica no navegador. Para consultar os pedidos, rode `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não libera o login automaticamente.
+O formulário envia nome, e-mail, público e, para academias, o nome da academia a `POST /contato`. A tabela `contact` fica no banco SQLite existente, com um pedido por e-mail e público. O nome, a cor e a logo da prévia ficam no navegador. Para consultar os pedidos, rode `bun run contatos` no terminal do contêiner `api` do Dokploy. A lista é privada. O envio não realiza cobrança, não envia e-mail e não libera o login automaticamente.
 
 ### Voz
 

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { z } from "zod";
 import { Quota } from "./quota";
 import type { Store } from "./store";
@@ -25,18 +26,21 @@ export function website(store: Store) {
   for (const [path, page] of [
     ["/", "index"],
     ["/alunos", "alunos"],
-    ["/guia", "guia"],
+    ["/sala", "sala"],
   ] as const) {
     if (path !== "/") site.get(path + "/", (c) => c.redirect(path, 308));
     site.get(
       path,
+      compress(),
       (c) =>
         new Response(Bun.file(`dist/${page}.html`), {
           headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
         }),
     );
   }
-  site.get("/assets/:file", async (c) => {
+  // The guide became the room.
+  for (const path of ["/guia", "/guia/"]) site.get(path, (c) => c.redirect("/sala", 308));
+  site.get("/assets/:file", compress(), async (c) => {
     const file = c.req.param("file");
     if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file)) return c.notFound();
     const asset = Bun.file(`dist/assets/${file}`);

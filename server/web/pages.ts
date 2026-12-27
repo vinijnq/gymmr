@@ -1,17 +1,16 @@
 export const pages = {
   index: {
-    title: "gymmr | Aplicativo personalizado para sua academia",
+    title: "gymmr | O app da sua academia",
     description:
-      "Um app com o nome, o logo e as cores da sua academia. Ofereça treinos, nutrição e coach com IA a partir de R$ 5 por aluno por mês.",
+      "Escreve o nome da sua academia no letreiro e vê o app dela. Treino, dieta e coach com IA pra cada aluno, a partir de R$ 5 por mês.",
+  },
+  sala: {
+    title: "Monta a sua sala | gymmr",
+    description: "Põe os aparelhos da sua academia numa sala em 3D e vê quantos exercícios os alunos conseguem fazer com eles.",
   },
   alunos: {
-    title: "gymmr para alunos | Treino e alimentação com IA",
-    description: "Treinos sob medida, coach com IA e diário alimentar no Android. Plano individual por R$ 19,90 por mês.",
-  },
-  guia: {
-    title: "Guia técnico para academias | gymmr",
-    description:
-      "Planeje a implantação do gymmr. Confira os requisitos do Android, simule os equipamentos da unidade e entenda os dados dos alunos e o custo mensal.",
+    title: "gymmr pra quem treina | Cada treino, um pouco mais alto",
+    description: "O gymmr monta teu treino e tua dieta e muda tudo na hora quando a série pesa. Pra Android, R$ 19,90 por mês.",
   },
 };
 export type Page = keyof typeof pages;

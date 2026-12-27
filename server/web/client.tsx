@@ -1,5 +1,6 @@
 import { hydrateRoot } from "react-dom/client";
 import { App } from "./App";
+import { pages, type Page } from "./pages";
 
-const page = location.pathname === "/guia" ? "guia" : location.pathname === "/alunos" ? "alunos" : "index";
-hydrateRoot(document.getElementById("root")!, <App page={page} />);
+const path = location.pathname.replace(/\//g, "");
+hydrateRoot(document.getElementById("root")!, <App page={path in pages ? (path as Page) : "index"} />);

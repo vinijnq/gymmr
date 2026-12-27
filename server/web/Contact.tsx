@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, CircleCheck, X } from "lucide-react";
+import { X } from "lucide-react";
+import { useGym } from "./theme";
 
 export function Contact({ student, close }: { student: boolean; close: () => void }) {
+  const { gym } = useGym();
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<"ready" | "sending" | "sent" | "failed">("ready");
   useEffect(() => {
@@ -39,24 +41,21 @@ export function Contact({ student, close }: { student: boolean; close: () => voi
         </button>
         {state === "sent" ? (
           <div role="status">
-            <CircleCheck className="success" />
-            <h2 id="modal-title">Pedido recebido!</h2>
+            <h2 id="modal-title">Recebido.</h2>
             <p>
-              Vamos entrar em contato pelo e-mail informado para{" "}
-              {student ? "explicar como acessar o gymmr." : "conversar sobre o app da sua academia."}
+              {student ? "A gente te escreve no e-mail que tu deixou, com o acesso." : "A gente escreve no e-mail que você deixou."}
             </p>
-            <button className="primary" onClick={() => dialog.current?.close()}>
+            <button className="button" onClick={() => dialog.current?.close()}>
               Voltar ao site
             </button>
           </div>
         ) : (
           <>
-            <span className="kicker">{student ? "Plano individual" : "Para academias"}</span>
-            <h2 id="modal-title">{student ? "Solicite seu acesso" : "Vamos criar seu app?"}</h2>
+            <h2 id="modal-title">{student ? "Pede teu acesso" : "Bora fazer o app da sua academia"}</h2>
             <p>
               {student
-                ? "R$ 19,90 por mês para Android. Envie seu pedido e aguarde o contato por e-mail. Não há cobrança agora."
-                : "Deixe seus dados para falar com a equipe do gymmr sobre personalização e valores."}
+                ? "R$ 19,90 por mês, pra Android. A gente responde por e-mail e nada é cobrado agora."
+                : "Deixa seu contato e a gente responde por e-mail pra combinar a marca, o teste e os valores."}
             </p>
             <form onSubmit={send}>
               <label>
@@ -66,18 +65,17 @@ export function Contact({ student, close }: { student: boolean; close: () => voi
               {!student && (
                 <label>
                   Nome da academia
-                  <input name="gym" autoComplete="organization" minLength={2} maxLength={100} pattern=".*\S.*\S.*" required />
+                  <input name="gym" defaultValue={gym.name.trim()} autoComplete="organization" minLength={2} maxLength={100} pattern=".*\S.*\S.*" required />
                 </label>
               )}
               <label>
                 E-mail
                 <input name="email" autoComplete="email" type="email" maxLength={254} pattern=".+@.+\..+" required />
               </label>
-              <small>Usaremos seus dados apenas para responder a esse pedido.</small>
-              {state === "failed" && <div role="alert">Não foi possível enviar. Confira os dados e tente novamente.</div>}
-              <button type="submit" disabled={state === "sending"} className="primary">
+              <small>Só usamos isso pra responder o pedido.</small>
+              {state === "failed" && <div role="alert">Não foi. Confere os dados e tenta de novo.</div>}
+              <button type="submit" disabled={state === "sending"} className="button">
                 {state === "sending" ? "Enviando…" : "Enviar pedido"}
-                <ArrowRight />
               </button>
             </form>
           </>

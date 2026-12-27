@@ -15,3 +15,5 @@ Os modelos ficam em `app/src/main/assets/equipment` e as imagens em `app/src/mai
 | Barra fixa, cadeira extensora, mesa flexora, esteira, bicicleta ergométrica, elíptico, remo ergométrico | Feitos pro gymmr, em `art/equipment.py` |
 
 Os de fora são do [Gym Equipment Pack](https://vinish.dev/free-3d-models/gym-equipment), por vinish.dev (https://vinish.dev/free-3d-models/), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram modificados: texturas menores, geometria compactada e, no caso da barra, peças separadas. A licença pede crédito, e ele aparece no app embaixo da lista de aparelhos.
+
+O site (`server/web/assets`) usa cópias dos mesmos modelos e imagens menores deles, com o crédito no rodapé da página `/sala`.
