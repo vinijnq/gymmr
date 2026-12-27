@@ -60,8 +60,8 @@ export function App({ page }: { page: Page }) {
       <div className={"site " + page} style={accent(page === "index" ? newGym.color : gym.color)}>
         {page === "academias" && <Home ask={ask} header={<Header page={page} ask={ask} />} />}
         {page === "sala" && <Room ask={ask} header={<Header page={page} ask={ask} />} />}
-        {page === "index" && <Students ask={ask} header={<Header page={page} ask={ask} />} />}
-        {asking && <Contact student={page === "index"} close={() => setAsking(false)} />}
+        {page === "index" && <Students header={<Header page={page} ask={ask} />} />}
+        {asking && <Contact close={() => setAsking(false)} />}
       </div>
     </GymContext>
   );
@@ -106,9 +106,15 @@ function Header({ page, ask }: { page: Page; ask: () => void }) {
           {page === "index" ? "Para academias" : "Monte sua sala"}
         </a>
       )}
-      <button className="button small" onClick={ask}>
-        {page === "index" ? "Pedir acesso" : "Quero o app"}
-      </button>
+      {page === "index" ? (
+        <a className="button small" href="/entrar">
+          Entrar
+        </a>
+      ) : (
+        <button className="button small" onClick={ask}>
+          Quero o app
+        </button>
+      )}
     </header>
   );
 }

@@ -31,7 +31,7 @@ const steps: { shot: Shot; alt: string; title: string; text: string }[] = [
   },
 ];
 
-export function Students({ header, ask }: { header: ReactNode; ask: () => void }) {
+export function Students({ header }: { header: ReactNode }) {
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -57,10 +57,10 @@ export function Students({ header, ask }: { header: ReactNode; ask: () => void }
             <h1>Cada treino, um pouco mais de carga</h1>
             <p>O gymmr monta teu treino e tua dieta, e te diz a hora de subir o peso.</p>
             <div className="act">
-              <button className="button" onClick={ask}>
-                Pedir acesso
-              </button>
-              <p>R$ 19,90 por mês, em qualquer academia. Pra Android.</p>
+              <a className="button" href="/entrar">
+                Entrar com o Google
+              </a>
+              <p>R$ 19,90 por mês, pra Android. Nada é cobrado por enquanto.</p>
             </div>
           </div>
           <figure>
@@ -115,15 +115,15 @@ export function Students({ header, ask }: { header: ReactNode; ask: () => void }
             <p>
               <strong>R$ 19,90</strong>
               por mês
-              <span>Pedir acesso não cobra nada.</span>
+              <span>Nada é cobrado por enquanto.</span>
             </p>
-            <button className="button" onClick={ask}>
-              Pedir acesso
-            </button>
+            <a className="button" href="/entrar">
+              Entrar com o Google
+            </a>
           </div>
         </section>
         <section className="questions">
-          <h2>Antes de pedir</h2>
+          <h2>Antes de começar</h2>
           <div>
             {questions.map(([question, answer]) => (
               <details key={question} name="perguntas">
@@ -177,9 +177,10 @@ function Owners() {
 
 const questions = [
   [
-    "O que acontece depois que eu peço?",
-    "Tu deixa teu e-mail e a gente responde com o acesso. O app só abre pra e-mail liberado, então não é na hora. Quando sair, tu entra com a tua conta Google.",
+    "Como eu começo?",
+    "Entra com a tua conta Google. Ela vale no site e no app. No app tu conta tua rotina, o que dói e os aparelhos que tem, e ele monta teu mês. No site tu vê os treinos e a evolução.",
   ],
+  ["Quando começa a cobrar?", "Ainda não tem data, e não existe pagamento no app. O preço vai ser R$ 19,90 por mês."],
   ["Funciona em iPhone?", "Ainda não. É pra Android 8 ou mais novo."],
   [
     "E se a internet da academia cair?",
@@ -193,5 +194,5 @@ const questions = [
     "O que vai pra IA?",
     "O que tu conta, fala ou fotografa pra ela passa por empresas de fora, e algumas podem guardar ou usar isso pra treinar os modelos delas. Teus dados tu apaga no próprio app.",
   ],
-  ["Minha academia já tem o gymmr. Pago de novo?", "Fala com ela antes de pedir aqui. O acesso pode vir por ela."],
+  ["Minha academia já tem o gymmr. Muda algo?", "Entra com o mesmo e-mail que ela cadastrou."],
 ] as const;

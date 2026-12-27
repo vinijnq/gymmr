@@ -28,7 +28,7 @@ test("the pages say what a gym has to know before it signs", () => {
 
 test("the first page is for students, says what they have to know, and calls the owner of a gym", () => {
   const first = renderToStaticMarkup(<App page="index" />);
-  for (const words of ["Pedir acesso", "R$ 19,90", "Android 8", "pra treinar os modelos", "Essa academia é sua?"]) expect(first).toContain(words);
+  for (const words of ['href="/entrar"', "R$ 19,90", "Nada é cobrado por enquanto", "Android 8", "pra treinar os modelos", "Essa academia é sua?"]) expect(first).toContain(words);
 });
 
 test("a room only counts exercises it has everything for", () => {
