@@ -6,6 +6,7 @@ import { createLocalJWKSet, exportJWK, exportPKCS8, generateKeyPair, SignJWT } f
 import { Ai, forPhone } from "../src/ai";
 import { createApp } from "../src/app";
 import { type Config, paid, readConfig } from "../src/config";
+import { Push } from "../src/push";
 import { Quota } from "../src/quota";
 import { Sessions } from "../src/session";
 
@@ -419,16 +420,17 @@ test("listening stops when the seconds run out", async () => {
   expect([(await hear(url, wav(1), session)).status, (await hear(url, wav(1), session)).status]).toEqual([200, 429]);
 });
 
-test("a notification reaches the phones that registered, for whoever has the secret", async () => {
+/** Plays the part of Firebase, which does not know the phone called "gone". Says what it was sent, and how to reach it. */
+async function firebase() {
   const { privateKey } = await generateKeyPair("RS256", { extractable: true });
   const sent: any[] = [];
   const google = Bun.serve({
     port: 0,
     async fetch(request) {
       if (new URL(request.url).pathname === "/token") return Response.json({ access_token: "for-fcm" });
-      const { message } = (await request.json()) as { message: { token: string } };
-      sent.push([request.headers.get("authorization"), message]);
-      return new Response(null, { status: message.token === "gone" ? 404 : 200 });
+      const body = (await request.json()) as { message: { token: string }; validate_only?: boolean };
+      sent.push([request.headers.get("authorization"), body.message, body.validate_only ?? false]);
+      return new Response(null, { status: body.message.token === "gone" ? 404 : 200 });
     },
   });
   servers.push(google);
@@ -436,11 +438,15 @@ test("a notification reaches the phones that registered, for whoever has the sec
     project_id: "gymmr", client_email: "push@example.com", private_key: await exportPKCS8(privateKey),
     token_uri: `${google.url.origin}/token`,
   };
-  const file = join(mkdtempSync(join(tmpdir(), "push-")), "phones.json");
   const changes = {
     FCM_SERVICE_ACCOUNT: Buffer.from(JSON.stringify(account)).toString("base64"),
-    FCM_URL: google.url.origin, PUSH_SECRET: "s".repeat(32), PUSH_FILE: file,
+    FCM_URL: google.url.origin, PUSH_SECRET: "s".repeat(32), PUSH_FILE: join(mkdtempSync(join(tmpdir(), "push-")), "phones.json"),
   };
+  return { sent, changes };
+}
+
+test("a notification reaches the phones that registered, for whoever has the secret", async () => {
+  const { sent, changes } = await firebase();
   const url = start(changes);
   const session = await devToken(url);
 
@@ -459,8 +465,57 @@ test("a notification reaches the phones that registered, for whoever has the sec
   expect(sent[0][1].notification).toEqual(notice);
 });
 
+test("a test reaches only the phone that asked, later, and one at a time", async () => {
+  const { sent, changes } = await firebase();
+  const push = new Push(readConfig({ ...env, ...changes }), 150);
+  for (const [phone, person] of [["mine", "ana"], ["tablet", "ana"], ["other", "bia"], ["gone", "caio"]] as const) push.register(phone, person);
+
+  expect(await push.test("other", "ana")).toEqual({ error: "unknown_phone" });
+  expect(await push.test("nobody", "ana")).toEqual({ error: "unknown_phone" });
+  expect(sent).toEqual([]);
+
+  // However fast somebody presses, only the first one counts.
+  const pressed = await Promise.all([push.test("mine", "ana"), push.test("mine", "ana"), push.test("tablet", "ana")]);
+  expect(pressed).toEqual([{ seconds: 1 }, { error: "waiting", seconds: 1 }, { error: "waiting", seconds: 1 }]);
+  const phones = () => sent.map(([, message, dry]) => [message.token, dry]);
+  expect(phones()).toEqual([["mine", true]]);
+  await Bun.sleep(400);
+  expect(phones()).toEqual([["mine", true], ["mine", false]]);
+
+  // Firebase says no at once, and that does not keep them from trying again.
+  expect(await push.test("gone", "caio")).toEqual({ error: "firebase" });
+  expect(await push.test("gone", "caio")).toEqual({ error: "unknown_phone" });
+
+  // Whoever erased everything meanwhile gets nothing.
+  expect(await push.test("other", "bia")).toEqual({ seconds: 1 });
+  push.forget("bia");
+  await Bun.sleep(400);
+  expect(phones().filter(([phone]) => phone === "other")).toEqual([["other", true]]);
+});
+
+test("asking for a test takes a session, and says what is in the way", async () => {
+  const { sent, changes } = await firebase();
+  const url = start(changes);
+  const session = await devToken(url);
+  const ask = async (body: unknown, bearer?: string) => {
+    const answer = await post(`${url}/v1/push/test`, body, bearer);
+    return [answer.status, await answer.json()];
+  };
+  expect(await ask({ token: "phone" })).toEqual([401, { error: "unauthorized" }]);
+  expect(await ask({ token: "phone" }, "s".repeat(32))).toEqual([401, { error: "unauthorized" }]);
+  expect(await ask({}, session)).toEqual([400, { error: "bad_request" }]);
+  expect(await ask({ token: "phone" }, session)).toEqual([409, { error: "unknown_phone" }]);
+  for (const token of ["phone", "gone"]) await post(`${url}/v1/push/token`, { token }, session);
+  expect(await ask({ token: "gone" }, session)).toEqual([502, { error: "firebase" }]);
+  expect(await ask({ token: "phone" }, session)).toEqual([200, { seconds: 30 }]);
+  expect(await ask({ token: "phone" }, session)).toEqual([429, { error: "waiting", seconds: 30 }]);
+  // Nothing was delivered yet, only checked.
+  expect(sent.every(([, , dry]) => dry)).toBe(true);
+});
+
 test("push is off without an account", async () => {
   expect((await post(`${api}/v1/push/token`, { token: "phone" }, token)).status).toBe(503);
+  expect((await post(`${api}/v1/push/test`, { token: "phone" }, token)).status).toBe(503);
   expect((await post(`${api}/push/send`, { title: "a", body: "b" }, "s".repeat(32))).status).toBe(401);
 });
 

@@ -56,6 +56,8 @@ import com.gymmr.app.home.ReadyActions
 import com.gymmr.app.home.Tab
 import com.gymmr.app.home.TodayTab
 import com.gymmr.app.home.TrainingTab
+import com.gymmr.app.notify.TestPush
+import com.gymmr.app.notify.TestPushButton
 import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.training.Backend
 import com.gymmr.app.training.Book
@@ -135,7 +137,7 @@ class ScreensTest {
 
     private val kitchen by lazy { Kitchen(store, null, Mutex(), CoroutineScope(Dispatchers.Unconfined)) }
 
-    private fun openHome(day: LocalDate = Sample.Day, book: Book = Sample.book(day), going: Session? = null) {
+    private fun openHome(day: LocalDate = Sample.Day, book: Book = Sample.book(day), going: Session? = null, test: (suspend () -> TestPush)? = null) {
         Sample.drawStandIns(compose.activity)
         val catalog = Catalog.of(compose.activity)
         val today = Today.of(book, day)!!
@@ -148,6 +150,7 @@ class ScreensTest {
                     if (tab == Tab.Today) TodayTab(today, going, catalog, account, {}, {}, {}, {}) {
                         WeightCard(store.pantry.scale, day, {}, {})
                         FoodCard(store, day, onFood)
+                        if (test != null) TestPushButton(test)
                     }
                     else TrainingTab(today, catalog, Sample.Athlete, Sample.Gym, ReadyActions({}, {}, {}, {}, {}, {}, {}), {})
                 }
@@ -235,6 +238,21 @@ class ScreensTest {
         compose.onNodeWithText("acima de", substring = true).assertDoesNotExist()
         compose.onNodeWithText("sobrando de 2.100").performScrollTo()
         snap("today-end")
+    }
+
+    @Test
+    fun aPushToTestIsAskedForAtTheEndOfToday() {
+        val answers = ArrayDeque(listOf(TestPush("O push tá desligado no servidor."), TestPush("Pedido aceito. Fecha o app e espera.", 30)))
+        openHome(Sample.Day.minusDays(2), test = { answers.removeFirst() })
+        compose.onNodeWithText("Só no debug", substring = true).performScrollTo()
+        snap("today-push-test")
+        tap("Testar push em 30 segundos")
+        // What is wrong is said, and it can be tried again.
+        compose.onNodeWithText("O push tá desligado no servidor.").assertExists()
+        tap("Testar push em 30 segundos")
+        compose.onNodeWithText("Pedido aceito. Fecha o app e espera.").assertExists()
+        compose.onNodeWithText("Chega em 30 s").assertIsNotEnabled()
+        snap("today-push-asked")
     }
 
     @Test

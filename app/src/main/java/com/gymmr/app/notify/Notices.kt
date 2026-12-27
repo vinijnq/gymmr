@@ -29,6 +29,13 @@ object Notices {
     fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    /** Whether a push would show, which also depends on what somebody turned off in Android's settings. */
+    fun showsPush(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return allowed(context) && manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(PUSH)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
     /** Android drops notifications for a channel that does not exist, and creating one again does nothing. */
     fun createChannels(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
