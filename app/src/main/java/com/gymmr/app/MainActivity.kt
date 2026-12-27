@@ -185,7 +185,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
     // Nobody who turned the numbers off is asked for one.
     val withoutNumbers = store.off != null
     LaunchedEffect(withoutNumbers) { if (withoutNumbers) Reminders.Weight.clear(context) }
-    val scene = store.going.session?.workout?.let { id -> store.book.months.firstNotNullOfOrNull { month -> month.calendar.flatMap { it.workouts }.find { it.id == id } } }?.scene(catalog)
+    val scene = store.going.session?.scene(store.book, catalog)
         ?: today?.workout?.scene(catalog) ?: if (today?.adapting == true) Scene.Beach else Scene.Sunset
     val home = { page = Page.Home }
     val actions = ReadyActions(

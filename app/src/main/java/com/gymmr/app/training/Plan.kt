@@ -115,4 +115,9 @@ fun Workout.scene(catalog: Catalog): Scene {
     return listOf(Scene.Sunset to push, Scene.Night to pull, Scene.Dusk to sets.sumOf { it.second } - push - pull).maxBy { it.second }.first
 }
 
+/** The one of the workout it came from, or null if that is no longer in any plan. */
+fun Session.scene(book: Book, catalog: Catalog): Scene? = workout?.let { id ->
+    book.months.firstNotNullOfOrNull { month -> month.calendar.flatMap { it.workouts }.find { it.id == id } }?.scene(catalog)
+}
+
 fun monday(day: LocalDate): LocalDate = day.minusDays(day.dayOfWeek.value - 1L)

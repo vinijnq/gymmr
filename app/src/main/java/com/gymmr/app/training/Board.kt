@@ -9,12 +9,27 @@ enum class Move(val label: String, val feel: Feel? = null) {
 }
 
 /**
- * The workout in two lines, for a locked phone.
+ * The workout in a few words, for a locked phone.
  *
+ * @param title and [text] say it all in two lines, for a watch and whoever else asks the notification for its words.
  * @param until what a clock counts down to, or 0 without one.
- * @param moves the buttons. Android has room for three.
+ * @param moves the buttons.
+ * @param brief what fits under [title] in a closed notification.
+ * @param kicker goes over [name] in an open one, and [aim] under it.
+ * @param done how many of the [sets] of this exercise are.
  */
-data class Board(val title: String, val text: String, val until: Long = 0, val moves: List<Move> = emptyList())
+data class Board(
+    val title: String,
+    val text: String,
+    val until: Long = 0,
+    val moves: List<Move> = emptyList(),
+    val brief: String = text,
+    val kicker: String = "",
+    val name: String = title,
+    val aim: String = text,
+    val done: Int = 0,
+    val sets: Int = 0,
+)
 
 private val Feels = listOf(Move.Easy, Move.Good, Move.Hard)
 
@@ -22,16 +37,24 @@ private val Feels = listOf(Move.Easy, Move.Good, Move.Hard)
 val Session.cardioUntil: Long get() = since?.let { it + (repsNow ?: current?.reps ?: 0) * 60_000L } ?: 0
 
 fun Session.board(catalog: Catalog, now: Long): Board {
-    val block = current ?: return Board("Treino feito", "Toca aqui pra salvar.")
+    val block = current ?: return Board("Treino feito", "Toca aqui pra salvar.", kicker = "Treino feito", name = title)
     val exercise = catalog[block.id] ?: return Board(title, "Toca aqui pra continuar.")
     val set = "série ${block.done.size + 1} de ${block.sets}"
-    return when {
-        restUntil > now -> Board("Descanso", "Depois: ${exercise.name}, ${if (exercise.cardio) "" else "$set, "}${aim(exercise, block)}.", restUntil, listOf(Move.Ready, Move.More, Move.Undo))
-        !exercise.cardio -> Board(exercise.name, "${set.replaceFirstChar(Char::uppercase)}, ${aim(exercise, block)}. Fez? Toca como foi.", moves = Feels)
-        since == null -> Board(exercise.name, "${aim(exercise, block)}. Toca em Começar que eu conto.", moves = listOf(Move.Start))
-        cardioUntil > now -> Board(exercise.name, "Parou antes? Toca como foi.", cardioUntil, Feels)
-        else -> Board(exercise.name, "Deu o tempo. Toca como foi.", moves = Feels)
+    val aim = aim(exercise, block)
+    val few = few(exercise, block)
+    val board = when {
+        restUntil > now -> Board(
+            "Descanso", "Depois: ${exercise.name}, ${if (exercise.cardio) "" else "$set, "}$aim.", restUntil, listOf(Move.Ready, Move.More, Move.Undo),
+            brief = exercise.name, kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = few,
+        )
+        !exercise.cardio -> set.replaceFirstChar(Char::uppercase).let {
+            Board(exercise.name, "$it, $aim. Fez? Toca como foi.", moves = Feels, brief = "$it, $few", kicker = it, aim = "$few. Fez? Toca como foi.")
+        }
+        since == null -> Board(exercise.name, "$aim. Toca em Começar que eu conto.", moves = listOf(Move.Start), brief = aim, kicker = "Cardio")
+        cardioUntil > now -> Board(exercise.name, "Parou antes? Toca como foi.", cardioUntil, Feels, brief = "Cardio rolando", kicker = "Cardio rolando")
+        else -> Board(exercise.name, "Deu o tempo. Toca como foi.", moves = Feels, brief = "Deu o tempo", kicker = "Deu o tempo", aim = "Toca como foi.")
     }
+    return board.copy(name = exercise.name, done = block.done.size, sets = if (exercise.cardio) 0 else block.sets)
 }
 
 /** What the phone calls out when the time is up: a title and what comes now. */
@@ -43,6 +66,23 @@ fun Session.call(catalog: Catalog): Pair<String, String> {
         exercise.cardio -> "Bora, ${exercise.name}" to aim(exercise, block)
         else -> "Bora, série ${block.done.size + 1} de ${block.sets}" to "${exercise.name}, ${aim(exercise, block)}"
     }
+}
+
+/** What shows when the time is up, with the words of [call]. The buttons are on the notification that stays. */
+fun Session.ringing(catalog: Catalog, now: Long): Board {
+    val (title, body) = call(catalog)
+    val exercise = current?.let { catalog[it.id] }
+    val aim = current?.takeIf { since == null }?.let { block -> exercise?.let { few(it, block) } }
+    return board(catalog, now).copy(
+        title = title, text = body, moves = emptyList(), kicker = title,
+        brief = if (aim != null && exercise != null) "$aim, ${exercise.name}" else body, aim = aim ?: "Diz como foi.",
+    )
+}
+
+/** "8 com 62 kg", for where there is little room. */
+private fun Session.few(exercise: Exercise, block: Block): String {
+    val reps = repsNow ?: block.reps
+    return if (exercise.load == Load.Body || block.kg == 0.0) exercise.spelled(reps) else "${exercise.count(reps)} com ${kilos(block.kg)}"
 }
 
 /** "8 repetições com 62 kg" */

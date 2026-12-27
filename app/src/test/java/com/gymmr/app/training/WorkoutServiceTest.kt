@@ -7,6 +7,12 @@ import android.app.Service
 import android.content.Intent
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Chronometer
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.gymmr.app.R
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.auth.Account
 import com.gymmr.app.auth.SessionStore
@@ -14,6 +20,7 @@ import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Voice
 import com.gymmr.app.notify.Notices
+import com.gymmr.app.ui.Scene
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.awaitCancellation
 import org.junit.After
@@ -84,8 +91,22 @@ class WorkoutServiceTest {
     private val rung: Notification? get() = shadowOf(notices).getNotification(Notices.REST.hashCode())
     private val Notification.title get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     private val Notification.text get() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-    private val Notification.buttons get() = actions.orEmpty().map { it.title.toString() }
-    private fun button(label: String): Intent = shadowOf(shown!!.actions.first { it.title == label }.actionIntent).savedIntent
+    
+    /** The notification the way somebody finds it on the lock screen, opened. */
+    private val Notification.open: View get() = bigContentView.apply(app, FrameLayout(app))
+    private fun presses(view: View): List<TextOrPicture> = when {
+        view.id == R.id.notice_press -> listOf(TextOrPicture(view, (view as? TextView)?.text?.toString() ?: view.contentDescription.toString()))
+        view is ViewGroup -> (0 until view.childCount).flatMap { presses(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+    private class TextOrPicture(val view: View, val label: String)
+    private val Notification.buttons get() = presses(open).map { it.label }
+    
+    /** What a tap on it sends, which can be sent again. */
+    private fun button(label: String): Intent {
+        assertTrue(presses(shown!!.open).first { it.label == label }.view.performClick())
+        return shadowOf(app).nextStartedService
+    }
     private fun press(intent: Intent) {
         service.onStartCommand(intent, 0, 2)
         pass()
@@ -105,6 +126,9 @@ class WorkoutServiceTest {
         assertEquals("Descanso", shown!!.title)
         assertEquals("Depois: Agachamento livre, série 2 de 4, 8 repetições com 80\u00A0kg.", shown!!.text)
         assertEquals(now.restUntil, shown!!.`when`)
+        val clock = shown!!.open.findViewById<Chronometer>(R.id.notice_clock)
+        assertTrue(clock.isCountDown)
+        assertEquals(150_000L, clock.base - SystemClock.elapsedRealtime())
         assertEquals(listOf("Já descansei", "+30 s", "Desfazer"), shown!!.buttons)
         assertNull(rung)
 
@@ -119,6 +143,17 @@ class WorkoutServiceTest {
         press(button("Na medida"))
         assertNull("It is over once the set is done", rung)
         assertEquals(2, now.doneSets)
+    }
+
+    /** A watch does not show layouts of others, so it gets the same buttons its own way. */
+    @Test
+    fun aWatchGetsTheWordsAndTheButtonsToo() {
+        withVoice()
+        begin()
+        val actions = Notification.WearableExtender(shown!!).actions
+        assertEquals(shown!!.buttons, actions.map { it.title.toString() })
+        assertEquals("gymmr://Easy/0", shadowOf(actions.first().actionIntent).savedIntent.dataString)
+        assertNull("The phone would show them twice", shown!!.actions)
     }
 
     @Test
@@ -184,6 +219,17 @@ class WorkoutServiceTest {
         assertEquals("Deu o tempo. Toca como foi.", shown!!.text)
         press(button("Na medida"))
         assertEquals(9, now.blocks.first { it.id == "stationary-bike" }.done.single().reps)
+    }
+
+    @Test
+    fun itGoesDarkWithThePhone() {
+        withVoice()
+        begin()
+        val light = shown!!.color
+        RuntimeEnvironment.setQualifiers("+night")
+        service.onConfigurationChanged(service.resources.configuration)
+        assertEquals(Scene.Sunset.front.toInt(), shown!!.color)
+        assertFalse(light == shown!!.color)
     }
 
     /** Android closed the app and started the service again by itself, with nothing but what was saved. */
