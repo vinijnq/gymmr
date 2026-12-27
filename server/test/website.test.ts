@@ -9,11 +9,15 @@ import { rate } from "../web/rate";
 
 test("monthly unit cost falls to R$ 5 at 150 students, then stays there", () => {
   expect(rate(1)).toBe(1000);
-  expect(rate(75)).toBe(752);
+  expect(rate(50)).toBe(725);
+  expect(rate(75)).toBe(627);
+  expect(rate(100)).toBe(556);
+  expect(rate(149)).toBe(501);
   expect(rate(150)).toBe(500);
   expect(rate(500)).toBe(500);
   for (let n = 2; n <= 150; n++) {
-    expect(rate(n)).toBeLessThan(rate(n - 1));
+    expect(rate(n)).toBeLessThanOrEqual(rate(n - 1));
+    expect(n * rate(n)).toBeGreaterThan((n - 1) * rate(n - 1));
     expect(Number.isInteger(rate(n))).toBe(true);
   }
 });

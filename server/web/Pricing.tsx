@@ -32,7 +32,7 @@ export function Pricing({ student, contact }: { student: boolean; contact: () =>
           <p>
             {student
               ? "Sua academia ainda não é parceira? Use o gymmr por conta própria, com os aparelhos que você tem à disposição."
-              : "Comece com R$ 10 por aluno por mês. A cada novo aluno, o preço por pessoa cai até chegar a R$ 5 com 150 alunos. Acima disso, continua em R$ 5."}
+              : "Comece com R$ 10 por mês para o primeiro aluno. Com 50 alunos, o valor já cai para R$ 7,25 por pessoa. A partir de 150, você paga R$ 5 por aluno."}
           </p>
           <ul>
             {benefits.map((item) => (

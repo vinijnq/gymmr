@@ -72,7 +72,7 @@ const gymFAQ = [
   ],
   [
     "Como funciona o desconto progressivo?",
-    "O valor mensal começa em R$ 10 para um aluno e diminui de forma linear até R$ 5 por pessoa com 150 alunos. O mesmo preço vale para todos. Com 150 alunos, por exemplo, o total é R$ 750 por mês.",
+    "O desconto cresce mais rápido nas primeiras matrículas e vale para a turma inteira. Com 50 alunos, cada um custa R$ 7,25 por mês. Com 100, custa R$ 5,56. A partir de 150, o preço fica em R$ 5 por aluno.",
   ],
   [
     "O treino considera os aparelhos da minha academia?",
