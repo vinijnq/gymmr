@@ -62,7 +62,6 @@ import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
 import com.gymmr.app.ui.TICK_MILLIS
 import com.gymmr.app.ui.Text
-import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.Wordmark
 import com.gymmr.app.ui.rememberClock
@@ -97,7 +96,6 @@ fun EntryScreen(
     onStart: () -> Unit,
     onBack: () -> Unit,
     onGoogle: () -> Unit,
-    onSkip: (() -> Unit)?,
 ) {
     val clock = rememberClock(TICK_MILLIS, start = REP_MILLIS * 3 / 2)
     val elapsed by clock
@@ -157,7 +155,7 @@ fun EntryScreen(
         Box(Modifier.align(Alignment.BottomCenter)) {
             if (atLogin) {
                 Login(
-                    signingIn, error, onGoogle, onSkip,
+                    signingIn, error, onGoogle,
                     Modifier.onSizeChanged { loginWords = it.height }.graphicsLayer { alpha = fadeIn(move) },
                 )
             } else {
@@ -231,7 +229,6 @@ private fun Login(
     signingIn: Boolean,
     error: String?,
     onGoogle: () -> Unit,
-    onSkip: (() -> Unit)?,
     modifier: Modifier,
 ) {
     Column(modifier.navigationBarsPadding().words()) {
@@ -254,9 +251,6 @@ private fun Login(
             enabled = !signingIn,
             icon = { Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp)) },
         )
-        if (onSkip != null) {
-            TextButton("Pular login (só no debug)", onSkip, Modifier.align(Alignment.CenterHorizontally), Soft.color)
-        }
-        Spacer(Modifier.height(if (onSkip != null) 8.dp else 22.dp))
+        Spacer(Modifier.height(22.dp))
     }
 }

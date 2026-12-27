@@ -37,7 +37,7 @@ function same(given: string, secret: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-const Login = z.union([z.object({ googleIdToken: z.string() }), z.object({ dev: z.literal(true) })]);
+const Login = z.object({ googleIdToken: z.string() });
 
 // Unknown fields are dropped, so the phone cannot pick another model or turn on paid extras.
 const Call = z.object({ id: z.string(), type: z.literal("function"), function: z.object({ name: z.string(), arguments: z.string() }) });
@@ -90,12 +90,12 @@ export function createApp(
   now = () => new Date(),
   mouth = new Mouth(config, () => now().getTime()),
   bank = new Bank(config, LINES, mouth),
-  push = new Push(config),
 ) {
   const ai = new Ai(config, () => now().getTime());
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
+  const push = new Push(config);
   const coach = new Coach(ai, store, (person, title, body) => push.send(title, body, person), now);
 
   const dietitian = new Dietitian(ai, store, (person, title, body) => push.send(title, body, person), now);
@@ -114,9 +114,7 @@ export function createApp(
   app.post("/v1/session", async (c) => {
     const login = Login.safeParse(await c.req.json().catch(() => null));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
-    const token = "dev" in login.data
-      ? await sessions.dev()
-      : await sessions.fromGoogle(login.data.googleIdToken);
+    const token = await sessions.fromGoogle(login.data.googleIdToken);
     return token ? c.json({ token }) : c.json({ error: "unauthorized" }, 401);
   });
 
@@ -144,15 +142,6 @@ export function createApp(
     if (!phone.success) return c.json({ error: "bad_request" }, 400);
     push.register(phone.data.token, c.var.person);
     return c.json({ ok: true });
-  });
-
-  /** For the button that debug builds have: a push to the phone it was pressed on, once there was time to close the app. */
-  app.post("/v1/push/test", async (c) => {
-    if (!push.on) return c.json({ error: "push_off" }, 503);
-    const phone = Phone.safeParse(await c.req.json().catch(() => null));
-    if (!phone.success) return c.json({ error: "bad_request" }, 400);
-    const test = await push.test(phone.data.token, c.var.person);
-    return c.json(test, !test.error ? 200 : test.error === "waiting" ? 429 : test.error === "firebase" ? 502 : 409);
   });
 
   app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), {

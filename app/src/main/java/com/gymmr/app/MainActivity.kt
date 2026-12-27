@@ -56,8 +56,6 @@ import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.Notices
 import com.gymmr.app.notify.Push
 import com.gymmr.app.notify.Reminders
-import com.gymmr.app.notify.TestPush
-import com.gymmr.app.notify.TestPushButton
 import com.gymmr.app.onboarding.ChangedNotice
 import com.gymmr.app.onboarding.NoticeStep
 import com.gymmr.app.onboarding.Onboarding
@@ -127,7 +125,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
                 ChangedNotice(onAccept = { store.noticed = NOTICE }, onDecline = store::withoutAi)
             } else if (store.stage == Stage.Done) {
                 val connected by online.collectAsState(true)
-                SignedIn(store, trainer, kitchen, account, ai, connected, signOut) { Push.test(context, session) }
+                SignedIn(store, trainer, kitchen, account, ai, connected, signOut)
             } else {
                 Onboarding(store, ai, account.name.substringBefore(' '))
             }
@@ -159,7 +157,6 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
                 signingIn = false
             }
         },
-        onSkip = { session.signIn(Account("Teste", "teste@gymmr.app")) }.takeIf { BuildConfig.DEBUG },
     )
 }
 
@@ -173,10 +170,7 @@ private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voi
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
-private fun SignedIn(
-    store: AthleteStore, trainer: Trainer, kitchen: Kitchen, account: Account, ai: Ai, online: Boolean,
-    onSignOut: () -> Unit, onTestPush: suspend () -> TestPush,
-) {
+private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     val voice = ai.voice?.takeIf { it.speaks }
     AskForPush()
@@ -235,7 +229,6 @@ private fun SignedIn(
     val rest = @Composable { onFood: () -> Unit ->
         if (!withoutNumbers) WeightCard(store.pantry.scale, day, food.onWeight, food.onWeigh)
         FoodCard(store, day, onFood)
-        if (BuildConfig.DEBUG) TestPushButton(onTestPush)
     }
     val homeState = rememberSaveableStateHolder()
     when (page) {

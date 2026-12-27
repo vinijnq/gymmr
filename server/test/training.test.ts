@@ -1,3 +1,4 @@
+import { testToken } from "./session";
 import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -579,8 +580,8 @@ test("drawings are only for whoever is signed in, and only the ones on the list"
   writeFileSync(join(folder, "sprites.json"), '{"squat":9}');
   writeFileSync(join(folder, "squat.png"), "png");
   writeFileSync(join(folder, "secret.png"), "secret");
-  const url = start({ SPRITES: folder, DEV_LOGIN: "true", ALLOWED_EMAILS: "" }).url;
-  const { token } = (await (await fetch(`${url}/v1/session`, { method: "POST", body: '{"dev":true}' })).json()) as { token: string };
+  const url = start({ SPRITES: folder }).url;
+  const token = await testToken();
   const get = (path: string, bearer?: string) => fetch(`${url}/v1/exercises${path}`, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} });
   expect((await get("")).status).toBe(401);
   expect((await get("/squat.png")).status).toBe(401);

@@ -27,16 +27,7 @@ export class Sessions {
     }
   }
 
-  /** The way in without Google. It closes for good once a list of accounts exists. */
-  dev(): Promise<string> | null {
-    return this.openToDev ? this.issue("dev") : null;
-  }
-
-  private get openToDev(): boolean {
-    return this.config.DEV_LOGIN && this.config.ALLOWED_EMAILS.size === 0;
-  }
-
-  private issue(person: string, email?: string): Promise<string> {
+  private issue(person: string, email: string): Promise<string> {
     return new SignJWT({ email }).setProtectedHeader({ alg: "HS256" }).setSubject(person).setExpirationTime(LIFETIME).sign(this.secret);
   }
 
@@ -44,8 +35,7 @@ export class Sessions {
   async person(token: string): Promise<string | null> {
     try {
       const { sub, email } = (await jwtVerify(token, this.secret, { algorithms: ["HS256"] })).payload;
-      if (sub === "dev") return this.openToDev ? sub : null;
-      return sub && typeof email === "string" && this.config.ALLOWED_EMAILS.has(email) ? sub : null;
+      return sub?.startsWith("google:") && typeof email === "string" && this.config.ALLOWED_EMAILS.has(email) ? sub : null;
     } catch {
       return null;
     }

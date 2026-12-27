@@ -47,8 +47,8 @@ private val Conversation.about: List<Field<*>> get() = asking.mapNotNull { Field
 
 /**
  * Whole conversations between the real coach and [People] played by another model, which takes minutes and
- * some 40 requests for each person. Only runs with three variables set: `GYMMR_SERVER` is a server of ours with
- * `DEV_LOGIN` on, `OPENROUTER_API_KEY` is for whoever plays and judges, and `EVAL` is where in `build/eval` to
+ * some 40 requests for each person. Only runs with four variables set: `GYMMR_SERVER` is our server,
+ * `GYMMR_SESSION_TOKEN` authenticates the test account, `OPENROUTER_API_KEY` is for whoever plays and judges, and `EVAL` is where in `build/eval` to
  * write them. `EVAL_PLAYER` and `EVAL_JUDGE` pick other models than the free ones. Conversations found there are judged again and not had again. `EVAL_ONLY` picks people by id, `EVAL_TIMES` repeats each of them.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -87,7 +87,7 @@ class EvalTest {
 
     @Test
     fun wholeConversations() {
-        assumeTrue(key.isNotEmpty() && url.isNotEmpty() && name.isNotEmpty())
+        assumeTrue(key.isNotEmpty() && url.isNotEmpty() && !System.getenv("GYMMR_SESSION_TOKEN").isNullOrBlank() && name.isNotEmpty())
         val only = System.getenv("EVAL_ONLY")?.split(",")?.toSet()
         val times = System.getenv("EVAL_TIMES")?.toInt() ?: 1
         val folder = File("build/eval/$name").apply { mkdirs() }
@@ -118,7 +118,7 @@ class EvalTest {
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(dispatcher + SupervisorJob())
         val store = AthleteStore(ApplicationProvider.getApplicationContext(), "${person.id}-$time@eval")
-        val coach = Coach(store, ChatBrain(AiApi(DevDoor(url))), voice = null, scope)
+        val coach = Coach(store, ChatBrain(AiApi(LiveDoor(url))), voice = null, scope)
         val timing = mutableMapOf<Int, Long>()
         val whole = mutableMapOf<Int, Long>()
         val about = mutableMapOf<Int, List<String>>()
