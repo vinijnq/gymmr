@@ -63,7 +63,7 @@ object Push {
         val server = AiApi.server(session) ?: return TestPush("Este APK foi montado sem o endereço do servidor.")
         if (!configured(context)) return TestPush("Este APK foi montado sem o Firebase.")
         if (!Notices.showsPush(context)) return TestPush("As notificações tão desligadas neste celular. Libera o gymmr e a categoria Avisos nas configurações do Android.")
-        val phone = suspendCancellableCoroutine { waiting ->
+        val phone = suspendCancellableCoroutine<String?> { waiting ->
             FirebaseMessaging.getInstance().token.addOnCompleteListener { waiting.resume(if (it.isSuccessful) it.result else null) }
         } ?: return TestPush("O Firebase não deu um endereço pra este celular. Vê a internet e tenta de novo.")
         return askForPush(server, phone)
