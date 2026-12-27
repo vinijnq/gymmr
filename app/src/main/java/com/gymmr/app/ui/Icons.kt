@@ -38,6 +38,9 @@ object Icons {
     val Muted = lines("M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5")
     val Unsure = lines("M8.5 9 A3.5 3.5 0 1 1 12 12.7 V14.2 M12 18 V18.1")
 
+    val Search = lines("M17 10.5 A6.5 6.5 0 1 1 4 10.5 A6.5 6.5 0 1 1 17 10.5 M15.5 15.5 L21 21")
+    val Scale = lines("M7 3 H17 Q21 3 21 7 V17 Q21 21 17 21 H7 Q3 21 3 17 V7 Q3 3 7 3 M8 8 Q12 5 16 8 M12 11 L14 8")
+    val Bowl = lines("M3 11 H21 Q20 18 14 19 H10 Q4 18 3 11 Z M9 20 H15 M8 8 Q7 7 8 5 M12 7 Q11 5 12 3 M16 8 Q15 7 16 5")
     val List = lines("M9 6 H20 M9 12 H20 M9 18 H20 M4.5 6 V6.1 M4.5 12 V12.1 M4.5 18 V18.1")
 
     private fun lines(path: String) = ImageVector.Builder(

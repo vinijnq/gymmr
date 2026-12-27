@@ -301,9 +301,10 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 A aba Dieta soma o dia, guarda as metas e o cardápio. Quem decide é a IA, com as skills de `server/food/`. O código busca na tabela, soma e trava o que é perigoso.
 
 - **Primeira vez**. Anotar o peso ou aceitar guardar os dados deixa a escolha em aberto. Dá pra montar a dieta, conversar ou ir pro diário. O Plano continua disponível pra montar ou revisar depois.
-- **Diário, Conversa e Plano** usam a mesma data. Em **Anotar e conversar** dá pra pedir uma receita com o que tem em casa e depois contar o que comeu na mesma conversa. Em **Só ideias** dá pra pedir uma estimativa sem registrar a refeição. O servidor impede que a sugestão mude o diário nesse modo.
+- **Diário, Conversa e Plano** usam a mesma data. O Diário mostra as calorias consumidas, quanto resta da meta e o progresso de cada macro. Sem meta, mostra só o que já foi consumido.
+- **Conversa**. Com **Registrar refeições no diário** ligado, dá pra pedir uma receita e depois contar o que comeu na mesma conversa. Com a opção desligada, a IA pode dar ideias e estimativas, e o servidor impede que ela mude o diário. Nesse caso, enviar uma refeição pelo Diário abre uma conversa separada.
 - **Histórico**. Cada dia pode ter várias conversas. As mensagens ficam no celular, separadas por conta e por modo com ou sem números. O histórico mostra os últimos 120 dias. Dá pra reabrir ou apagar uma conversa sem perder as refeições. O app manda o contexto da conversa atual pra IA e só envia a foto junto da mensagem que a acompanha.
-- **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Procurar na tabela". Tocar numa refeição corrige as gramas.
+- **Anotar:** escrevendo, falando ou com foto. Sem IA também dá, em "Buscar alimento". Tocar numa refeição corrige as gramas.
 - **Montar e revisar:** uns toques, e a IA trabalha em streaming com tool calling. Dá pra sair do app no meio. `low` em tudo, menos em montar, que é `medium`.
 - **"Anotei tudo desse dia":** só dia completo entra na conta do ajuste.
 - **Saúde:** antes da primeira dieta o app pergunta de gravidez ou amamentação, doença, remédio e relação com comida (`Fields.Health`). O que a pessoa contar na conversa vai pro mesmo lugar.

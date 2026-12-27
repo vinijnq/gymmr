@@ -133,7 +133,7 @@ fun SearchSheet(kitchen: Kitchen, day: LocalDate, accent: Color, onClose: () -> 
         delay(TYPING_MILLIS)
         kitchen.search(words.trim()).onSuccess { found = it; trouble = null }.onFailure { found = null; trouble = it.message }
     }
-    Sheet("Procurar na tabela", onClose) {
+    Sheet("Buscar alimento", onClose) {
         TextInput(words, { words = it.take(1_000) }, "Arroz, feijão, banana", Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         trouble?.let { HitchCard(it, Modifier.padding(bottom = 10.dp)) }

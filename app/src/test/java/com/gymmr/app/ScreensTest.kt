@@ -327,12 +327,47 @@ class ScreensTest {
         snap("food")
         compose.onNodeWithText("Anotei tudo desse dia").performScrollTo().performClick()
         assertTrue(store.pantry.isFull(Sample.Day))
+        compose.onNodeWithText("Fonte dos dados: TACO").performScrollTo().performClick()
         compose.onNodeWithText("Valores da TACO", substring = true).performScrollTo().assertIsDisplayed()
         snap("food-end")
         tap("Plano")
+        compose.onNodeWithContentDescription("Foto da comida").assertDoesNotExist()
         compose.onNodeWithText("Perder gordura").assertExists()
         compose.onNodeWithText("Cardápio").performScrollTo()
         snap("food-menu")
+    }
+
+    @Test
+    fun emptyDiaryAndDailyTargets() {
+        openHome()
+        val pantry = Sample.pantry()
+        store.pantry = pantry.copy(meals = emptyList(), weights = emptyList())
+        tap("Dieta")
+        compose.onNodeWithText("Calorias restantes").assertIsDisplayed()
+        compose.onNodeWithText("0 kcal consumidas").assertIsDisplayed()
+        compose.onNodeWithText("Anotar peso").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dia seguinte").assertIsNotEnabled()
+        snap("food-empty")
+        store.pantry = pantry.copy(goals = pantry.goals!!.copy(kcal = 762))
+        compose.onNodeWithText("Meta atingida").assertExists()
+        store.pantry = pantry.copy(goals = pantry.goals.copy(kcal = 700))
+        compose.onNodeWithText("Acima da meta").assertExists()
+        compose.onNodeWithText("62 kcal").assertExists()
+        compose.onNodeWithContentDescription("Dia anterior").performClick()
+        compose.onNodeWithText("Nenhuma refeição ainda").assertExists()
+        compose.onNodeWithText("700 kcal").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun diaryWithLargeText() {
+        openHome()
+        tap("Dieta")
+        compose.onNodeWithText("Buscar alimento").assertIsDisplayed()
+        compose.onNodeWithText("Calorias restantes").assertIsDisplayed()
+        snap("small-diary")
+        compose.onNodeWithText("73 de 160\u00A0g").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Almoço").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -368,7 +403,7 @@ class ScreensTest {
         tap("Conversa")
         compose.onNodeWithText("Nova conversa").assertIsDisplayed()
         compose.onNodeWithContentDescription("Foto da comida").assertIsDisplayed()
-        compose.onNodeWithText("Só ideias").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Registrar refeições no diário").assertIsDisplayed().performClick()
         snap("small-food-chat")
     }
 
@@ -383,14 +418,19 @@ class ScreensTest {
         tap("Dieta")
         tap("Conversa")
         compose.onNodeWithText("Foto. Tenho ovos").assertExists()
-        tap("Só ideias")
+        tap("Registrar refeições no diário")
         compose.onNodeWithContentDescription("Pede uma ideia").performTextInput("E com queijo?")
         tap("Plano")
         tap("Diário")
         compose.onNodeWithText("1.338 kcal").assertExists()
+        compose.onNodeWithText("E com queijo?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("O que tu comeu?").assertIsDisplayed().performTextInput("Uma banana")
         tap("Conversa")
         compose.onNodeWithText("E com queijo?").assertExists()
         snap("food-chat")
+        tap("Diário")
+        compose.onNodeWithText("Uma banana").assertExists()
+        tap("Conversa")
         tap("Nova conversa")
         compose.onNodeWithText("Faz uma omelete.").assertDoesNotExist()
         compose.onNodeWithText("E com queijo?").assertDoesNotExist()
@@ -400,7 +440,7 @@ class ScreensTest {
         snap("food-history")
         tap("Tenho ovos")
         compose.onNodeWithText("E com queijo?").assertExists()
-        tap("Anotar e conversar")
+        tap("Registrar refeições no diário")
         compose.onNodeWithContentDescription("Foto da comida").performClick()
         compose.onNodeWithText("Tirar foto").assertExists()
         compose.onNodeWithText("Da galeria").assertExists()
@@ -410,6 +450,30 @@ class ScreensTest {
         tap("Apagar?")
         assertEquals(listOf(second), store.foodHistory.chats)
         assertEquals(2, store.pantry.meals.size)
+    }
+
+    @Test
+    fun diaryLogsForTheSelectedDayAfterAnIdeasOnlyChat() {
+        val yesterday = Sample.Day.minusDays(1)
+        val ideas = FoodChat("ideas", yesterday.toString(), hidden = false, ideasOnly = true, lines = listOf(Line("Uma receita?", true)))
+        store.foodHistory = FoodHistory(listOf(ideas))
+        openHome()
+        tap("Dieta")
+        compose.onNodeWithContentDescription("Dia anterior").performClick()
+        tap("Conversa")
+        compose.onNodeWithText("Uma receita?").assertExists()
+        compose.onNodeWithContentDescription("Pede uma ideia").performTextInput("Com queijo?")
+        tap("Diário")
+        compose.onNodeWithContentDescription("O que tu comeu?").performTextInput("Dois ovos")
+        compose.onNodeWithContentDescription("Enviar").performClick()
+
+        // With no server connected, the exact request is available for retry.
+        compose.onNodeWithText(Hitch.NoServer.text).assertExists()
+        val request = kitchen.chats.current(yesterday, false).failed!!.first
+        assertEquals(yesterday.toString(), request.day)
+        assertEquals(false, request.ideasOnly)
+        assertEquals("Dois ovos", request.messages.single().text)
+        assertEquals(listOf(ideas), store.foodHistory.chats)
     }
 
     @Test
@@ -446,7 +510,7 @@ class ScreensTest {
             tap("Salvar")
             assertEquals(0, web.requestCount)
             choose("Aceito, bora")
-            compose.onNodeWithText("Procurar na tabela").assertDoesNotExist()
+            compose.onNodeWithText("Buscar alimento").assertDoesNotExist()
             snap("food-setup")
             choose("Montar dieta")
             compose.onNodeWithText("Antes da dieta").assertExists()
@@ -460,7 +524,7 @@ class ScreensTest {
             assertEquals("O que tu quer agora: Perder gordura. Quer cardápio: Só as metas. Dá pra pesar a comida: Tenho balança.", question.messages.single().text)
             assertEquals(listOf(weight), saved().weights)
             tap("Pronto")
-            compose.onNodeWithText("Procurar na tabela").assertExists()
+            compose.onNodeWithText("Buscar alimento").assertExists()
         } finally {
             web.close()
         }
@@ -504,7 +568,10 @@ class ScreensTest {
         tap("Dieta")
         compose.onNodeWithText("Só anotar refeições").performScrollTo().performClick()
         assertEquals(FoodStart.Diary, AthleteStore(compose.activity, account.email).pantry.start)
-        compose.onNodeWithText("Procurar na tabela").performScrollTo().performClick()
+        compose.onNodeWithText("Calorias consumidas").assertExists()
+        compose.onNodeWithText("Definir metas").assertExists()
+        snap("food-no-goals")
+        compose.onNodeWithText("Buscar alimento").performClick()
         compose.onNodeWithContentDescription("Arroz, feijão, banana").performTextInput("arroz")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Arroz, tipo 1, cozido").fetchSemanticsNodes().isNotEmpty() }
         tap("Arroz, tipo 1, cozido")

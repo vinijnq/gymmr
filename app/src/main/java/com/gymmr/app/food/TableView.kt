@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,14 +101,16 @@ fun HitchCard(text: String, modifier: Modifier = Modifier) {
 
 /**
  * Where things are said: typed, spoken or, for a meal, shown in a photo.
- *
- * @param photos whether a picture makes sense here.
  */
 @Composable
-fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Boolean, modifier: Modifier = Modifier, onSay: (text: String, photo: String?) -> Unit) {
+fun Composer(
+    table: Table, talk: Talk, hint: String, accent: Color,
+    // Never saved to screen state or history. Keep the attachment only while its draft is active.
+    photoState: MutableState<String?> = remember(table) { mutableStateOf(null) },
+    onSay: (text: String, photo: String?) -> Unit,
+) {
     var text by table::draft
-    // Not saved with the state of the screen: it is too big for that.
-    var photo by remember { mutableStateOf<String?>(null) }
+    var photo by photoState
     var picking by remember { mutableStateOf(false) }
     var trouble by remember { mutableStateOf<String?>(null) }
     val camera = rememberPhotos({ photo = it; trouble = null }) { trouble = "Não consegui abrir essa foto. Tenta outra." }
@@ -119,7 +122,7 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
         photo = null
         trouble = null
     }
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         talk.ear?.let { return@Column Listening(it, accent, talk::cancel, talk::finish) }
         val note = trouble ?: talk.deaf
         if (note != null) Text(note, style = Type.Small)
@@ -138,13 +141,13 @@ fun Composer(table: Table, talk: Talk, hint: String, accent: Color, photos: Bool
                 TextButton("Tirar", { photo = null })
             }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (photos && photo == null) IconButton(Icons.Camera, "Foto da comida", { picking = !picking }, size = 52.dp, enabled = !table.thinking)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (photo == null) IconButton(Icons.Camera, "Foto da comida", { picking = !picking }, size = 52.dp, enabled = !table.thinking)
             TextInput(text, { text = it.take(200_000) }, hint, Modifier.weight(1f), singleLine = false, action = ImeAction.Send, onDone = ::send)
             if (text.isBlank() && photo == null && talk.able) {
-                IconButton(Icons.Mic, "Falar", microphone, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !table.thinking)
+                IconButton(Icons.Mic, "Falar", microphone, size = 52.dp, color = accent, iconColor = Colors.Black, enabled = !table.thinking)
             } else {
-                IconButton(Icons.Send, "Enviar", ::send, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !table.thinking && (text.isNotBlank() || photo != null))
+                IconButton(Icons.Send, "Enviar", ::send, size = 52.dp, color = accent, iconColor = Colors.Black, enabled = !table.thinking && (text.isNotBlank() || photo != null))
             }
         }
     }

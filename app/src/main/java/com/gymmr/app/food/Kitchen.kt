@@ -42,7 +42,7 @@ enum class Hitch(val text: String) {
     Offline("Não consegui falar com o servidor. Vê a internet e tenta de novo."),
     OldServer("O servidor ainda não sabe de comida. Ele vai ser atualizado, tenta mais tarde."),
     NoServer("Essa versão do app não tem servidor, e sem ele não dá pra cuidar da dieta."),
-    Quota("Por hoje já deu de IA. Amanhã tem mais. Procurar na tabela continua funcionando."),
+    Quota("Por hoje já deu de IA. Amanhã tem mais. Buscar alimento continua funcionando."),
     AiQuota("${Silence.Day.text} Dá pra anotar procurando na tabela."),
     AiBusy("${Silence.Busy.text} Dá pra anotar procurando na tabela."),
     Busy("Ainda tô terminando a resposta de antes. Tenta daqui a pouco."),
