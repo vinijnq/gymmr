@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.athlete.AthleteStore
 import com.gymmr.app.athlete.Clearance
@@ -261,6 +262,7 @@ class ScreensTest {
         tap("Treino")
         compose.onNodeWithText("Base forte").assertIsDisplayed()
         compose.onNodeWithContentDescription("Semana 4").assertIsDisplayed()
+        assertWorkoutDurationsFit()
         snap("training")
         compose.onNodeWithText("Costas e bíceps").performScrollTo().performClick()
         compose.onNodeWithText("Sobe 2\u00A0kg.").assertExists()
@@ -269,6 +271,27 @@ class ScreensTest {
         compose.onNodeWithText("+8%").assertExists()
         snap("training-review")
         compose.onNodeWithText("Exercise data by RepDB (repdb.co)").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun assertWorkoutDurationsFit() {
+        val summaries = compose.onAllNodesWithText("séries, uns", substring = true, useUnmergedTree = true)
+        summaries.assertCountEquals(4)
+        repeat(4) { index ->
+            val results = mutableListOf<TextLayoutResult>()
+            summaries[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertTrue(layout.layoutInput.text.text, !layout.hasVisualOverflow)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun trainingCardsWithLargeText() {
+        openHome()
+        tap("Treino")
+        assertWorkoutDurationsFit()
+        compose.onNodeWithText("Peito e tríceps").performScrollTo()
+        snap("large-text-training")
     }
 
     @Test

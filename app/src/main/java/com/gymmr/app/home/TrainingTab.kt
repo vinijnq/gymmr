@@ -142,10 +142,11 @@ private fun RestDay(day: String) {
 
 @Composable
 private fun DaySummary(scene: Scene, actor: Actor, day: String, title: String, details: String) {
+    // Use the same width split for intrinsic height and layout so wrapped details fit.
     Row(Modifier.height(IntrinsicSize.Min)) {
         // Held still halfway through a rep: a whole week moving at once would be a lot.
-        PixelScene(scene, Modifier.fillMaxWidth(0.30f).fillMaxHeight(), actor = actor, pose = { 0.8f }, pixel = 1.5.dp, animated = false)
-        Column(Modifier.weight(1f).padding(Space.CardInset)) {
+        PixelScene(scene, Modifier.weight(0.30f).fillMaxHeight(), actor = actor, pose = { 0.8f }, pixel = 1.5.dp, animated = false)
+        Column(Modifier.weight(0.70f).padding(Space.CardInset)) {
             Text(day, style = Type.Small)
             Text(title, style = Type.Strong.copy(fontSize = Type.Strong.fontSize * 1.15f))
             Spacer(Modifier.height(8.dp))
@@ -160,7 +161,7 @@ private fun TrainingDay(day: String, workout: Workout, catalog: Catalog, open: B
     Card(Modifier.pressable(label = if (open) "Fechar" else "Ver exercícios", shape = CardShape, onClick = onClick), Color(scene.front)) {
         DaySummary(
             scene, Actor.Athlete, day, workout.title,
-            "${workout.items.size} exercícios, ${workout.totalSets} séries, uns ${workout.minutes}\u00A0minutos",
+            "${workout.items.size} exercícios, ${workout.totalSets} séries, uns\u00A0${workout.minutes}\u00A0minutos",
         )
         AnimatedVisibility(open) {
             Column {
