@@ -25,7 +25,9 @@ export function website(store: Store) {
   for (const [path, page] of [
     ["/", "index"],
     ["/alunos", "alunos"],
+    ["/guia", "guia"],
   ] as const) {
+    if (path !== "/") site.get(path + "/", (c) => c.redirect(path, 308));
     site.get(
       path,
       (c) =>
@@ -34,7 +36,6 @@ export function website(store: Store) {
         }),
     );
   }
-  site.get("/alunos/", (c) => c.redirect("/alunos", 308));
   site.get("/assets/:file", async (c) => {
     const file = c.req.param("file");
     if (!/^[a-zA-Z0-9_-]+\.[a-z0-9]+$/.test(file)) return c.notFound();

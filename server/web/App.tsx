@@ -1,3 +1,5 @@
+import { Guide } from "./Guide";
+import type { Page } from "./pages";
 import { Demo } from "./Demo";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Menu, Play, Plus, X } from "lucide-react";
@@ -15,17 +17,20 @@ function Brand() {
   );
 }
 
-function Header({ student, contact }: { student: boolean; contact: () => void }) {
+function Header({ page, contact }: { page: Page; contact: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="wrap">
       <Brand />
       <nav id="menu" className={open ? "open" : ""} onClick={() => setOpen(false)}>
-        <a href="/" aria-current={!student ? "page" : undefined}>
+        <a href="/" aria-current={page === "index" ? "page" : undefined}>
           Para academias
         </a>
-        <a href="/alunos" aria-current={student ? "page" : undefined}>
+        <a href="/alunos" aria-current={page === "alunos" ? "page" : undefined}>
           Para alunos
+        </a>
+        <a href="/guia" aria-current={page === "guia" ? "page" : undefined}>
+          Guia técnico
         </a>
         <a href="#planos">Planos</a>
         <a href="#duvidas">Dúvidas</a>
@@ -102,116 +107,143 @@ const studentFAQ = [
   ],
 ];
 
-export function App({ student }: { student: boolean }) {
+export function App({ page }: { page: Page }) {
+  const student = page === "alunos";
   const [showContact, setContact] = useState(false);
   const contact = () => setContact(true);
   return (
     <>
       <main>
-        <div className="hero">
-          <Header student={student} contact={contact} />
-          <div className="wrap stage">
-            <div className="intro">
-              <div className="eyebrow">
-                <Pixel icon={student ? "fire" : "dumbbell"} />
-                {student ? "Para alunos" : "Para donos de academia"}
-              </div>
-              <h1>
-                {student ? (
-                  <>
-                    Seu treino.
-                    <br />
-                    <em>Seu ritmo.</em>
-                  </>
-                ) : (
-                  <>
-                    Sua academia.
-                    <br />
-                    <em>Seu app.</em>
-                  </>
-                )}
-              </h1>
-              <p>
-                {student ? (
-                  <>
-                    Treinos sob medida, alimentação e um coach com IA no seu bolso. Mesmo sem academia filiada, por{" "}
-                    <b>R$ 19,90 por mês.</b>
-                  </>
-                ) : (
-                  <>
-                    Um aplicativo com a <b>sua marca</b>, treinos personalizados, nutrição e coach com IA para cada aluno da sua
-                    academia.
-                  </>
-                )}
-              </p>
-              <div className="actions">
-                <button className="primary" onClick={contact}>
-                  {student ? "Quero treinar" : "Quero meu app"} <ArrowRight />
-                </button>
-                <a className="watch" href="#demo">
-                  <span>
-                    <Play fill="currentColor" />
-                  </span>
-                  Ver demonstração
-                </a>
-              </div>
-            </div>
-            <Phone
-              student={student}
-              demo={() => {
-                location.hash = "demo";
-              }}
-            />
-          </div>
-        </div>
-        <div className="strip">
-          <div className="wrap">
-            {(student ? personal : benefits).map(([icon, title, details]) => (
-              <div className="benefit" key={icon}>
-                <Pixel icon={icon} />
-                <div>
-                  <h3>{title}</h3>
-                  <p>{details}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <Demo student={student} />
-        <Pricing student={student} contact={contact} />
-        <section id="duvidas" className="wrap split">
-          <div>
-            <span className="kicker">Perguntas frequentes</span>
-            <h2>
-              Ficou com <em>dúvidas?</em>
-            </h2>
-            <button className="textLink" onClick={contact}>
-              Fale com a gente <ArrowUpRight />
-            </button>
-          </div>
-          <div>
-            {(student ? studentFAQ : gymFAQ).map(([question, answer]) => (
-              <details key={question}>
-                <summary>
-                  {question}
-                  <Plus />
-                </summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        {page === "guia" ? (
+          <Guide contact={contact} header={<Header page={page} contact={contact} />} />
+        ) : (
+          <Landing page={page} contact={contact} />
+        )}
       </main>
       <footer>
         <div className="wrap">
           <Brand />
           <a href="/">Para academias</a>
           <a href="/alunos">Para alunos</a>
+          <a href="/guia">Guia técnico</a>
           <a href="#planos">Planos</a>
           <a href="#duvidas">Dúvidas</a>
         </div>
       </footer>
       {showContact && <Contact student={student} close={() => setContact(false)} />}
+    </>
+  );
+}
+
+function Landing({ page, contact }: { page: Page; contact: () => void }) {
+  const student = page === "alunos";
+  return (
+    <>
+      <div className="hero">
+        <Header page={page} contact={contact} />
+        <div className="wrap stage">
+          <div className="intro">
+            <div className="eyebrow">
+              <Pixel icon={student ? "fire" : "dumbbell"} />
+              {student ? "Para alunos" : "Para donos de academia"}
+            </div>
+            <h1>
+              {student ? (
+                <>
+                  Seu treino.
+                  <br />
+                  <em>Seu ritmo.</em>
+                </>
+              ) : (
+                <>
+                  Sua academia.
+                  <br />
+                  <em>Seu app.</em>
+                </>
+              )}
+            </h1>
+            <p>
+              {student ? (
+                <>
+                  Treinos sob medida, alimentação e um coach com IA no seu bolso. Mesmo sem academia filiada, por{" "}
+                  <b>R$ 19,90 por mês.</b>
+                </>
+              ) : (
+                <>
+                  Um aplicativo com a <b>sua marca</b>, treinos personalizados, nutrição e coach com IA para cada aluno da sua
+                  academia.
+                </>
+              )}
+            </p>
+            <div className="actions">
+              <button className="primary" onClick={contact}>
+                {student ? "Quero treinar" : "Quero meu app"} <ArrowRight />
+              </button>
+              <a className="watch" href="#demo">
+                <span>
+                  <Play fill="currentColor" />
+                </span>
+                Ver demonstração
+              </a>
+            </div>
+          </div>
+          <Phone
+            student={student}
+            demo={() => {
+              location.hash = "demo";
+            }}
+          />
+        </div>
+      </div>
+      <div className="strip">
+        <div className="wrap">
+          {(student ? personal : benefits).map(([icon, title, details]) => (
+            <div className="benefit" key={icon}>
+              <Pixel icon={icon} />
+              <div>
+                <h3>{title}</h3>
+                <p>{details}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <Demo student={student} />
+      {!student && (
+        <div className="wrap">
+          <a href="/guia" className="guideLink">
+            <span className="kicker">Guia técnico para academias</span>
+            <strong>Como implantar o gymmr na sua unidade</strong>
+            <span>Confira os requisitos, teste a lista de aparelhos e planeje o orçamento.</span>
+            <span className="readGuide">
+              Abrir guia <ArrowRight />
+            </span>
+          </a>
+        </div>
+      )}
+      <Pricing student={student} contact={contact} />
+      <section id="duvidas" className="wrap split">
+        <div>
+          <span className="kicker">Perguntas frequentes</span>
+          <h2>
+            Ficou com <em>dúvidas?</em>
+          </h2>
+          <button className="textLink" onClick={contact}>
+            Fale com a gente <ArrowUpRight />
+          </button>
+        </div>
+        <div>
+          {(student ? studentFAQ : gymFAQ).map(([question, answer]) => (
+            <details key={question}>
+              <summary>
+                {question}
+                <Plus />
+              </summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

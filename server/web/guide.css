@@ -1,0 +1,654 @@
+.guideLink,
+.guideHero {
+  background:
+    linear-gradient(90deg, #0e0a19fc 0%, #100a1ce8 25%, #130d208a 47%, transparent 69%),
+    linear-gradient(#100919a6, transparent 34%),
+    url("/assets/sala.webp") center/cover;
+}
+.guideLink {
+  margin-bottom: clamp(48px, 6vw, 94px);
+  padding: clamp(28px, 4vw, 64px);
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+}
+.guideLink strong {
+  font-size: clamp(32px, 3.2vw, 54px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  max-width: 15em;
+  text-wrap: balance;
+}
+.guideLink > span:nth-child(3) {
+  max-width: 26em;
+  font-size: clamp(16px, 1.2vw, 19px);
+  line-height: 1.6;
+  color: #e7dfed;
+}
+.readGuide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--peach);
+  font-weight: 650;
+}
+.guideLink:hover {
+  border-color: var(--peach);
+}
+.guideLink:hover .readGuide {
+  color: white;
+}
+.guideHero {
+  border-bottom: 1px solid var(--line);
+}
+.guideIntro {
+  padding-block: clamp(55px, 5.25vw, 90px) clamp(66px, 6.6vw, 105px);
+}
+.guideIntro h1 {
+  font-size: clamp(54px, 5.58vw, 90px);
+  margin-block: 0.3em 0.32em;
+}
+.guideIntro .eyebrow svg {
+  width: 1.56em;
+  height: 1.56em;
+}
+.guideIntro p {
+  font-size: clamp(17px, 1.38vw, 22px);
+  max-width: min(26em, 45vw);
+  letter-spacing: -0.015em;
+  line-height: 1.55;
+  color: #eee7ef;
+  text-wrap: pretty;
+}
+.guideIntro .watch svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.guide .manual {
+  display: grid;
+  grid-template-columns: minmax(195px, 23%) minmax(0, 1fr);
+  gap: 7%;
+  align-items: start;
+  max-width: 1190px;
+  padding-block: clamp(48px, 5vw, 86px) 90px;
+}
+.contents {
+  position: sticky;
+  top: 28px;
+  z-index: 2;
+}
+.contentsList {
+  display: grid;
+  gap: 4px;
+}
+.contentsList b {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 630;
+  color: #aaa2ba;
+  padding: 0 0 18px 17px;
+}
+.contentsList a {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  color: var(--muted);
+  padding: 14px 16px;
+  border-radius: 12px;
+  letter-spacing: -0.01em;
+  font-weight: 530;
+  font-size: clamp(14px, 1.2vw, 17px);
+}
+.contentsList a:hover {
+  background: #ffffff0c;
+  color: white;
+}
+.contentsList [aria-current] {
+  background: #ff995b15;
+  color: var(--peach);
+}
+.contentsList svg {
+  height: 1.19em;
+  width: 1.19em;
+}
+.chapterPicker {
+  display: none;
+}
+.guide #planos {
+  background: none;
+  border-block: 0;
+}
+.chapters section {
+  scroll-margin-top: 32px;
+}
+.chapters section + section,
+.guide .chapters #planos {
+  border-top: 1px solid var(--line);
+  margin-top: 56px;
+  padding-top: 56px;
+}
+.chapters h2 {
+  font-size: clamp(32px, 3.05vw, 49px);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin: 0.44em 0 0.45em;
+}
+.chapters section p,
+.chapters dd {
+  max-width: unset;
+  line-height: 1.65;
+  font-size: clamp(16px, 1.2vw, 18px);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.checklist,
+.inventory,
+.chapters .plan {
+  padding: clamp(22px, 2.25vw, 35px);
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  background: #1b1727;
+  margin-top: 26px;
+}
+.chapters .plan {
+  background: linear-gradient(135deg, #342537, #21192b);
+}
+.progressTitle,
+.checkFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.progressTitle strong {
+  font-size: clamp(18px, 1.4vw, 22px);
+  letter-spacing: -0.03em;
+}
+.progressTitle span {
+  color: var(--peach);
+  font-weight: 600;
+}
+.checklist progress {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 6px;
+  background: #393345;
+  color: var(--peach);
+  border-radius: 20px;
+  margin: 16px 0 4px;
+  overflow: hidden;
+}
+.checklist progress::-webkit-progress-bar {
+  background: #393345;
+}
+.checklist progress::-webkit-progress-value {
+  background: var(--peach);
+}
+.checklist progress::-moz-progress-bar {
+  background: var(--peach);
+}
+.checklist label {
+  display: flex;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: clamp(15px, 1.1vw, 16px);
+  line-height: 1.55;
+}
+.checklist label strong,
+.trainingFlow strong {
+  display: block;
+  color: #fffaf8;
+  font-size: 1.1em;
+  letter-spacing: -0.015em;
+  margin-bottom: 4px;
+  font-weight: 630;
+}
+.checklist label:has(input:checked) strong {
+  color: #a4dfb4;
+}
+.checklist input {
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.checkFoot {
+  padding-top: 22px;
+  font-weight: 600;
+}
+.checkFoot a {
+  color: var(--peach);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.checkFoot svg {
+  width: 18px;
+}
+.checkFoot button,
+.progressTitle button {
+  font-size: 14px;
+  color: #e9deeb;
+  font-weight: 540;
+}
+.checkFoot button:disabled {
+  cursor: default;
+  opacity: 0.54;
+}
+.checkFoot button:enabled:hover,
+.progressTitle button:hover {
+  color: var(--peach);
+}
+.facts {
+  margin: 1.6em 0 0;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  gap: 5%;
+  border-top: 1px solid var(--line);
+  padding-block: 18px;
+}
+.facts dt {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.65;
+}
+.facts dd {
+  margin: 0;
+}
+.equipment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0 28px;
+}
+.equipment button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #ffffff30;
+  padding: 10px 13px;
+  font-size: 15px;
+  border-radius: 11px;
+}
+.equipment button:hover {
+  border-color: #fff9;
+}
+.equipment button[aria-pressed="true"] {
+  color: #ffb47f;
+  background: #ff995b14;
+  border-color: #ff995b9c;
+}
+.equipment svg {
+  width: 17px;
+  height: 17px;
+}
+.matchCount {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+.matchCount strong {
+  color: var(--peach);
+  font-size: 1.65em;
+}
+.chapters .inventory details {
+  border: 0;
+}
+.inventory summary {
+  justify-content: start;
+  gap: 12px;
+  color: var(--peach);
+  font-size: 15px;
+  padding-bottom: 0;
+}
+.inventory details[open] svg {
+  transform: rotate(180deg);
+}
+.inventory ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 22px;
+  max-height: 280px;
+  overflow: auto;
+  color: var(--muted);
+  margin-top: 16px;
+}
+.inventory li {
+  display: block;
+  break-inside: avoid;
+  font-size: 14px;
+  margin: 0 0 7px;
+}
+.chapters section .hint {
+  font-size: 15px;
+  border-left: 3px solid #ff995baa;
+  margin-top: 24px;
+  padding-left: 16px;
+}
+.trainingFlow {
+  margin: 24px 0 0 6px;
+}
+.trainingFlow p {
+  position: relative;
+  padding-left: 28px;
+  padding-bottom: 26px;
+  border-left: 1px solid #52415a;
+}
+.trainingFlow p:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.trainingFlow p::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--peach);
+  position: absolute;
+  left: -6px;
+  top: 9px;
+  box-shadow: 0 0 0 5px var(--ink);
+}
+.chapters #duvidas > .primary {
+  margin-top: 32px;
+}
+@media (max-width: 1050px) {
+  header #menu {
+    gap: 17px;
+    font-size: 14px;
+  }
+  .guide .manual {
+    gap: 5%;
+  }
+  .contentsList a {
+    padding-inline: 10px;
+    gap: 9px;
+  }
+  .guideHero {
+    background-position: 60% center;
+  }
+}
+@media (max-width: 840px) {
+  .guide .manual {
+    display: block;
+    padding-top: 0;
+  }
+  .contents {
+    top: 0;
+    background: var(--ink);
+    padding-block: 10px;
+    box-shadow: 0 -2px 0 var(--ink);
+  }
+  .contentsList {
+    display: none;
+  }
+  .chapterPicker {
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .chapterPicker svg {
+    width: 19px;
+    position: absolute;
+    pointer-events: none;
+    color: var(--peach);
+  }
+  .chapterPicker svg:first-child {
+    left: 16px;
+  }
+  .chapterPicker svg:last-child {
+    right: 16px;
+  }
+  .chapterPicker select {
+    appearance: none;
+    width: 100%;
+    padding: 14px 44px;
+    background: #221c30;
+    color: white;
+    font: inherit;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .chapters section {
+    scroll-margin-top: 72px;
+  }
+  .chapters #implantacao {
+    padding-top: 28px;
+  }
+  .chapters section + section,
+  .guide .chapters #planos {
+    margin-top: 36px;
+    padding-top: 36px;
+  }
+}
+@media (max-width: 740px) {
+  .guideHero,
+  .guideLink {
+    background:
+      linear-gradient(#130b1d 0%, #130b1dfc 53%, #130b1dc9 64%, transparent 80%),
+      url("/assets/sala.webp") right bottom/auto 51% no-repeat,
+      #130b1d;
+  }
+  .guideLink {
+    padding-bottom: 190px;
+    background-size:
+      auto,
+      auto 56%;
+  }
+  .guideLink strong {
+    font-size: 29px;
+  }
+  .guideIntro {
+    text-align: center;
+    padding: 35px 0 clamp(210px, 54vw, 280px);
+  }
+  .guideIntro h1 {
+    font-size: clamp(38px, 11.2vw, 65px);
+  }
+  .guideIntro p {
+    max-width: 26em;
+    margin-inline: auto;
+    font-size: 16px;
+    text-wrap: balance;
+  }
+  .guideIntro .actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .guide .manual {
+    padding-bottom: 58px;
+  }
+  .checklist,
+  .inventory {
+    padding: 19px;
+  }
+  .checklist label {
+    gap: 12px;
+  }
+  .checkFoot {
+    font-size: 14px;
+  }
+  .facts > div {
+    display: block;
+    padding-block: 15px;
+  }
+  .facts dt {
+    margin-bottom: 6px;
+  }
+  .equipment {
+    gap: 8px;
+  }
+  .equipment button {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+  .inventory ul {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  html:has(.guide) {
+    color-scheme: light;
+    background: white;
+    color: #171421;
+  }
+  .guide,
+  .guide * {
+    color: black !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .guide header,
+  .guide .actions,
+  .guide .contents,
+  .guide button:not(.equipment button),
+  .guide .checkFoot,
+  .guide .plan input[type="range"],
+  .guide .scale,
+  .guide .inventory details,
+  .guide + footer,
+  main:has(.guide) + footer {
+    display: none;
+  }
+  .guide .manual,
+  .guide .guideIntro,
+  .guide .chapters section,
+  .guide .chapters #planos {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  .guide .guideIntro {
+    margin-bottom: 18pt;
+  }
+  .guide h1 {
+    font-size: 28pt;
+  }
+  .guide h1 br {
+    display: none;
+  }
+  .guide h1 em {
+    margin-left: 0.25em;
+  }
+  .guide .guideIntro p,
+  .guide .chapters p,
+  .guide .chapters dd,
+  .guide label,
+  .guide summary,
+  .guide .facts dt {
+    font-size: 10pt;
+    max-width: none;
+  }
+  .guide h2 {
+    font-size: 20pt;
+  }
+  .guide .checklist,
+  .guide .inventory,
+  .guide .plan {
+    break-inside: avoid;
+    padding: 0;
+    border: 0;
+    margin: 10pt 0;
+  }
+  .guide .checklist label,
+  .guide .facts > div,
+  .guide .trainingFlow p,
+  .guide summary {
+    padding-block: 5pt;
+  }
+  .guide .chapters #acesso,
+  .guide .chapters #treino,
+  .guide .chapters #planos {
+    break-before: page;
+  }
+  .guide .equipment button[aria-pressed="false"],
+  .guide summary svg {
+    display: none;
+  }
+  .guide .equipment {
+    margin: 6pt 0;
+  }
+  .guide .equipment button {
+    padding: 0;
+    font-size: 9pt;
+  }
+  .guide details::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+  .guide .price {
+    font-size: 20pt;
+  }
+  .guide .facts,
+  .guide .kicker {
+    margin-top: 10pt;
+  }
+  .guide .chapters section p,
+  .guide .chapters dd {
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+  .guide .chapters details {
+    break-inside: avoid;
+  }
+  .guide .chapters details p {
+    padding-bottom: 6pt;
+  }
+  .guide .chapters .hint {
+    margin-top: 10pt;
+  }
+  .guide .chapters #duvidas {
+    margin-top: 12pt;
+    padding-top: 0;
+  }
+  .guide .facts > div {
+    display: grid;
+    grid-template-columns: 23% 1fr;
+    gap: 3%;
+  }
+  .guide .facts dt {
+    margin-bottom: 0;
+  }
+  .guide .trainingFlow p::before {
+    display: none;
+  }
+  .guide .trainingFlow p {
+    padding-left: 0;
+  }
+  .guide .trainingFlow {
+    margin: 0;
+  }
+  .guide .total {
+    padding-top: 4pt;
+  }
+  .guide .price {
+    margin: 6pt 0;
+  }
+  .guide .checklist progress {
+    display: none;
+  }
+}
+@media (min-width: 921px) and (max-width: 1180px) {
+  header #menu {
+    gap: 20px;
+    font-size: 14px;
+  }
+}

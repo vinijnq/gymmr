@@ -1,3 +1,4 @@
+import { pages, type Page } from "./pages";
 import { cpSync, copyFileSync, rmSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
@@ -23,15 +24,10 @@ const asset = (ext: string) =>
     .find((file) => file.path.endsWith(ext))!
     .path.split("/")
     .pop();
-for (const student of [false, true]) {
-  const title = student
-    ? "gymmr para alunos | Treino e alimentação com IA"
-    : "gymmr | Aplicativo personalizado para sua academia";
-  const description = student
-    ? "Treinos sob medida, coach com IA e diário alimentar no Android. Plano individual por R$ 19,90 por mês."
-    : "Um app com o nome, o logo e as cores da sua academia. Ofereça treinos, nutrição e coach com IA a partir de R$ 5 por aluno por mês.";
+for (const page of Object.keys(pages) as Page[]) {
+  const { title, description } = pages[page];
   await Bun.write(
-    `dist/${student ? "alunos" : "index"}.html`,
+    `dist/${page}.html`,
     `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -44,10 +40,10 @@ for (const student of [false, true]) {
 <meta property="og:description" content="${description}">
 <link rel="icon" href="/assets/logo.svg">
 <link rel="preload" href="/assets/mona.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="/assets/serra.webp" as="image">
+<link rel="preload" href="/assets/${page === "guia" ? "sala" : "serra"}.webp" as="image">
 <link rel="stylesheet" href="${asset(".css")}">
 <script type="module" src="${asset(".js")}"></script>
 </head>
-<body><div id="root">${renderToString(<App student={student} />)}</div></body></html>`,
+<body><div id="root">${renderToString(<App page={page} />)}</div></body></html>`,
   );
 }

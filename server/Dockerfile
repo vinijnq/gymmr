@@ -14,6 +14,7 @@ FROM oven/bun:1.4-alpine AS site
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
+COPY catalog/exercises.json ./catalog/exercises.json
 COPY web ./web
 RUN bun run build
 
