@@ -26,9 +26,10 @@ const val NOTICE = 4
  * What this build can reach. Without a brain the app asks its own questions.
  *
  * @param trainer who is there during a workout.
+ * @param door whether the app opens for whoever is signed in, which only our own server says.
  * @param server where the plans are made and kept, which only our own server can do.
  */
-class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBrain? = null, val server: TrainingServer? = null) {
+class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBrain? = null, val server: TrainingServer? = null, val door: Door? = null) {
     /** The food goes to the same server. */
     val food = server?.let { FoodServer(it.backend) }
 
@@ -37,7 +38,7 @@ class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBra
             val server = AiApi.server(session) ?: return Ai()
             val ai = AiApi(server)
             val speech = Speech(server, Shelf(File(context.cacheDir, "voice")), Loudspeaker(context))
-            return Ai(ChatBrain(ai), CoachSenses(ai, speech), ChatGymBrain(ai), TrainingServer.connect(session))
+            return Ai(ChatBrain(ai), CoachSenses(ai, speech), ChatGymBrain(ai), TrainingServer.connect(session), server)
         }
     }
 }

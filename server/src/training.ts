@@ -18,7 +18,7 @@ const HISTORY_DAYS = 400;
  * The plan, the workouts and the profile behind them. Everything here is about whoever the session says it
  * is: no path or body names a person, so nobody can ask for somebody else.
  */
-export function training(store: Store, coach: Coach, plans: Quota, others: { changed: (person: string, athlete: Athlete) => void; forget: (person: string) => void }) {
+export function training(store: Store, coach: Coach, plans: Quota, others: { changed: (person: string, athlete: Athlete) => void; erase: (person: string) => void }) {
   const app = new Hono<Env>();
 
   app.get("/", (c) => {
@@ -62,9 +62,7 @@ export function training(store: Store, coach: Coach, plans: Quota, others: { cha
   });
 
   app.delete("/", (c) => {
-    // First whatever may still write something.
-    others.forget(c.var.person);
-    coach.erase(c.var.person);
+    others.erase(c.var.person);
     return c.json({ ok: true });
   });
 

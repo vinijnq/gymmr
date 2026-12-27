@@ -54,6 +54,11 @@ export function fresh() {
 const { publicKey, privateKey } = await generateKeyPair("RS256");
 const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: "RS256" }] });
 
+/** What Google says about somebody who signs in. */
+export const google = (who: string, claims: Record<string, unknown> = {}, audience = "gymmr") =>
+  new SignJWT({ email: `${who}@example.com`, email_verified: true, ...claims }).setProtectedHeader({ alg: "RS256" }).setSubject(who)
+    .setAudience(audience).setIssuer("https://accounts.google.com").setExpirationTime("1h").sign(privateKey);
+
 export function start(changes: Record<string, string> = {}, store?: Store) {
   const config = readConfig({
     OPENROUTER_API_KEY: "key", SESSION_SECRET: "x".repeat(32), GOOGLE_WEB_CLIENT_ID: "gymmr", ALLOWED_EMAILS: "ana@example.com,bia@example.com",
@@ -66,8 +71,7 @@ export function start(changes: Record<string, string> = {}, store?: Store) {
   servers.push(server);
   const url = server.url.origin;
   const as = async (who: string) => {
-    const googleIdToken = await new SignJWT({ email: `${who}@example.com`, email_verified: true }).setProtectedHeader({ alg: "RS256" }).setSubject(who)
-      .setAudience("gymmr").setIssuer("https://accounts.google.com").setExpirationTime("1h").sign(privateKey);
+    const googleIdToken = await google(who);
     const { token } = (await (await fetch(`${url}/v1/session`, { method: "POST", body: JSON.stringify({ googleIdToken }) })).json()) as { token: string };
     return (method: string, path = "", body?: unknown, under = "training") =>
       fetch(`${url}/v1/${under}${path}`, { method, headers: { authorization: `Bearer ${token}` }, ...(body !== undefined && { body: JSON.stringify(body) }) });

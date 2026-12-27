@@ -58,7 +58,7 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json; fi
 
       - name: Build
-        run: ./gradlew assembleRelease -PciSigning=true -Pabi=arm64-v8a -PversionCode=${{ github.run_number }}
+        run: ./gradlew assembleRelease -PciSigning=true -Pabi=arm64-v8a,armeabi-v7a -PversionCode=${{ github.run_number }}
 
       - name: Name the APK
         run: mv app/build/outputs/apk/release/app-release.apk gymmr-release.apk

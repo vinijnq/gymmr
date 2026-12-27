@@ -124,24 +124,26 @@ test("a Google token opens a session only if it was made for this app", async ()
   expect((await post(`${url}/v1/chat/completions`, chat, session)).status).toBe(200);
 });
 
-test("only the accounts on the list get in", async () => {
+test("Google's word gets anybody a session, and it opens nothing by itself but for the admins", async () => {
   const { serverFor, google } = await googleAccounts();
   const url = serverFor(" Me@Example.com , friend@example.com");
-  const status = async (email: string, verified = true) =>
-    (await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web", email, verified) })).status;
-
-  expect(await status("stranger@example.com")).toBe(401);
-  expect(await status("me@example.com", false)).toBe(401);
-  expect(await status("ME@example.com")).toBe(200);
-  expect(await status("friend@example.com")).toBe(200);
-  expect((await post(`${serverFor("")}/v1/session`, { googleIdToken: await google("gymmr-web") })).status).toBe(401);
+  const chatting = async (email: string) => {
+    const opened = await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web", email) });
+    expect(opened.status).toBe(200);
+    return (await post(`${url}/v1/chat/completions`, { ...chat, tool_choice: "auto" }, ((await opened.json()) as { token: string }).token)).status;
+  };
+  expect((await post(`${url}/v1/session`, { googleIdToken: await google("gymmr-web", "me@example.com", false) })).status).toBe(401);
+  expect(await chatting("stranger@example.com")).toBe(403);
+  expect(await chatting("ME@example.com")).toBe(200);
 });
 
-test("a session stops working once its account leaves the list", async () => {
+test("a session stops opening the app once its account leaves the list", async () => {
   const { serverFor, google } = await googleAccounts();
   const opened = await post(`${serverFor("me@example.com")}/v1/session`, { googleIdToken: await google("gymmr-web") });
   const session = ((await opened.json()) as { token: string }).token;
-  expect((await post(`${serverFor("friend@example.com")}/v1/chat/completions`, chat, session)).status).toBe(401);
+  const asking = { ...chat, tool_choice: "auto" };
+  expect((await post(`${serverFor("me@example.com")}/v1/chat/completions`, asking, session)).status).toBe(200);
+  expect((await post(`${serverFor("friend@example.com")}/v1/chat/completions`, asking, session)).status).toBe(403);
 });
 
 const MUSE = "meta/muse-ember-1.1";

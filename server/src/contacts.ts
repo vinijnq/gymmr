@@ -1,4 +1,4 @@
-// Only accessible from the container's terminal. Never serve the contact list over HTTP.
+// The same list the admin sees on the site, from the container's terminal.
 import { Database } from "bun:sqlite";
 
 const db = new Database(process.env.DATA_FILE || "data/gymmr.db", { readonly: true });
