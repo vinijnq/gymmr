@@ -16,7 +16,7 @@ enum class Topic(val label: String) {
  * @param question how the app asks when the AI is not around.
  * @param guide what the AI should know about it, beyond the label.
  * @param essential whether a workout can be put together without it.
- * @param later whether the onboarding leaves it for some other day.
+ * @param noAnswer how to say that there is none, or that they do not know, where [kind] has no value for it. Skipping the field then is an answer.
  */
 class Field<T : Any>(
     val id: String,
@@ -26,8 +26,7 @@ class Field<T : Any>(
     val question: String,
     val guide: String = "",
     val essential: Boolean = false,
-    /** Kept out of the onboarding, to be asked some other day. */
-    val later: Boolean = false,
+    val noAnswer: String? = null,
 )
 
 enum class Goal(override val label: String, val means: String) : Option {
@@ -140,7 +139,7 @@ object Fields {
     val Time = Field("timeOfDay", Topic.Routine, "Horário", Choice(TimeOfDay.entries), "Que horas tu costuma treinar?", essential = true)
     val CurrentLifts = Field(
         "lifts", Topic.Strength, "Cargas de hoje", Lifts, "Quanto tu levanta hoje? Põe só o que souber.",
-        "Só quando disser carga e repetições. Não pergunta pra quem nunca treinou.", essential = true,
+        "Só quando disser carga e repetições. Não pergunta pra quem nunca treinou.", essential = true, noAnswer = "Não sei minhas cargas",
     )
     val PastSplit = Field("split", Topic.Experience, "Divisão que já fez", Choice(Split.entries), "Que divisão de treino tu já seguiu?")
     val Worked = Field("worked", Topic.Experience, "O que funcionou", Words("Nada em especial"), "O que já deu certo nos teus treinos?")
@@ -155,13 +154,13 @@ object Fields {
     )
     val Loves = Field("loves", Topic.Taste, "Exercícios que ama", Words("Nenhum em especial"), "Que exercício tu ama fazer?")
     val Hates = Field("hates", Topic.Taste, "Exercícios que odeia", Words("Nenhum"), "E qual tu odeia?")
-    val Priority = Field("priorityMuscles", Topic.Taste, "Prioridade", Choices(Muscle.entries, max = 5), "Que músculo tu quer priorizar? Escolhe até cinco.")
+    val Priority = Field("priorityMuscles", Topic.Taste, "Prioridade", Choices(Muscle.entries, max = 5), "Que músculo tu quer priorizar? Escolhe até cinco.", noAnswer = "Treinar tudo igual")
     val TargetWeight = Field(
         "targetWeightKg", Topic.Goal, "Peso que quer", Number(35.0..250.0, 0.5, start = 75.0, say = ::kilos), "Tem um peso em mente?",
-        "Só um peso saudável pra altura.",
+        "Só um peso saudável pra altura.", noAnswer = "Sem peso em mente",
     )
-    val TargetDate = Field("targetMonth", Topic.Goal, "Prazo", Deadline(), "Até quando tu quer chegar lá?")
-    val Work = Field("job", Topic.Routine, "Trabalho", Choice(Job.entries), "No trabalho, tu fica mais sentado ou em pé?", later = true)
+    val TargetDate = Field("targetMonth", Topic.Goal, "Prazo", Deadline(), "Até quando tu quer chegar lá?", noAnswer = "Sem prazo")
+    val Work = Field("job", Topic.Routine, "Trabalho", Choice(Job.entries), "No trabalho, tu fica mais sentado ou em pé?")
     val Sleep = Field(
         "sleepHours", Topic.Routine, "Sono", Number(3.0..12.0, 0.5, presets = listOf(5.0, 6.0, 7.0, 8.0, 9.0), say = ::hours),
         "Quantas horas tu dorme por noite?",
@@ -174,7 +173,7 @@ object Fields {
     val Allergies = Field("allergies", Topic.Food, "Alergia e restrição", Words("Nenhuma"), "Tem alergia ou restrição com comida?", "Inclui vegetariano, vegano, lactose e glúten.")
     val WillNotEat = Field("willNotEat", Topic.Food, "O que não come", Words("Come de tudo"), "Tem comida que tu não come de jeito nenhum?")
     val Cooking = Field("cooks", Topic.Food, "Cozinha", Choice(Cooks.entries), "Tu cozinha?")
-    val FoodBudget = Field("foodBudget", Topic.Food, "Gasto com comida", Choice(Budget.entries), "Quanto dá pra gastar com comida?", later = true)
+    val FoodBudget = Field("foodBudget", Topic.Food, "Gasto com comida", Choice(Budget.entries), "Quanto dá pra gastar com comida?")
     val WhyNow = Field("whyNow", Topic.Mind, "Por que agora", Note, "Por que começar agora?", "O motivo, em uma frase curta, nas palavras da pessoa.")
     val QuitBefore = Field("quitBefore", Topic.Mind, "O que já fez desistir", Words("Nunca desistiu"), "O que já te fez parar outras vezes?")
     val CoachTone = Field("tone", Topic.Mind, "Tom do treinador", Choice(Tone.entries), "Tu prefere que eu puxe forte ou vá na calma?")
@@ -198,7 +197,7 @@ object Fields {
     /** What somebody who is better off without numbers does not get to see, nor the AI that talks to them. */
     val Numbers: List<Field<*>> = listOf(Weight, TargetWeight)
 
-    /** What the app asks everybody, sooner or later. */
+    /** What the app asks everybody. */
     val Asked = Quick + Chat
     val All = Asked + Health
     private val byId = All.associateBy { it.id }

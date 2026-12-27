@@ -66,20 +66,21 @@ class Coach(
 
     /** More to talk about, after having finished once. */
     fun resume() {
-        store.profile = store.profile.askAgain()
-        store.conversation = conversation.copy(offline = false, tries = emptyMap(), later = true)
+        store.conversation = conversation.copy(offline = false, tries = emptyMap(), aside = emptySet(), back = false)
         open()
     }
 
-    /** Back to the questions, after having asked to stop. */
+    /** Back to the questions, after having asked to stop or been through all of them. */
     fun goOn() {
-        if (!thinking) open()
+        if (thinking) return
+        if (conversation.back) store.conversation = conversation.copy(aside = emptySet())
+        open()
     }
 
     /** What the last question was about may have been answered somewhere else in the meantime. */
     fun catchUp() {
         if (thinking || conversation.finished || conversation.offline || conversation.asking.isEmpty()) return
-        if (conversation.asking.mapNotNull { Fields[it] }.all { store.profile.has(it) || store.profile.skipped(it) }) open()
+        if (conversation.asking.mapNotNull { Fields[it] }.all(store.profile::answered)) open()
     }
 
     /**
@@ -87,7 +88,8 @@ class Coach(
      * would want to know more about.
      */
     private fun open() {
-        val topic = plan(store.profile, conversation.tries.keys, conversation.later).firstOrNull()
+        val (now, topic) = conversation.next(store.profile)
+        store.conversation = now
         if (topic == null) return finish()
         if (conversation.lines.lastOrNull()?.text != topic.opener) say(Line(Speaker.Coach, topic.opener))
         ask(topic)
@@ -124,13 +126,19 @@ class Coach(
      */
     private fun deny(): List<String>? {
         val asked = pending.ifEmpty { return null }
-        if (asked.any { it.no == null && it.kind !is Note }) return null
-        val denied = asked.filter { it.no != null }
+        if (asked.any { it.no == null && it.noAnswer == null && it.kind !is Note }) return null
         var profile = store.profile
-        asked.forEach { field -> profile = field.no?.let { profile.learn(field, it, sure = true) } ?: profile.skip(field) }
+        asked.forEach { field -> profile = field.no?.let { profile.learn(field, it, sure = true) } ?: if (field.noAnswer != null) profile.skip(field) else profile }
         store.profile = profile
+        val denied = asked.filter(profile::answered)
+        // "Não" says nothing about why somebody is here, so that is still a question.
+        putAside(asked - denied.toSet())
         if (denied.isNotEmpty()) noteOnLastAnswer(denied.map { it.id })
-        return denied.map { "${it.label}: ${profile.say(it)}" }
+        return denied.map { "${it.label}: ${profile.say(it) ?: it.noAnswer}" }
+    }
+
+    private fun putAside(fields: List<Field<*>>) {
+        if (fields.isNotEmpty()) store.conversation = conversation.copy(aside = conversation.aside + fields.map { it.id })
     }
 
     /** What the person picked on a control, which needs no interpreting. */
@@ -142,10 +150,20 @@ class Coach(
         think { check(listOf(said)) }
     }
 
+    /** There is none to tell, or they do not know, for a field where that is an answer. */
+    fun answerNone(field: Field<*>) {
+        if (thinking) return
+        store.profile = store.profile.without(field).skip(field)
+        val said = "${field.label}: ${field.noAnswer}"
+        say(Line(Speaker.Athlete, said, listOf(field.id)))
+        think { check(listOf(said)) }
+    }
+
+    /** Not now. It comes back at the end. */
     fun skip() {
         if (thinking) return
-        store.profile = pending.fold(store.profile) { profile, field -> profile.skip(field) }
-        say(Line(Speaker.Athlete, "Prefiro pular essa."))
+        putAside(pending)
+        say(Line(Speaker.Athlete, "Deixa essa pro final."))
         think { check() }
     }
 
@@ -172,7 +190,7 @@ class Coach(
     fun cancelListening() = talk.cancel()
 
     /** What the last question was about and is still open. */
-    private val pending get() = conversation.asking.mapNotNull { Fields[it] }.filterNot { store.profile.has(it) || store.profile.skipped(it) }
+    private val pending get() = conversation.asking.mapNotNull { Fields[it] }.filterNot { store.profile.answered(it) || it.id in conversation.aside }
 
     private val lastAnswer get() = conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text.orEmpty()
 
@@ -224,41 +242,42 @@ class Coach(
             }
         }
         // Half an answer, or asking what something means, is not turning the rest down. That is asked once more.
+        // Turning it down is no answer either, unless there is a way to say there is none. It comes back at the end.
         val turnedDown = lastAnswer.turnsDown() && !lastAnswer.isJustAQuestion()
-        notes.unknown.filter { turnedDown || it.hadItsChances }
-            .mapNotNull { Fields[it] }.filterNot(profile::has).forEach { profile = profile.skip(it) }
+        val (none, off) = notes.unknown.filter { turnedDown || it.hadItsChances }.mapNotNull { Fields[it] }.filterNot(profile::answered)
+            .partition { turnedDown && it.noAnswer != null }
+        none.forEach { profile = profile.skip(it) }
         store.profile = profile
+        putAside(off)
         if (learned.isNotEmpty()) noteOnLastAnswer(learned)
         if (notes.urgent) {
             urgent = true
             care()
         }
-        // Ending it by mistake loses everything that was left, and whoever is still answering is still here.
-        stopping = stopping || notes.stop && (learned.none { it in conversation.asking } || lastAnswer.saysGoodbye())
+        // Ending it by mistake loses everything that was left, so it takes the person's own words and not just the AI's.
+        stopping = stopping || notes.stop && lastAnswer.saysGoodbye()
         return check(learned.mapNotNull { Fields[it] }.map { "${it.label}: ${profile.say(it)}" }, refused)
     }
 
     private fun check(saved: List<String> = emptyList(), refused: List<String> = emptyList()): Checked {
-        val (profile, next) = outlook()
-        return Checked(profile, saved, refused, urgent, next, profile.missing(conversation.later).map { it.label }, careful.toList())
+        val profile = store.profile
+        return Checked(profile, saved, refused, urgent, outlook().second, profile.missing().map { it.label }, careful.toList())
     }
 
-    /** A question gets two chances, and one more for whoever asks what it means. Then it is left alone. */
+    /** A question gets two chances, and one more for whoever asks what it means. Then it waits for the end. */
     private val String.hadItsChances get() = (conversation.tries[this] ?: 0) >= if (lastAnswer.asksBack()) 3 else 2
 
     /** Where the conversation goes from here. */
-    private fun outlook(): Pair<Profile, Hunch?> {
-        // Some questions have no "none" to write down, so a no to them means leaving it be.
-        val given = pending.filter { it.id.hadItsChances || lastAnswer.isBareNo() }
-        val profile = given.fold(store.profile) { all, field -> all.skip(field) }
+    private fun outlook(): Pair<Conversation, Hunch?> {
+        val now = conversation.copy(aside = conversation.aside + pending.map { it.id }.filter { it.hadItsChances })
         // Whoever writes after the goodbye gets an answer, not another round of questions.
         val over = stopping || conversation.finished
-        return profile to plan(profile, conversation.tries.keys, conversation.later).firstOrNull().takeUnless { over }
+        return if (over) now to null else now.next(store.profile)
     }
 
     private fun settle(said: String) {
-        val (profile, next) = outlook()
-        store.profile = profile
+        val (now, next) = outlook()
+        store.conversation = now
         val written = Feeling.written(said)
         say(Line(Speaker.Coach, written, spoken = said))
         if (next == null) return finish()
@@ -316,7 +335,7 @@ private val Field<*>.no: JsonElement? get() = when {
 }
 
 private val Goodbye = Regex(
-    """\b(chega|parar|para por aqui|encerra\w*|tchau|fui|depois|por hoje|(tenho|preciso|vou) (que |de |ter que )?(ir|sair|parar|desligar)|(nao|n) quero (mais )?(responder|falar)|(ir|quero) (logo )?(pro|o) (app|resumo))\b""",
+    """\b(chega|cansei|basta|parar|mais tarde|outra hora|amanha|ate (logo|mais)|para por aqui|encerra\w*|tchau|fui|depois|por hoje|(tenho|preciso|vou) (que |de |ter que )?(ir|sair|parar|desligar)|(nao|n) quero (mais )?(responder|falar)|(ir|quero) (logo )?(pro|o) (app|resumo))\b""",
 )
 
 internal fun String.saysGoodbye() = Goodbye.containsMatchIn(plain())

@@ -25,7 +25,8 @@ data class Line(val speaker: Speaker, val text: String, val learned: List<String
  * @param offline whether the AI was out of reach the last time.
  * @param finished whether there is nothing left worth asking, or the person had enough.
  * @param tries how many times each field came up in this round, by id. One that is still open gets one more chance.
- * @param later whether this is a round after the onboarding, which also asks what was left for some other day.
+ * @param aside the ids of what was skipped or not understood, to come back to once the rest is over.
+ * @param back whether that already happened. It is done once, and then it is up to the person to go on.
  */
 @Serializable
 data class Conversation(
@@ -37,7 +38,8 @@ data class Conversation(
     val offline: Boolean = false,
     val finished: Boolean = false,
     val tries: Map<String, Int> = emptyMap(),
-    val later: Boolean = false,
+    val aside: Set<String> = emptySet(),
+    val back: Boolean = false,
 ) {
     /** The field whose control answers the last question, if it is about only one. */
     val question: Field<*>? get() = Fields[asking.singleOrNull()]
@@ -45,8 +47,15 @@ data class Conversation(
     /** How many questions are left, counting the one waiting for an answer. */
     fun left(profile: Profile): Int {
         if (finished) return 0
-        val next = plan(asking.mapNotNull { Fields[it] }.fold(profile) { all, field -> all.skip(field) }, tries.keys, later)
-        return next.size + if (asking.isEmpty()) 0 else 1
+        return plan(profile, tries.keys, aside = asking.toSet()).size + if (asking.isEmpty()) 0 else 1
+    }
+
+    /** What to ask now, and the conversation that asks it. What was put aside comes back, once, when there is nothing else. */
+    fun next(profile: Profile): Pair<Conversation, Hunch?> {
+        plan(profile, tries.keys, aside, back).firstOrNull()?.let { return this to it }
+        if (back) return this to null
+        val again = copy(aside = emptySet(), back = true)
+        return again to plan(profile, tries.keys, back = true).firstOrNull()
     }
 }
 

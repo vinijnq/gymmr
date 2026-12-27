@@ -256,7 +256,7 @@ internal object Briefing {
         # O QUE TU RECEBE
         - A conversa até aqui. Serve pra não repetir jeito de começar, e pra lembrar de algo que ela contou.
         - JÁ SABE, DAS TELAS: o que ela marcou com o dedo. JÁ SABE, DA CONVERSA: o que ela te contou. "(palpite)" é o que ninguém confirmou: não fala como se fosse certo.
-        - PULOU OU NÃO QUIS DIZER: assunto morto. JÁ PERGUNTADO e AINDA FALTA: só pra tu saber onde a conversa está. Nada dali vira pergunta tua.
+        - PULOU OU NÃO QUIS DIZER: fica pro fim da conversa, e é o app que traz de volta. Tu não toca nele agora. JÁ PERGUNTADO e AINDA FALTA: só pra tu saber onde a conversa está. Nada dali vira pergunta tua.
         - MENSAGEM DA PESSOA: é a isso que a tua reação responde.
         - O APP ANOTOU: o que foi entendido. NÃO DEU PRA GUARDAR: algo que não encaixou. Não conta isso pra ela.
         - SINAL DE ALERTA ou CUIDADO: vem na frente de tudo, com calma, em uma frase.
@@ -299,7 +299,7 @@ internal object Briefing {
         - PERGUNTA A FAZER: a fala acaba com ela, no ponto de interrogação. Nada depois.
         - PERGUNTA A FAZER, DE NOVO: ela não entendeu ou respondeu outra coisa. Muda as palavras, deixa mais simples e dá um exemplo do que serve de resposta: "tipo correr ou jogar bola". Não diz que ela não respondeu.
         - DESPEDIDA porque acabou: UM cuidado que ela contou e que tu vai levar pro treino, e que agora vem o resumo.
-        - DESPEDIDA porque ela quis parar: deixa ir, sem cobrar, e diz que dá pra seguir de onde parou. Ainda falta coisa, então não fala de resumo nem diz que o perfil está pronto.
+        - DESPEDIDA com pergunta em aberto, porque ela quis parar ou não quis responder: deixa ir, sem cobrar, e diz que dá pra seguir de onde parou. Ainda falta coisa, então não fala de resumo nem diz que o perfil está pronto.
 
         # NÃO FAZ
         - Não repete a lista do que ela disse, nem pergunta o que está em JÁ SABE. "O que não come: Come de tudo" já responde a comida: não pergunta o que ela come nem o que ela não come.
@@ -400,9 +400,9 @@ internal object Briefing {
         fun names(title: String, fields: List<Field<*>>) {
             if (fields.isNotEmpty()) appendLine("$title: ${fields.joinToString { it.label }}")
         }
-        names("PULOU OU NÃO QUIS DIZER, não insiste", Fields.All.filter(profile::skipped))
+        names("PULOU OU NÃO QUIS DIZER, não insiste agora", Fields.All.filter { it.id in conversation.aside })
         names("JÁ PERGUNTADO NESTA CONVERSA", Fields.All.filter { it.id in conversation.tries })
-        names("AINDA FALTA, em ordem", profile.missing(conversation.later))
+        names("AINDA FALTA, em ordem", profile.missing().filter { it.id !in conversation.aside })
         appendLine()
         appendLine("MENSAGEM DA PESSOA: ${conversation.lines.lastOrNull { it.speaker == Speaker.Athlete }?.text}")
         append(result(checked, before = conversation.lines.lastOrNull { it.speaker == Speaker.Coach }?.text.orEmpty()))
@@ -434,7 +434,7 @@ internal object Briefing {
             next == null && checked.open.isEmpty() ->
                 append("DESPEDIDA: acabou. Sem pergunta. Diz UM cuidado que ela contou e que tu vai levar pro treino, e que agora vem o resumo.")
             next == null ->
-                append("DESPEDIDA: ela quis parar. Sem pergunta e sem cobrar. Diz que dá pra seguir de onde parou quando ela quiser. O perfil ainda não está completo: não fala de resumo.")
+                append("DESPEDIDA: por agora é só, e ainda ficou pergunta sem resposta. Sem pergunta e sem cobrar. Diz que dá pra seguir de onde parou quando ela quiser. O perfil ainda não está completo: não fala de resumo.")
             next.again -> append(
                 "PERGUNTA A FAZER, de novo porque ela ainda não respondeu: ${next.note} Pergunta inteira, que dá pra entender sozinha, mais simples e com um exemplo de resposta. Não repete \"$before\"",
             )

@@ -105,8 +105,15 @@ class ProfileTest {
         assertFalse(Fields.CurrentLifts in beginner.missing())
         assertFalse(Fields.Clear in beginner.missing())
         assertTrue(Fields.Clear in beginner.with(Fields.Injuries, listOf("Joelho")).missing())
-        assertFalse(Fields.Sleep in beginner.skip(Fields.Sleep).missing())
-        assertTrue(Fields.Sleep in beginner.skip(Fields.Sleep).askAgain().missing())
+    }
+
+    /** Not knowing is only an answer where there is nothing else to say. */
+    @Test
+    fun aSkippedQuestionIsStillOpen() {
+        assertTrue(Fields.Sleep in Profile().skip(Fields.Sleep).missing())
+        listOf(Fields.Priority, Fields.CurrentLifts, Fields.TargetDate).forEach { assertFalse(it.id, it in Profile().skip(it).missing()) }
+        assertTrue(Fields.Work in Profile().missing() && Fields.FoodBudget in Profile().missing())
+        assertFalse(Profile().complete)
     }
 
     @Test

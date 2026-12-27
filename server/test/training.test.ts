@@ -172,6 +172,7 @@ test("the AI plans the month, and what does not hold up goes back to it", async 
   const { months, making } = await state(ana);
   expect(making).toBe(false);
   expect(months[0]).toMatchObject({ number: 1, start: MONDAY, title: "Base" });
+  expect(months[0]!.adaptation).toBeUndefined();
   expect(months[0]!.weeks.map((one) => one.start)).toEqual([0, 7, 14, 21].map((days) => addDays(MONDAY, days)));
   expect(months[0]!.weeks[0]!.workouts[0]!.items[0]).toMatchObject({ id: "db-bench-press", sets: 3, reps: 10, kg: 14, lightKg: 12, rest: 90, swaps: [{ id: "knee-push-ups", kg: 0 }] });
 });
@@ -267,16 +268,55 @@ test("the abs have a place in every week, but not for whoever should or would ra
   expect((await plan(1, { hates: ["Abdominal"], priorityMuscles: ["Chest", "Back", "Quads", "Glutes", "Abs"] })).answer).toContain("pelo menos 2");
 });
 
-test("a month asked for halfway through the week only uses the days that are left", async () => {
-  world.clock = new Date("2027-01-07T12:00:00Z"); // Thursday
+test("Friday night leaves an optional Saturday before four full weeks", async () => {
+  world.clock = new Date("2027-01-09T02:30:00Z"); // Friday 23:30 in São Paulo
+  const { as, coach } = start();
+  const ana = await as("ana");
+  await ana("PUT", "/athlete", athlete({ days: ["Yes", "No", "Yes", "No", "No", "Yes", "No"] }));
+  world.turns = goodMonth();
+  for (const turn of world.turns) goodWeek(turn).treinos[2]!.dia = "sab";
+  await steps(await ana("POST", "/month"));
+  const month = (await state(ana)).months[0]!;
+  expect(month.start).toBe("2027-01-11");
+  expect(month.weeks.map((one) => one.workouts.length)).toEqual([3, 3, 3, 3]);
+  expect(month.weeks.map((one) => one.start)).toEqual([7, 14, 21, 28].map((n) => addDays(MONDAY, n)));
+  const zero = month.adaptation!;
+  expect(zero).toMatchObject({ number: 0, start: MONDAY });
+  expect(zero.workouts.map((one) => one.day)).toEqual([5]);
+  const practice = zero.workouts[0]!;
+  const saturday = month.weeks[0]!.workouts[2]!;
+  expect(practice.id).not.toBe(saturday.id);
+  expect(practice.minutes).toBeLessThan(saturday.minutes);
+  expect(practice.items.every((item) => item.essential && item.kg === (item.id === "crunches" ? 0 : 12) && item.sets === 2)).toBe(true);
+  expect(saturday.items[0]).toMatchObject({ sets: 3, kg: 14 });
+  await ana("POST", "/logs", { logs: [log("practice", "2027-01-09", zero.start, 12, { workout: practice.id })] });
+  world.clock = new Date("2027-01-10T23:30:00Z");
+  await coach.tick();
+  expect(world.asked).toHaveLength(4);
+  expect((await state(ana)).months[0]).toEqual(month);
+
+  await ana("POST", "/logs", { logs: [log("last", "2027-02-01", "2027-02-01", 14)] });
+  world.clock = new Date("2027-02-07T23:30:00Z");
+  world.turns = [[["fechar_mes", { texto: "Fechou." }]], ...goodMonth()];
+  for (const turn of world.turns.slice(1)) goodWeek(turn).treinos[2]!.dia = "sab";
+  await coach.tick();
+  const [next, closed] = (await state(ana)).months;
+  expect(closed!.review).toMatchObject({ done: 1, planned: 12 });
+  expect(closed!.review!.muscles.find((one) => one.muscle === "Chest")).toMatchObject({ sets: 3, before: 0 });
+  expect(next!.start).toBe("2027-02-08");
+  expect(next!.adaptation).toBeUndefined();
+});
+
+test("a local Sunday with no training days left still has Week 0 for measurements", async () => {
+  world.clock = new Date("2027-01-11T01:00:00Z");
   const ana = await start().as("ana");
   await ana("PUT", "/athlete", athlete());
   world.turns = goodMonth();
-  goodWeek(world.turns[0]).treinos.splice(0, 2);
   await steps(await ana("POST", "/month"));
   const { months } = await state(ana);
-  expect(months[0]!.start).toBe(MONDAY);
-  expect(months[0]!.weeks.map((one) => one.workouts.length)).toEqual([1, 3, 3, 3]);
+  expect(months[0]!.start).toBe("2027-01-11");
+  expect(months[0]!.adaptation).toMatchObject({ number: 0, start: MONDAY, workouts: [] });
+  expect(months[0]!.weeks.map((one) => one.workouts.length)).toEqual([3, 3, 3, 3]);
 });
 
 test("a plan that fails says so, and nothing of the person is logged", async () => {

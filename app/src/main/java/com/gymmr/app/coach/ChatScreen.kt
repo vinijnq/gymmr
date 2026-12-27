@@ -139,7 +139,7 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val typing = WindowInsets.isImeVisible
     val height by animateDpAsState(if (typing || !roomy) 64.dp else 112.dp, tween(300), label = "view")
-    val known by animateFloatAsState(store.profile.settled(store.conversation.later), tween(1200), label = "known")
+    val known by animateFloatAsState(store.profile.settled, tween(1200), label = "known")
     val left = remember(store.profile, store.conversation) { store.conversation.left(store.profile) }
     Box(Modifier.fillMaxWidth().height(height + statusBar)) {
         LivingScene(NightScene, Actor.Dog, Modifier.fillMaxSize(), sun = { known }, ceiling = statusBar + 40.dp)
@@ -156,7 +156,7 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
                     { coach.mute(!store.muted) }, color = veil(),
                 )
             }
-            val complete = store.profile.complete(store.conversation.later)
+            val complete = store.profile.complete
             TextButton(if (complete) "Pronto" else "Sair", if (complete) onDone else onLeave, Modifier.background(veil(), CircleShape), color = Colors.White)
         }
     }
@@ -172,7 +172,7 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
             when {
                 left > 1 -> "Faltam $left perguntas"
                 left == 1 -> "Última pergunta"
-                store.profile.complete(store.conversation.later) -> "Tudo respondido"
+                store.profile.complete -> "Tudo respondido"
                 else -> "Dá pra completar depois"
             },
             style = Type.Small.copy(color = NightScene.accent),
@@ -271,7 +271,7 @@ private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit
     val conversation = coach.conversation
     coach.ear?.let { return Listening(it, NightScene.accent, coach::cancelListening, coach::finishListening) }
 
-    val complete = profile.complete(conversation.later)
+    val complete = profile.complete
     if (conversation.offline) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button("Tentar de novo", { coach.tryAgain() }, Modifier.weight(1f))
@@ -298,7 +298,8 @@ private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit
         ) {
             values.forEach { (label, pick) -> Chip(label, pick) }
             conversation.replies.forEach { Chip(it, { coach.answer(it) }) }
-            if (conversation.asking.isNotEmpty()) Chip("Pular", { coach.skip() }, quiet = true)
+            if (field?.noAnswer != null) Chip(field.noAnswer, { coach.answerNone(field) })
+            if (conversation.asking.isNotEmpty()) Chip("Deixar pro final", { coach.skip() }, quiet = true)
         }
     }
     Writing(coach)

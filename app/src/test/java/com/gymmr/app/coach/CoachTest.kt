@@ -19,6 +19,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** An answer for the fields that a list is not one of. */
+private val Choices = mapOf("whyNow" to "\"Saúde\"", "split" to "\"ABC\"", "job" to "\"Mixed\"", "foodBudget" to "\"Medium\"")
+
 /** What went wrong in real conversations, with a script in the place of the AI. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -66,10 +69,11 @@ class CoachTest {
         var answers = 0
         while (!coach.conversation.finished) {
             assertTrue(profile.missing().isNotEmpty())
-            hear("resposta ${answers++}", *asking.map { fact(it, if (it == "whyNow") "\"Saúde\"" else if (it == "split") "\"ABC\"" else "[]") }.toTypedArray())
+            hear("resposta ${answers++}", *asking.map { fact(it, Choices[it] ?: "[]") }.toTypedArray())
         }
         assertEquals(emptyList<Any>(), profile.missing())
-        assertEquals(6, answers)
+        assertEquals(8, answers)
+        assertTrue(profile.complete)
         assertEquals(0, coach.conversation.left(profile))
     }
 
@@ -78,8 +82,9 @@ class CoachTest {
         begin()
         var answers = 0
         while (!coach.conversation.finished) hear("o jogo ontem, hein ${answers++}")
-        // Twice each, and then the summary says what is missing.
-        assertTrue(answers in 1..20)
+        // Twice each, once more at the end, and then it is up to the person. It is not over for that.
+        assertTrue("$answers", answers in 1..45)
+        assertFalse(profile.complete)
         val coachLines = coach.conversation.lines.filter { it.speaker == Speaker.Coach }.map { it.text }
         assertEquals(coachLines.distinct(), coachLines)
         assertTrue(Fields.WhyNow in profile.unknown)
@@ -151,7 +156,7 @@ class CoachTest {
         assertTrue(script.checked.last().next!!.again)
         hear("o calor tá demais")
         assertTrue(first.first() !in asking)
-        assertTrue(profile.skipped(Fields[first.first()]!!))
+        assertTrue(first.first() in coach.conversation.aside)
     }
 
     @Test
@@ -159,12 +164,12 @@ class CoachTest {
         begin()
         val first = asking
         hear("como assim?", unknown = first)
-        assertTrue(first.none { profile.skipped(Fields[it]!!) })
+        assertTrue(first.none { it in coach.conversation.aside })
         assertEquals(first.first(), asking.single())
         hear("tipo o quê?")
         assertEquals("a third chance", first.first(), asking.single())
         hear("sei lá", unknown = first)
-        assertTrue(first.all { profile.skipped(Fields[it]!!) })
+        assertTrue(first.all { it in coach.conversation.aside })
     }
 
     /** The one after a pain is about the doctor. */
@@ -199,7 +204,6 @@ class CoachTest {
     fun aBareNoTheAiReadsStaysInTheQuestion() {
         begin(Person.screens().without(Fields.Cooking).with(Fields.Avoids, emptyList()))
         while (asking != listOf("cooks")) coach.skip()
-        store.profile = profile.askAgain()
         hear("não", fact("cooks", "\"Never\""), fact("sports", "[]"))
         assertTrue(profile.has(Fields.Cooking))
         assertNull(profile[Fields.Sports])
@@ -222,7 +226,7 @@ class CoachTest {
         hear("tenho que ir", stop = true)
         assertTrue(coach.conversation.finished)
         assertTrue(script.checked.last().open.isNotEmpty())
-        assertFalse(profile.complete())
+        assertFalse(profile.complete)
         val told = Briefing.toSay(coach.conversation, script.checked.last())
         assertTrue("não fala de resumo" in told && "agora vem o resumo" !in told)
         val lines = coach.conversation.lines.size
@@ -276,13 +280,39 @@ class CoachTest {
     }
 
     @Test
-    fun anotherDayAsksWhatWasLeftForIt() {
+    fun whatIsSkippedComesBackOnceAndIsNeverAnAnswer() {
         begin()
+        val open = profile.missing()
+        while (!coach.conversation.back) {
+            coach.skip()
+            if (!coach.conversation.back) assertTrue(asking.none { (coach.conversation.tries[it] ?: 0) > 1 })
+        }
+        assertEquals(open.first().id, asking.single())
         while (!coach.conversation.finished) coach.skip()
-        assertFalse(Fields.Work.id in coach.conversation.tries.keys)
-        coach.resume()
-        while (!coach.conversation.finished) coach.skip()
-        assertTrue(Fields.Work.id in coach.conversation.tries.keys)
+        assertTrue(coach.conversation.tries.values.all { it == 2 })
+        assertEquals(open, profile.missing())
+        // Going on brings all of them again, and only answers get to the end.
+        coach.goOn()
+        assertFalse(coach.conversation.finished)
+        while (!coach.conversation.finished) hear("tá", *asking.map { fact(it, Choices[it] ?: "[]") }.toTypedArray())
+        assertTrue(profile.complete)
+    }
+
+    @Test
+    fun notKnowingYourLoadsIsAnAnswer() {
+        begin(Person.screens().without(Fields.CurrentLifts))
+        while (asking != listOf("lifts")) coach.skip()
+        coach.answerNone(Fields.CurrentLifts)
+        assertFalse(Fields.CurrentLifts in profile.missing())
+        assertTrue("Não sei minhas cargas" in script.checked.last().saved.single())
+    }
+
+    /** The AI said it was over when nobody had said so. */
+    @Test
+    fun theAiDoesNotEndItByItself() {
+        begin()
+        hear("sei lá, pode ser", stop = true)
+        assertFalse(coach.conversation.finished)
     }
 
     @Test

@@ -75,9 +75,9 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
     fun next() = go(Stage.entries.first { it > stage && it.fits(store.profile, hasAi, speaks) })
     val previous = Stage.entries.lastOrNull {
         // Going back must not open a chat that was never agreed to.
-        // Nor a summary that the chat never got to.
+        // Nor a summary while something is missing.
         it < stage && it.fits(store.profile, hasAi, speaks) && (it != Stage.Chat || store.conversation.accepted) &&
-            (it != Stage.Summary || !hasAi || !store.conversation.accepted || store.profile.complete())
+            (it != Stage.Summary || !hasAi || store.profile.complete)
     }
     val back: (() -> Unit)? = previous?.let { { go(it) } }
     BackHandler(enabled = back != null) { back?.invoke() }
@@ -104,7 +104,7 @@ fun Onboarding(store: AthleteStore, ai: Ai, firstName: String) {
                 store.conversation = store.conversation.copy(accepted = true, offline = false)
                 go(Stage.Chat)
             },
-            onSkip = { go(Stage.Summary) },
+            onSkip = { go(if (store.profile.complete) Stage.Summary else Stage.Gym) },
         )
         Stage.Chat -> ChatScreen(store, ai, onBack = { go(Stage.Notice) }, onDone = { go(Stage.Summary) }, onLeave = { go(Stage.Gym) })
         Stage.Summary -> ProfileScreen(store, onBack = { back?.invoke() }, doneText = "Tá certo", onDone = { go(Stage.Gym) })

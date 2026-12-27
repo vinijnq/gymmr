@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -34,14 +35,20 @@ import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.NOTICE
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
+import com.gymmr.app.food.FoodChat
+import com.gymmr.app.food.FoodHistory
 import com.gymmr.app.food.FoodCard
 import com.gymmr.app.food.FoodServer
+import com.gymmr.app.food.FoodStart
 import com.gymmr.app.food.FoodTab
 import com.gymmr.app.food.HealthScreen
 import com.gymmr.app.food.Hitch
 import com.gymmr.app.food.KeptFood
 import com.gymmr.app.food.Kitchen
+import com.gymmr.app.food.Line
 import com.gymmr.app.food.Pantry
+import com.gymmr.app.food.Question
+import com.gymmr.app.food.WeighIn
 import com.gymmr.app.food.WeightCard
 import com.gymmr.app.food.WeightScreen
 import com.gymmr.app.home.HomeScreen
@@ -71,6 +78,7 @@ import com.gymmr.app.training.Today
 import com.gymmr.app.training.Trainer
 import com.gymmr.app.training.TrainingServer
 import com.gymmr.app.training.Trouble
+import com.gymmr.app.training.Week
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Text
@@ -134,7 +142,7 @@ class ScreensTest {
         compose.setContent {
             CompositionLocalProvider(LocalSprites provides Sprites(File(compose.activity.noBackupFilesDir, "exercises"), null)) {
                 val nowhere = FoodActions({}, {}, {}, {}, {})
-                HomeScreen(today.workout.scene(catalog), food = { FoodTab(store, kitchen, null, day, nowhere) }) { tab, onFood ->
+                HomeScreen(today.workout?.scene(catalog) ?: Scene.Beach, food = { FoodTab(store, kitchen, null, day, nowhere) }) { tab, onFood ->
                     if (tab == Tab.Today) TodayTab(today, going, catalog, account, {}, {}, {}, {}) {
                         WeightCard(store.pantry.scale, day, {}, {})
                         FoodCard(store, day, onFood)
@@ -278,11 +286,12 @@ class ScreensTest {
         snap("food")
         compose.onNodeWithText("Anotei tudo desse dia").performScrollTo().performClick()
         assertTrue(store.pantry.isFull(Sample.Day))
+        compose.onNodeWithText("Valores da TACO", substring = true).performScrollTo().assertIsDisplayed()
+        snap("food-end")
+        tap("Plano")
+        compose.onNodeWithText("Perder gordura").assertExists()
         compose.onNodeWithText("Cardápio").performScrollTo()
         snap("food-menu")
-        compose.onNodeWithText("Valores da TACO", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Perder gordura").assertExists()
-        snap("food-end")
     }
 
     @Test
@@ -308,6 +317,112 @@ class ScreensTest {
         tap("Dieta")
         compose.onNodeWithText("podem guardar tudo e treinar com isso", substring = true).assertExists()
         snap("food-start")
+    }
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w320dp-h568dp-320dpi", fontScale = 1.5f)
+    fun foodConversationOnASmallPhone() {
+        openHome()
+        tap("Dieta")
+        tap("Conversa")
+        compose.onNodeWithText("Nova conversa").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Foto da comida").assertIsDisplayed()
+        compose.onNodeWithText("Só ideias").assertIsDisplayed().performClick()
+        snap("small-food-chat")
+    }
+
+    @Test
+    fun aNewConversationKeepsTheOtherDaysAndTheDiary() {
+        val day = LocalDate.now()
+        val yesterday = day.minusDays(1)
+        val first = FoodChat("one", day.toString(), false, lines = listOf(Line("Tenho ovos", true, true), Line("Faz uma omelete.", false)))
+        val second = FoodChat("two", yesterday.toString(), false, lines = listOf(Line("Comi arroz", true), Line("Anotei o arroz.", false)))
+        store.foodHistory = FoodHistory(listOf(first, second))
+        openHome(day)
+        tap("Dieta")
+        tap("Conversa")
+        compose.onNodeWithText("Foto. Tenho ovos").assertExists()
+        tap("Só ideias")
+        compose.onNodeWithContentDescription("Pede uma ideia").performTextInput("E com queijo?")
+        tap("Plano")
+        tap("Diário")
+        compose.onNodeWithText("1.338 kcal").assertExists()
+        tap("Conversa")
+        compose.onNodeWithText("E com queijo?").assertExists()
+        snap("food-chat")
+        tap("Nova conversa")
+        compose.onNodeWithText("Faz uma omelete.").assertDoesNotExist()
+        compose.onNodeWithText("E com queijo?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dia anterior").performClick()
+        compose.onNodeWithText("Anotei o arroz.").assertExists()
+        tap("Histórico")
+        snap("food-history")
+        tap("Tenho ovos")
+        compose.onNodeWithText("E com queijo?").assertExists()
+        tap("Anotar e conversar")
+        compose.onNodeWithContentDescription("Foto da comida").performClick()
+        compose.onNodeWithText("Tirar foto").assertExists()
+        compose.onNodeWithText("Da galeria").assertExists()
+        tap("Deixa")
+        tap("Histórico")
+        compose.onAllNodes(hasContentDescription("Apagar conversa"))[0].performClick()
+        tap("Apagar?")
+        assertEquals(listOf(second), store.foodHistory.chats)
+        assertEquals(2, store.pantry.meals.size)
+    }
+
+    @Test
+    fun weighingBeforeConsentStillLeadsThroughHealthAndDietChoices() {
+        val day = LocalDate.now()
+        val weight = WeighIn(day.toString(), 78.0)
+        val web = MockWebServer()
+        var question: Question? = null
+        web.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse.Builder().body(
+                when (request.url.encodedPath) {
+                    "/v1/food" -> Json.encodeToString(KeptFood.serializer(), KeptFood(weights = listOf(weight), goals = Sample.pantry(day).goals.takeIf { question != null }))
+                    "/v1/food/talk" -> {
+                        question = Json.decodeFromString(Question.serializer(), request.body!!.utf8())
+                        "data: {\"step\":\"goals\"}\n\ndata: {\"step\":\"done\"}\n\n"
+                    }
+                    else -> "{}"
+                },
+            ).build()
+        }
+        web.start()
+        try {
+            val ai = Ai(server = TrainingServer(object : Door {
+                override val url = web.url("").toString().trimEnd('/')
+                override suspend fun token() = "token"
+            }))
+            store.profile = Sample.Athlete
+            store.stage = Stage.Done
+            val session = SessionStore(compose.activity).apply { signIn(this@ScreensTest.account) }
+            compose.setContent { GymmrApp(session, GoogleAuth(webClientId = ""), ai) }
+            fun choose(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+            tap("Dieta")
+            choose("Anotar peso de hoje")
+            tap("Salvar")
+            assertEquals(0, web.requestCount)
+            choose("Aceito, bora")
+            compose.onNodeWithText("Procurar na tabela").assertDoesNotExist()
+            snap("food-setup")
+            choose("Montar dieta")
+            compose.onNodeWithText("Antes da dieta").assertExists()
+            listOf("Nenhuma", "Nenhum", "Tranquila").forEach { choose(it) }
+            tap("Pronto")
+            listOf("Perder gordura", "Só as metas", "Tenho balança").forEach { choose(it) }
+            tap("Montar")
+            fun saved() = AthleteStore(compose.activity, account.email).pantry
+            compose.waitUntil(8_000) { saved().goals != null }
+            assertEquals("build", question!!.skill)
+            assertEquals("O que tu quer agora: Perder gordura. Quer cardápio: Só as metas. Dá pra pesar a comida: Tenho balança.", question.messages.single().text)
+            assertEquals(listOf(weight), saved().weights)
+            tap("Pronto")
+            compose.onNodeWithText("Procurar na tabela").assertExists()
+        } finally {
+            web.close()
+        }
     }
 
     /** Not a calorie nor a kilo, on any screen. */
@@ -346,6 +461,8 @@ class ScreensTest {
         val kitchen = Kitchen(store, server, Mutex(), CoroutineScope(Dispatchers.Unconfined))
         compose.setContent { HomeScreen(Scene.Sunset, food = { FoodTab(store, kitchen, null, Sample.Day, FoodActions({}, {}, {}, {}, {})) }) { _, _ -> } }
         tap("Dieta")
+        compose.onNodeWithText("Só anotar refeições").performScrollTo().performClick()
+        assertEquals(FoodStart.Diary, AthleteStore(compose.activity, account.email).pantry.start)
         compose.onNodeWithText("Procurar na tabela").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Arroz, feijão, banana").performTextInput("arroz")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Arroz, tipo 1, cozido").fetchSemanticsNodes().isNotEmpty() }
@@ -664,6 +781,25 @@ class ScreensTest {
         compose.onNodeWithText("Aceito, monta meu treino").assertIsDisplayed()
     }
 
+    @Test
+    fun weekZeroHasMeasurementsEvenWhenThereAreNoWorkoutsLeft() {
+        val month = Sample.month()
+        val sunday = LocalDate.parse(month.start).minusDays(1)
+        val zero = Week(0, sunday.minusDays(6).toString(), "Adaptação e medidas", workouts = emptyList())
+        openHome(sunday, Book(months = listOf(month.copy(number = 1, adaptation = zero))))
+        store.pantry = Pantry()
+        compose.onNodeWithText("Semana 0").assertIsDisplayed()
+        snap("week-zero")
+        compose.onNodeWithText("A Semana 1 começa na segunda, 2 de mar", substring = true).assertExists()
+        compose.onNodeWithText("Anotar peso de hoje").assertExists()
+        compose.onNodeWithText("Fazer hoje mesmo").assertDoesNotExist()
+        tap("Treino")
+        compose.onNodeWithText("Conferir minhas medidas").assertExists()
+        tap("Semana 1")
+        compose.onNodeWithText("Achar as cargas").assertExists()
+        compose.onNodeWithText("Fazer esse agora").assertDoesNotExist()
+    }
+
     /** From the home to a saved workout, through the real app and its own storage. */
     @Test
     fun theAppOpensOnTheWorkoutOfToday() {
@@ -680,7 +816,7 @@ class ScreensTest {
         openApp()
         tap("Começar")
         tap("Pular login (só no debug)")
-        compose.onNodeWithText(Today.of(book, today)!!.workout.title).assertExists()
+        compose.onNodeWithText(Today.of(book, today)!!.workout!!.title).assertExists()
         compose.onNode(hasText("Começar treino") or hasText("Fazer hoje mesmo")).performScrollTo().performClick()
         compose.onNodeWithText("Série 1 de 4").assertExists()
         tap("Fácil")

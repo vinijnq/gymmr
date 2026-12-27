@@ -226,9 +226,9 @@ class AiApiTest {
 
     @Test
     fun theContextSaysWhatIsKnownFromWhereAndWhatIsLeft() {
-        val profile = Profile().with(Fields.Sleep, 7.0).with(Fields.Sports, listOf("Futebol")).with(Fields.Experience, 24.0).skip(Fields.WhyNow)
+        val profile = Profile().with(Fields.Sleep, 7.0).with(Fields.Sports, listOf("Futebol")).with(Fields.Experience, 24.0)
         val lines = listOf(Line(Speaker.Coach, "Faz esporte?"), Line(Speaker.Athlete, "Futebol", learned = listOf("sports")), Line(Speaker.Coach, "E cirurgia?"), Line(Speaker.Athlete, "não"))
-        val conversation = Conversation(lines, asking = listOf("surgeries"), tries = mapOf("sports" to 1, "surgeries" to 1))
+        val conversation = Conversation(lines, asking = listOf("surgeries"), tries = mapOf("sports" to 1, "surgeries" to 1), aside = setOf("whyNow"))
         val text = Briefing.toSay(conversation, Checked(profile, listOf("Outros esportes: Futebol"), emptyList(), false, ask, emptyList()))
         fun after(title: String) = text.substringAfter(title)
         assertTrue("Sono (sleepHours): 7 horas" in after("JÁ SABE, DAS TELAS").substringBefore("JÁ SABE, DA CONVERSA"))

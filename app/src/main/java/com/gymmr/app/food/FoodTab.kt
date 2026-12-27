@@ -8,22 +8,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,15 +65,14 @@ import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.PixelScene
 import com.gymmr.app.ui.Scene
+import com.gymmr.app.ui.Sheet
 import com.gymmr.app.ui.StatusBarScrim
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
-import com.gymmr.app.ui.card
 import com.gymmr.app.ui.column
 import com.gymmr.app.ui.pressable
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -100,14 +104,14 @@ fun FoodTab(store: AthleteStore, kitchen: Kitchen, voice: Voice?, today: LocalDa
     val off = store.off
     when {
         !store.pantry.agreed -> Welcome(store, kitchen, today, actions, off)
-        off != null -> WithoutNumbers(off, store, kitchen, talk, actions)
-        else -> Diary(store, kitchen, talk, today, actions)
+        off == null && store.pantry.needsSetup -> Setup(store, kitchen, today, actions)
+        else -> key(off != null) { Diet(store, kitchen, talk, today, actions, off) }
     }
 }
 
-/** A landscape and a column under it, with somewhere to talk always in reach. */
+/** The introduction and the initial choices share the same landscape. */
 @Composable
-private fun Valley(sun: Float, footer: (@Composable ColumnScope.() -> Unit)?, tall: Dp = 230.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun Valley(sun: Float, tall: Dp = 230.dp, content: @Composable ColumnScope.() -> Unit) {
     val height by animateFloatAsState(sun, tween(700), label = "sun")
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -118,14 +122,13 @@ private fun Valley(sun: Float, footer: (@Composable ColumnScope.() -> Unit)?, ta
             }
             StatusBarScrim { scroll.value }
         }
-        if (footer != null) Column(Modifier.column().padding(vertical = 10.dp), content = footer)
     }
 }
 
 /** Before the first yes, nothing of this leaves the phone. */
 @Composable
 private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions, off: Off?) {
-    Valley(sun = 0.2f, footer = null, tall = 260.dp) {
+    Valley(sun = 0.2f, tall = 260.dp) {
         Text(if (off == null) "Comida de verdade" else "Comer bem, sem conta", Modifier.semantics { heading() }, Type.Display)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -144,66 +147,187 @@ private fun Welcome(store: AthleteStore, kitchen: Kitchen, today: LocalDate, act
 }
 
 @Composable
-private fun Diary(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: LocalDate, actions: FoodActions) {
-    var back by rememberSaveable { mutableIntStateOf(0) }
-    val day = today.minusDays(back.toLong())
-    val pantry = store.pantry
-    val plate = remember(pantry, day) { Plate(pantry, day) }
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    val accent = FoodScene.accent
-    fun say(text: String, photo: String?) = kitchen.say(kitchen.log, text, photo, if (back == 0) "" else "(Sobre o dia $day.)")
-
-    Box(Modifier.fillMaxSize()) {
-        Valley(
-            plate.fraction,
-            footer = {
-                Answers(kitchen, accent)
-                Composer(kitchen.log, talk, if (back == 0) "O que tu comeu?" else "O que tu comeu ${day.named(today)}?", accent, photos = true, onSay = ::say)
-            },
-        ) {
-            DayPicker(day, today) { back = ChronoUnit.DAYS.between(it, today).toInt().coerceIn(0, DAYS_BACK) }
-            Spacer(Modifier.height(14.dp))
-            Total(plate)
-            kitchen.hitch?.let { if (open == null && !searching) HitchCard(it.text, Modifier.padding(top = 18.dp)) }
-            Spacer(Modifier.height(24.dp))
-            Meals(plate, onOpen = { open = it.id }) { store.pantry = store.pantry.close(day, it) }
-            Spacer(Modifier.height(12.dp))
-            Button("Procurar na tabela", { kitchen.hitch = null; searching = true }, Modifier.fillMaxWidth(), outlined = true)
-            Spacer(Modifier.height(28.dp))
-            if (pantry.menu.isNotEmpty()) {
-                MenuCard(pantry.menu, accent, ate = { menuDay, meal -> kitchen.ate(day, menuDay, meal) }, busy = kitchen.busy) { menuDay, meal -> kitchen.eat(day, menuDay, meal) }
-                Spacer(Modifier.height(20.dp))
-            }
-            GoalsCard(pantry.goals, today, actions)
-            Spacer(Modifier.height(20.dp))
-            WeightCard(pantry.scale, today, actions.onWeight, actions.onWeigh)
-            Spacer(Modifier.height(20.dp))
-            TextButton("Minhas respostas de saúde", actions.onHealth)
-            Credit()
-        }
-        pantry.meals.find { it.id == open }?.let { meal ->
-            MealSheet(meal, kitchen, accent, onClose = { open = null; kitchen.hitch = null }) {
-                store.pantry = store.pantry.drop(meal)
-                open = null
-            }
-        }
-        if (searching) SearchSheet(kitchen, day, accent) { searching = false; kitchen.hitch = null }
+private fun Setup(store: AthleteStore, kitchen: Kitchen, today: LocalDate, actions: FoodActions) {
+    Valley(sun = 0.3f) {
+        Text("Bora montar tua dieta?", Modifier.semantics { heading() }, Type.Display)
+        Spacer(Modifier.height(8.dp))
+        Text("Tu escolhe o objetivo, se quer cardápio e como prefere medir a comida.", style = Type.Muted)
+        Spacer(Modifier.height(18.dp))
+        kitchen.hitch?.let { HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
+        Button("Montar dieta", actions.onBuild, Modifier.fillMaxWidth())
+        TextButton("Conversar e pedir receitas", { store.pantry = store.pantry.copy(start = FoodStart.Chat) }, Modifier.align(Alignment.CenterHorizontally))
+        TextButton("Só anotar refeições", { store.pantry = store.pantry.copy(start = FoodStart.Diary) }, Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(24.dp))
+        WeightCard(store.pantry.scale, today, actions.onWeight, actions.onWeigh)
     }
 }
 
-/** What came of the last thing that was said, until it is put away. */
+private enum class Section(val label: String) { Diary("Diário"), Chat("Conversa"), Plan("Plano") }
+
+/** The same date, chat and composer follow the person between their meals, questions and plan. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Answers(kitchen: Kitchen, accent: Color) {
-    val table = kitchen.log
-    if (table.lines.isEmpty() && !table.thinking && table.hitch == null) return
-    val scroll = rememberScrollState()
-    LaunchedEffect(table.saying, table.lines.size, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).card().padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 14.dp)) {
-        Box(Modifier.weight(1f).padding(top = 10.dp).heightIn(max = 220.dp).verticalScroll(scroll)) {
-            TableView(table, kitchen, accent, from = (table.lines.indexOfLast { it.mine }).coerceAtLeast(0))
+private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: LocalDate, actions: FoodActions, off: Off?) {
+    val hidden = off != null
+    var section by rememberSaveable { mutableStateOf(if (hidden || store.pantry.start == FoodStart.Chat) Section.Chat else Section.Diary) }
+    val typing = WindowInsets.isImeVisible
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val day = selected?.let(LocalDate::parse)?.coerceIn(today.minusDays(DAYS_BACK.toLong()), today) ?: today
+    val pantry = store.pantry
+    val plate = remember(pantry, day) { Plate(pantry, day) }
+    val chats = kitchen.chats
+    val table = chats.current(day, hidden)
+    var history by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val accent = FoodScene.accent
+    fun pick(date: LocalDate) {
+        selected = date.takeUnless { it == today }?.toString()
+    }
+    fun say(text: String, photo: String?) {
+        section = Section.Chat
+        kitchen.say(table, text, photo)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!hidden && !typing) {
+                Row(Modifier.column().padding(top = 8.dp), Arrangement.spacedBy(6.dp)) {
+                    Section.entries.forEach { option ->
+                        Chip(option.label, { section = option }, Modifier.weight(1f), selected = option == section, accent = accent, fit = true)
+                    }
+                }
+            }
+            if (!typing) DayPicker(day, today, Modifier.column(), ::pick)
+            if (hidden || section == Section.Chat) {
+                if (!typing) {
+                    Row(Modifier.column(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton("Histórico", { history = true })
+                        Spacer(Modifier.weight(1f))
+                        TextButton("Nova conversa", { chats.new(day, hidden) }, color = accent)
+                    }
+                    Divider()
+                }
+                Conversation(table, kitchen, store, off, actions)
+            } else {
+                key(section, day) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        PixelScene(FoodScene, Modifier.fillMaxWidth().height(128.dp), sun = { plate.fraction })
+                        Column(Modifier.column().padding(vertical = 16.dp)) {
+                            kitchen.hitch?.let { if (open == null && !searching) HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
+                            if (section == Section.Diary) {
+                                Diary(store, plate, today, actions, onOpen = { open = it }) { kitchen.hitch = null; searching = true }
+                            } else {
+                                Plan(plate, today, kitchen, actions)
+                            }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.column().padding(vertical = 8.dp)) {
+                if (!hidden) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        Chip("Anotar e conversar", { table.ideasOnly = false }, Modifier.weight(1.8f), selected = !table.ideasOnly, accent = accent, fit = true)
+                        Chip("Só ideias", { table.ideasOnly = true; section = Section.Chat }, Modifier.weight(1f), selected = table.ideasOnly, accent = accent, fit = true)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                key(table) {
+                    DisposableEffect(table) { onDispose { talk.cancel() } }
+                    Composer(table, talk, if (table.ideasOnly) "Pede uma ideia" else "O que tu comeu?", accent, photos = true, onSay = ::say)
+                }
+            }
         }
-        if (!table.thinking) IconButton(Icons.Close, "Fechar resposta", { kitchen.startOver(table) }, color = Color.Transparent)
+        if (history) FoodHistorySheet(chats, hidden, today, onClose = { history = false }) { chat ->
+            pick(LocalDate.parse(chat.day))
+            chats.select(chat)
+            history = false
+        }
+        if (!hidden) {
+            pantry.meals.find { it.id == open }?.let { meal ->
+                MealSheet(meal, kitchen, accent, onClose = { open = null; kitchen.hitch = null }) {
+                    store.pantry = store.pantry.drop(meal)
+                    open = null
+                }
+            }
+            if (searching) SearchSheet(kitchen, day, accent) { searching = false; kitchen.hitch = null }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Conversation(table: Table, kitchen: Kitchen, store: AthleteStore, off: Off?, actions: FoodActions) {
+    key(table) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(table.lines.size, table.saying, scroll.maxValue) {
+            if (table.lines.isNotEmpty()) scroll.scrollTo(scroll.maxValue)
+        }
+        Column(Modifier.weight(1f).column().verticalScroll(scroll).padding(vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
+            if (off != null) {
+                Text("Comer bem, sem conta", Modifier.semantics { heading() }, Type.Title)
+                Text(off.words, style = Type.Muted)
+                WayBack(off, store, actions)
+            }
+            if (table.lines.isEmpty() && !table.thinking && table.hitch == null) {
+                if (off == null) {
+                    Text("O que tem por aí?", Modifier.semantics { heading() }, Type.Title)
+                    Text("Manda uma foto, conta o que tu comeu ou pede uma receita com o que tem em casa.", style = Type.Muted)
+                }
+                Chips(Ideas, { it }, { false }, FoodScene.accent) { idea ->
+                    kitchen.say(table, "Me dá uma receita simples pra isso: $idea.", ideasOnly = true)
+                }
+            }
+            TableView(table, kitchen, FoodScene.accent)
+        }
+    }
+}
+
+@Composable
+private fun Diary(store: AthleteStore, plate: Plate, today: LocalDate, actions: FoodActions, onOpen: (String) -> Unit, onSearch: () -> Unit) {
+    val pantry = plate.pantry
+    Total(plate)
+    Spacer(Modifier.height(24.dp))
+    Meals(plate, onOpen = { onOpen(it.id) }) { store.pantry = store.pantry.close(plate.day, it) }
+    Spacer(Modifier.height(12.dp))
+    Button("Procurar na tabela", onSearch, Modifier.fillMaxWidth(), outlined = true)
+    Spacer(Modifier.height(20.dp))
+    WeightCard(pantry.scale, today, actions.onWeight, actions.onWeigh)
+    Credit()
+}
+
+@Composable
+private fun Plan(plate: Plate, today: LocalDate, kitchen: Kitchen, actions: FoodActions) {
+    GoalsCard(plate.pantry.goals, today, actions)
+    Spacer(Modifier.height(20.dp))
+    if (plate.pantry.menu.isNotEmpty()) {
+        MenuCard(plate.pantry.menu, FoodScene.accent, ate = { menuDay, meal -> kitchen.ate(plate.day, menuDay, meal) }, busy = kitchen.busy) { menuDay, meal -> kitchen.eat(plate.day, menuDay, meal) }
+    }
+    TextButton("Minhas respostas de saúde", actions.onHealth)
+}
+
+@Composable
+private fun FoodHistorySheet(chats: FoodChats, hidden: Boolean, today: LocalDate, onClose: () -> Unit, onOpen: (FoodChat) -> Unit) {
+    var deleting by remember { mutableStateOf<String?>(null) }
+    Sheet("Conversas", onClose) {
+        Text("Aqui ficam as conversas dos últimos 120 dias neste celular. As fotos não ficam salvas.", style = Type.Small)
+        val history = chats.history(hidden, today)
+        if (history.isEmpty()) Text("Nenhuma conversa salva ainda.", Modifier.padding(vertical = 18.dp))
+        history.groupBy { it.day }.forEach { (day, group) ->
+            Text(LocalDate.parse(day).named(today).replaceFirstChar(Char::uppercase), Modifier.padding(top = 20.dp), Type.Title)
+            group.forEach { chat ->
+                val title = chat.lines.first().text.ifBlank { "Foto da comida" }.take(70)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).pressable { onOpen(chat) }.padding(vertical = 14.dp)) {
+                        Text(title, style = Type.Strong)
+                        Text(chat.lines.last().text.take(90), style = Type.Small)
+                    }
+                    if (deleting == chat.id) TextButton("Apagar?", { chats.remove(chat); deleting = null })
+                    else IconButton(Icons.Close, "Apagar conversa", { deleting = chat.id })
+                }
+                Divider()
+            }
+        }
+        TextButton("Fechar", onClose)
     }
 }
 
@@ -372,28 +496,6 @@ internal fun GoalsText(goals: DietGoals) {
     }
 }
 
-/** Food without a single number, for whoever is better off that way. */
-@Composable
-private fun WithoutNumbers(off: Off, store: AthleteStore, kitchen: Kitchen, talk: Talk, actions: FoodActions) {
-    val accent = FoodScene.accent
-    val table = kitchen.log
-    Valley(sun = 0.5f, tall = 260.dp, footer = {
-        Composer(table, talk, "Pede uma ideia de comida", accent, photos = false) { text, _ -> kitchen.say(table, text) }
-    }) {
-        Text("Comer bem, sem conta", Modifier.semantics { heading() }, Type.Display)
-        Spacer(Modifier.height(8.dp))
-        Text(off.words, style = Type.Muted)
-        Spacer(Modifier.height(20.dp))
-        if (table.lines.isEmpty() && !table.thinking && table.hitch == null) {
-            Chips(Ideas, { it }, { false }, accent) { kitchen.say(table, it) }
-        } else {
-            TableView(table, kitchen, accent)
-        }
-        Spacer(Modifier.height(28.dp))
-        WayBack(off, store, actions)
-    }
-}
-
 /** A wish is taken back with a tap, an answer about health by answering again, and an age only by waiting. */
 @Composable
 private fun WayBack(off: Off, store: AthleteStore, actions: FoodActions) {
@@ -458,6 +560,3 @@ fun FoodCard(store: AthleteStore, today: LocalDate, onFood: () -> Unit) {
         }
     }
 }
-
-/** The server keeps this many days, less one to be safe around midnight. */
-private const val DAYS_BACK = 119

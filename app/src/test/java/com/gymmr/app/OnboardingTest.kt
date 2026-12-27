@@ -392,13 +392,15 @@ class OnboardingTest {
 
     @Test
     fun theSummaryComesOnceNothingIsMissing() {
-        val left = Person.screens()
-        store.profile = left.missing().drop(1).fold(left) { profile, field -> profile.skip(field) }
+        val answers = mapOf("whyNow" to "\"Saúde\"", "split" to "\"ABC\"", "job" to "\"Mixed\"", "foodBudget" to "\"Medium\"")
+        store.profile = (Person.screens().missing() - Fields.Avoids).fold(Person.screens()) { profile, field ->
+            profile.learn(field, Json.parseToJsonElement(answers[field.id] ?: "[]"), sure = true)!!
+        }
         store.stage = Stage.Chat
         brain.turns += Turn("Fechou. Agora vem o teu resumo.")
         open()
         compose.onNodeWithText("Ver meu resumo").assertDoesNotExist()
-        compose.onNodeWithText("Pular").performScrollTo().performClick()
+        tap("Nenhum")
         compose.onNodeWithText("Tudo respondido").assertIsDisplayed()
         snap("chat-complete")
         tap("Ver meu resumo")
@@ -466,7 +468,7 @@ class OnboardingTest {
         store.profile = quickAnswers()
         store.stage = Stage.Notice
         open(Ai())
-        compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+        compose.onNodeWithText("Teu perfil até aqui").assertIsDisplayed()
         compose.onNodeWithText("Aceito, bora conversar").assertDoesNotExist()
     }
 
@@ -476,7 +478,7 @@ class OnboardingTest {
         store.stage = Stage.Notice
         open()
         tap("Pular a conversa")
-        compose.onNodeWithText("O que eu entendi").assertIsDisplayed()
+        compose.onNodeWithText("E a tua academia?").assertIsDisplayed()
         tapLabel("Voltar")
         compose.onNodeWithText("Aceito, bora conversar").assertIsDisplayed()
         assertEquals(emptyList<String?>(), brain.heard)

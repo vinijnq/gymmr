@@ -72,7 +72,7 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
             scene = scene,
             actor = Actor.Dog,
             sun = profile.completeness,
-            title = "O que eu entendi",
+            title = if (profile.complete) "O que eu entendi" else "Teu perfil até aqui",
             subtitle = when (guesses) {
                 0 -> "Toca no que quiser mudar."
                 1 -> "Tem um palpite meu. Confere e toca no que quiser mudar."
@@ -86,9 +86,10 @@ fun ProfileScreen(store: AthleteStore, onBack: () -> Unit, doneText: String, onD
                 CareCard(Alarm.ADVICE)
                 Spacer(Modifier.height(24.dp))
             }
-            // What the chat did not get to, or got no answer for, can be answered right here. What was turned down
-            // on a screen was a choice, and can wait at the end.
-            val (left, rest) = profile.unknown.partition { !it.later && (!profile.skipped(it) || it.id in store.conversation.tries) }
+            // What the chat did not get to, or got no answer for, can be answered right here. What they said there is
+            // none of was an answer, and can wait at the end.
+            val left = profile.unknown
+            val rest = Fields.Chat.filter { it.noAnswer != null && profile.skipped(it) }
             Unanswered(if (left.size == 1) "Ficou faltando 1 resposta" else "Ficaram faltando ${left.size} respostas", left, scene.accent) { editing = it }
             Portrait(profile, scene.accent)
             Topic.entries.forEach { topic ->

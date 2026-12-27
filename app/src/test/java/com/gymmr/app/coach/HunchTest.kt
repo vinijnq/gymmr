@@ -30,18 +30,18 @@ class HunchTest {
     @Test
     fun thePlanHasEverythingThatIsOpenAndNothingTwice() {
         val people = People.map { it.screens } + Profile() + Profile().with(Fields.Goals, listOf(Goal.GainMuscle))
-        for (profile in people) for (later in listOf(false, true)) {
-            val fields = plan(profile, later = later).flatMap { it.fields }
+        for (profile in people) {
+            val fields = plan(profile).flatMap { it.fields }
             assertEquals(fields.distinct(), fields)
-            assertEquals(profile.missing(later).toSet(), fields.toSet())
+            assertEquals(profile.missing().toSet(), fields.toSet())
         }
     }
 
     /** Ten open fields used to be ten questions. */
     @Test
     fun whatGoesTogetherIsAskedTogether() {
-        People.forEach { assertTrue(it.id, plan(it.screens).size <= 7) }
-        assertTrue(plan(Person.screens(months = 0.0)).size <= 4)
+        People.forEach { assertTrue(it.id, plan(it.screens).size <= 9) }
+        assertTrue(plan(Person.screens(months = 0.0)).size <= 6)
     }
 
     @Test
@@ -57,7 +57,7 @@ class HunchTest {
     fun questionsThatMakeNoSenseAreNotAsked() {
         val beginner = plan(Person.screens(months = 0.0)).flatMap { it.fields }
         listOf(Fields.Worked, Fields.PastSplit, Fields.Loves, Fields.CurrentLifts, Fields.Paused, Fields.Clear).forEach { assertFalse(it.id, it in beginner) }
-        val healthy = Person.screens(goals = listOf(Goal.FeelGood)).without(Fields.TargetWeight).askAgain()
+        val healthy = Person.screens(goals = listOf(Goal.FeelGood)).with(Fields.TargetWeight, 70.0).without(Fields.TargetWeight)
         assertFalse(Fields.TargetWeight in healthy.missing())
     }
 }
