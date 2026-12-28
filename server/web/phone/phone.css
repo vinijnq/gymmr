@@ -585,6 +585,30 @@
   flex: 1;
   height: auto;
   min-height: calc(150 * var(--u));
+  isolation: isolate;
+}
+/* The drawing of the exercise: two units a square, as in the app, and less where the coach takes the room. */
+.moves {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--under);
+  left: 50%;
+  height: min(calc(256 * var(--u)), max(100% - var(--under) - calc(78 * var(--u)), min(calc(172 * var(--u)), 100% - var(--under) - calc(36 * var(--u)))));
+  aspect-ratio: 1;
+  translate: -50%;
+  image-rendering: pixelated;
+  animation: appear 0.2s;
+  pointer-events: none;
+}
+.workout .over {
+  z-index: 1;
+}
+.sky {
+  --under: calc(8 * var(--u));
+}
+/* On the ground of the landscape, which is a tenth of it. */
+.sky:has(> .pixels) {
+  --under: calc(10% - 8 * var(--u));
 }
 .pill {
   display: flex;
@@ -1629,8 +1653,34 @@
     var(--ground)
   );
 }
+/* With somebody training in front, the picture goes up, so that the wall of the gym shows over them. */
+[data-drawn="true"] > .cover:not(.flat) {
+  bottom: 30%;
+}
+[data-drawn="true"] > .cover:has(> img)::after {
+  background: linear-gradient(
+    color-mix(in srgb, var(--ground) 56%, transparent),
+    color-mix(in srgb, var(--ground) 24%, transparent) 36%,
+    transparent 60%,
+    var(--ground)
+  );
+}
+[data-light="true"] [data-drawn="true"] > .cover:has(> img)::after {
+  background: linear-gradient(
+    color-mix(in srgb, var(--ground) 80%, transparent),
+    color-mix(in srgb, var(--ground) 24%, transparent) 36%,
+    color-mix(in srgb, var(--ground) 12%, transparent) 60%,
+    var(--ground)
+  );
+}
 .cover.flat {
   background: var(--flat);
+}
+[data-drawn="true"] > .flat {
+  background: linear-gradient(var(--flat) 24%, var(--ground));
+}
+[data-drawn="true"] > .flat > b {
+  display: none;
 }
 .cover.flat::after {
   content: none;

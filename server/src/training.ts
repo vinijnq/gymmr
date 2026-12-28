@@ -94,7 +94,8 @@ export function training(store: Store, coach: Coach, plans: Quota, others: { cha
 
 /**
  * The moving drawings, which `art/animate.py` makes while the image is built. RepDB lets us use them inside
- * the app and not hand them out, so they are only for whoever is signed in.
+ * the app and not hand them out, so they are only for whoever is signed in. The site has the few that its phones
+ * show, see `SHOWN` in `shown.ts`.
  */
 export function sprites(folder: string) {
   let counts: Record<string, number> = {};

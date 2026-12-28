@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../src/store";
@@ -60,5 +60,19 @@ test("public contact requests are validated and kept once per email and audience
     db.close();
   } finally {
     rmSync(directory, { recursive: true });
+  }
+});
+
+test("anybody gets the drawings on the list, and no other", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "drawings-"));
+  try {
+    for (const name of ["squat.png", "deadlift.png", "sprites.json"]) writeFileSync(join(folder, name), name);
+    const app = website(new Store(":memory:"), folder);
+    const drawing = await app.request("/desenhos/squat.png");
+    expect([drawing.status, drawing.headers.get("Content-Type"), await drawing.text()]).toEqual([200, "image/png", "squat.png"]);
+    // One that is not on the site, one that was not made, the list, and the way out of the folder.
+    for (const path of ["/deadlift.png", "/leg-press.png", "/sprites.json", "/", "", "/..%2Fsquat.png"]) expect((await app.request("/desenhos" + path)).status).toBe(404);
+  } finally {
+    rmSync(folder, { recursive: true });
   }
 });

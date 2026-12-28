@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { adjust, answer, asks, busy, complete, current, doneSets, easier, fewer, first, hurry, hurts, moreRest, over, placesAround, skipRest, totalSets, undo, undoSet, type Feel, type Session } from "./session";
 import { clock, eachOf, exercises, kilos, lastOf, number, stepOf } from "./plan";
+import { Drawing, useStrip } from "./Drawing";
 import { Bar, Body, Brand, Button, Care, Chip, Icon, Round, Scene, SceneScreen, Thinking, Thumb, useLook } from "./parts";
 
 const feels: Feel[] = ["Fácil", "Na medida", "Pesado"];
@@ -32,6 +33,7 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
   const [ending, setEnding] = useState(false);
   const rest = useRest(session.restUntil);
   const block = current(session);
+  const strip = useStrip(block?.id);
 
   if (session.stopped)
     return (
@@ -57,8 +59,9 @@ export function WorkoutScreen({ session, change, onClose, onEnd, hint }: {
   const step = stepOf(block.id);
   return (
     <div className="face workout" style={style}>
-      <div className="sky">
-        <Scene place={place} actor="athlete" sun={doneSets(session) / totalSets(session)} at={0.62} ceiling={90} />
+      <div className="sky" data-drawn={strip !== null}>
+        <Scene place={place} actor={strip === null ? "athlete" : "guest"} sun={doneSets(session) / totalSets(session)} at={0.62} ceiling={90} />
+        {strip && <Drawing key={block.id} strip={strip} />}
         <div className="over">
           <Round icon="back" label="Voltar pro início, o treino fica salvo" className="veil" onClick={onClose} />
           <button className="pill veil" onClick={() => setSheet("list")} aria-label="Ver o treino todo">

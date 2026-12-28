@@ -2,9 +2,11 @@ import { documents, version } from "./legal";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
+import { join } from "node:path";
 import { z } from "zod";
 import { previews, withPreview } from "./preview";
 import { Quota } from "./quota";
+import { SHOWN } from "./shown";
 import type { Store } from "./store";
 
 /** What a person or a gym is called. */
@@ -25,7 +27,8 @@ const contact = z
 
 /** Nothing on these pages comes from anywhere else, and Google is a page of its own that people go to and come back from. */
 const PRIVATE = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-export function website(store: Store) {
+/** @param drawings the folder that `art/animate.py` filled. */
+export function website(store: Store, drawings = "sprites") {
   const site = new Hono();
   for (const [slug, source] of Object.entries(documents)) {
     site.get("/" + slug, (c) => {
@@ -82,6 +85,15 @@ export function website(store: Store) {
     const asset = Bun.file(`dist/assets/${file}`);
     if (!(await asset.exists())) return c.notFound();
     return new Response(asset, { headers: { "Cache-Control": "public, max-age=3600" } });
+  });
+
+  site.get("/desenhos/:file{[a-z-]+\\.png}", async (c) => {
+    const id = c.req.param("file").slice(0, -4);
+    const drawing = Bun.file(join(drawings, `${id}.png`));
+    if (!SHOWN.has(id) || !(await drawing.exists())) return c.notFound();
+    return new Response(drawing, {
+      headers: { "Cache-Control": "public, max-age=86400", "Content-Type": "image/png", "Cross-Origin-Resource-Policy": "same-origin", "X-Robots-Tag": "noindex" },
+    });
   });
 
   site.post("/contato", bodyLimit({ maxSize: 2048, onError: (c) => c.body(null, 413) }), async (c) => {
