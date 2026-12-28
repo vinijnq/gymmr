@@ -60,7 +60,7 @@ function Dialogue() {
   return (
     <Toon>
       <Room t={t} />
-      {t < 2.34 && (
+      {t < 2.38 && (
         <g
           transform="translate(261 151) rotate(-4)"
           textAnchor="middle"
@@ -79,9 +79,9 @@ function Dialogue() {
       )}
       {t < 0.92 ? (
         <Caption lines={['Ô, IRMÃO!']} y={751} />
-      ) : t < 2.34 ? (
+      ) : t < 2.38 ? (
         <Caption lines={['FALTAM QUANTAS', 'SÉRIES AÍ?']} size={41} accent={1} />
-      ) : t < 3.85 ? (
+      ) : t < 4.11 ? (
         <Caption lines={['SÓ MAIS DUAS,', 'CHEFE.']} />
       ) : t < 5.27 ? (
         <Caption lines={['AH, BELEZA!']} />
@@ -93,13 +93,13 @@ function Dialogue() {
         <Caption lines={['FALTA QUANTO?']} />
       ) : t < 16.19 ? (
         <Caption lines={['SÓ MAIS DUAS.']} />
-      ) : t < 16.55 ? null : t < 17.55 ? (
+      ) : t < 16.46 ? null : t < 17.61 ? (
         <Caption lines={['DUAS SÉRIES?']} />
-      ) : t < 18.25 ? null : t < 19.06 ? (
+      ) : t < 17.98 ? null : t < 18.98 ? (
         <Caption lines={['NÃO, PÔ.']} />
       ) : t < 20.14 ? (
         <Caption lines={['DOIS VÍDEOS.']} size={53} />
-      ) : t < 20.3 ? null : t < 21.74 ? (
+      ) : t < 20.18 ? null : t < 21.74 ? (
         <Caption lines={['AI, MEU DEUS...']} />
       ) : null}
     </Toon>
@@ -231,11 +231,11 @@ function Demo() {
             )}
           </g>
         )}
-        {t >= 0.79 && t < 2.4 ? (
+        {t >= 0.77 && t < 2.4 ? (
           <Caption lines={['O APARELHO', 'TÁ OCUPADO?']} y={171} size={41} accent={1} />
-        ) : t >= 2.4 && t < 4.32 ? (
+        ) : t >= 2.4 && t < 4.51 ? (
           <Caption lines={['SEU TREINO NÃO', 'PRECISA FICAR PARADO.']} y={162} size={34} accent={1} />
-        ) : t >= 4.32 ? (
+        ) : t >= 4.51 ? (
           <Caption lines={['TROCA O EXERCÍCIO', 'NO GYMMR']} y={162} size={39} accent={1} />
         ) : null}
       </Toon>

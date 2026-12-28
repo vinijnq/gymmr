@@ -137,7 +137,7 @@ export function Mascot({
   const story = !lift
   const tired = story ? fatigue(t) : 0
   const exhale = story ? ramp(t, 20.46, 20.8) * (1 - ramp(t, 21.08, 21.36)) : 0
-  const nod = thumb ? Math.sin((t - 3.9) * Math.PI * 2) * 9 : 0
+  const nod = thumb ? Math.sin((t - 4.11) * Math.PI * 2) * 9 : 0
   const bob = 3 * wave(t * 0.8) + Math.abs(walk) * -9 + nod + exhale * 12 - fear * 12 - 4 * talk,
     handY = lift ? 12 + 62 * wave(t - 0.05) : 0
   const lean =
@@ -161,7 +161,7 @@ export function Mascot({
         : ask
           ? -25 + 6 * wave(t * 1.5)
           : thumb
-            ? -22 + bob + 45 * (1 - ease((t - 3.9) * 4))
+            ? -22 + bob + 45 * (1 - ease((t - 4.11) * 4))
             : 62 + bob
   const armL = lift
     ? `M-55 12 Q-106 ${Math.max(52, ly + 54)} ${lx} ${ly + 13}`
