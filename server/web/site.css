@@ -919,6 +919,10 @@ html[data-way="plano"] a[data-way]:not([data-way="plano"]) {
 .aside.strong {
   font-weight: 560;
   color: var(--ink);
+}
+/* A link is one long word, and it has to fit the narrowest phone. */
+.aside.made {
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .moments {
