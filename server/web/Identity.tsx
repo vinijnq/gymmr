@@ -105,7 +105,7 @@ export function LogoButton({ onPick }: { onPick?: () => void }) {
   );
 }
 
-/** Copies the link, or shows it where the browser does not let the page copy. */
+/** Copies the link and shows it, to open it before it is sent or to copy it by hand where the browser does not let the page do it. */
 export function ShareButton({ className }: { className: string }) {
   const { gym } = useGym();
   const [state, setState] = useState<{ is: "ready" | "busy" | "copied" | "failed" | "full" | "shown"; of?: typeof gym; link?: string }>({ is: "ready" });
@@ -119,7 +119,7 @@ export function ShareButton({ className }: { className: string }) {
       if (typeof ClipboardItem === "function" && navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ "text/plain": link.then((text) => new Blob([text], { type: "text/plain" })) })]);
       } else await navigator.clipboard.writeText(await link);
-      setState({ is: "copied", of: gym });
+      setState({ is: "copied", of: gym, link: await link });
     } catch {
       try {
         const text = await link;
@@ -137,10 +137,15 @@ export function ShareButton({ className }: { className: string }) {
       </button>
       <p role="status" className="aside strong">
         {is === "copied" && "Pronto. É só colar onde quiser enviar."}
-        {is === "shown" && <a href={state.link}>{state.link}</a>}
+        {is === "shown" && "O link está pronto. Copie daqui:"}
         {is === "failed" && "Não deu para criar o link. Confira a internet e tente de novo."}
         {is === "full" && "Muitos links foram criados hoje. Tente de novo amanhã."}
       </p>
+      {(is === "copied" || is === "shown") && (
+        <a className="aside made" href={state.link} target="_blank" rel="noopener">
+          {state.link}
+        </a>
+      )}
     </>
   );
 }
