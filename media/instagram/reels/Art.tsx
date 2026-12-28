@@ -1,0 +1,419 @@
+import React from 'react'
+export const ink = '#171318',
+  red = '#f04b18',
+  milk = '#fff6df',
+  gold = '#ffc534'
+export const pen = {
+  stroke: ink,
+  strokeWidth: 4,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
+export const clamp = (x: number) => Math.min(1, Math.max(x, 0))
+export const ramp = (x: number, a: number, b: number) => clamp((x - a) / (b - a))
+export const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3)
+export function pop(x: number) {
+  const k = clamp(x) - 1
+  return 1 + 2.9 * k ** 3 + 1.9 * k * k
+}
+export const wave = (t: number) => Math.sin(t * 2 * Math.PI)
+export const star = 'M0 -33 Q3 -4 22 0 Q3 4 0 33 Q-3 4 -22 0 Q-3 -4 0 -33'
+export function Logo({ color = ink }: { color?: string }) {
+  return (
+    <g fill={color}>
+      <path d="M-22 18H22V-24H5V-9H-10V2H-22Z" />
+      <path fill={red} d="M-20 -28H0V-13H-20Z" />
+      <text
+        fontFamily="Mona Sans Variable"
+        fontWeight="850"
+        x="30"
+        y="17"
+        fontSize="58"
+        letterSpacing="-3"
+      >
+        gymmr
+      </text>
+    </g>
+  )
+}
+function Foot({ x, y, angle = 0 }: { x: number; y: number; angle?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${angle})`} {...pen}>
+      <path fill="white" d="M-27 -9 Q-33 19 -19 23 Q0 28 37 23 Q53 21 46 5Z" />
+      <path
+        fill={red}
+        d="M-28 -2Q-30 -20 -17 -23C-2 -19 1 -28 12 -19C16 -13 47 -13 46 11Q43 20 -21 15Q-31 13 -28 -2"
+      />
+      <path d="M10 -17q-7 1 -8 9m17 -6q-7 1 -8 9" stroke="white" fill="none" />
+    </g>
+  )
+}
+// Local wrist positions follow the forearm. Keep the fingers in front of each prop.
+function RestingGlove({ x, y, mirror = false }: { x: number; y: number; mirror?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${mirror ? -1 : 1} 1) rotate(-15)`} fill="white" {...pen}>
+      <rect x="-14" y="-20" width="27" height="10" rx="5" />
+      <path d="M-11 -11 Q-23 -2 -18 12 C-17 19 -11 22 -6 18 Q1 26 7 19 C15 23 21 14 16 6 Q27 0 13 -10 Q4 -16 -11 -11Z" />
+      <path d="M-6 18L-8 10 M7 19L5 11 M16 6Q10 8 5 1" fill="none" strokeWidth="3" />
+    </g>
+  )
+}
+
+function Gesture({ ask }: { ask: boolean }) {
+  return (
+    <g {...pen} fill="white">
+      {ask ? (
+        <>
+          <path d="M-15 9Q-25 -6 -24 -13 C-22 -21 -15 -18 -11 -11 Q-7 -5 1 -5 L20 -13 C29 -17 33 -10 25 -4 C36 -8 37 1 29 6 L16 14 Q3 22 -10 18Z" />
+          <path d="M25 -4L11 2 M-10 -3 Q-1 -4 3 4" strokeWidth="3" fill="none" />
+          <rect x="-22" y="3" width="11" height="24" rx="5" transform="rotate(-38 -16 14)" />
+        </>
+      ) : (
+        <>
+          <path d="M-15 15 Q-22 2 -12 -12 Q-6 -20 -7 -31 C-8 -45 3 -43 6 -34 Q9 -26 5 -16 C27 -20 29 -10 21 -4 Q29 2 21 8 Q25 18 12 19 L-4 21Z" />
+          <path d="M21 -4L11 -3 M21 8L11 8 M5 -16 Q-1 -14 -2 -8" fill="none" strokeWidth="3" />
+          <rect x="-20" y="12" width="25" height="11" rx="5" transform="rotate(28 -8 17)" />
+        </>
+      )}
+    </g>
+  )
+}
+
+function CaneGlove() {
+  return (
+    <g {...pen} fill="white">
+      <rect x="-24" y="-16" width="11" height="26" rx="5" transform="rotate(-20 -18 -3)" />
+      <path d="M-16 -10 Q-10 -21 5 -17 Q22 -15 21 -2 L20 7 C20 16 12 17 9 12 C8 21 -2 20 -4 13 Q-14 17 -16 6 Z" />
+      <path d="M9 12L9 1 M-4 13L-4 1 M-15 4 Q-9 1 -10 -5" strokeWidth="3" fill="none" />
+    </g>
+  )
+}
+
+function PhoneGlove() {
+  return (
+    <g {...pen} fill="white" transform="rotate(-12)">
+      <rect x="-23" y="9" width="28" height="11" rx="5" transform="rotate(33 -9 14)" />
+      <path d="M-19 7 Q-34 -11 -20 -26 L20 -16 Q31 13 5 16 Q-7 19 -19 7" />
+      <rect x="-19" y="-60" width="43" height="70" rx="8" fill={red} />
+      <circle cx="-8" cy="-49" r="4" fill={ink} />
+      <path d="M-22 1 Q-33 -9 -26 -27 Q-22 -36 -15 -32 Q-9 -29 -13 -19 L-14 -10" />
+      {[-30, -18, -6].map((y) => (
+        <rect key={y} x="11" y={y} width="19" height="13" rx="6" strokeWidth="3" />
+      ))}
+    </g>
+  )
+}
+
+function HoldWeight({ x, y, side }: { x: number; y: number; side: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${side * 9}) scale(${side} 1)`} {...pen} fill="white">
+      <rect x="-14" y="13" width="28" height="11" rx="5" />
+      <path d="M-15 13 Q-25 -5 -9 -13 L13 -11 Q25 -2 14 14Z" />
+      <Weight x={0} y={0} />
+      <path d="M-16 11 Q-22 4 -17 -7 C-18 -16 -11 -22 -5 -16 Q2 -24 8 -16 C16 -21 21 -13 19 -4 L18 3 Q16 17 3 17 Q-10 18 -16 11Z" />
+      <path d="M-5 -16L-5 -7 M8 -16L8 -7" fill="none" strokeWidth="3" />
+      <path d="M-17 9 Q-25 5 -19 -6 Q-13 -14 -4 -8 Q2 -2 -7 3 L-9 6" />
+    </g>
+  )
+}
+export function Weight({ x, y, r = 0 }: { x: number; y: number; r?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${r})`} {...pen}>
+      <rect x="-65" y="-6" width="130" height="12" rx="3" fill="#aaa4b5" />
+      {[-1, 1].map((i) => (
+        <g key={i} transform={`scale(${i} 1)`}>
+          <rect x="30" y="-36" width="21" height="72" rx="6" fill="#484553" />
+          <rect x="51" y="-27" width="11" height="54" rx="4" fill="#706977" />
+          <path d="M36 -26V-11" stroke="#ada3b0" strokeWidth="3" />
+        </g>
+      ))}
+    </g>
+  )
+}
+export function Mascot({
+  t,
+  age = 0,
+  talk = false,
+  pose = 'wait',
+  fear = 0,
+  walk = 0,
+  look = 1,
+}: {
+  t: number
+  age?: number
+  talk?: boolean
+  pose?: string
+  fear?: number
+  walk?: number
+  look?: number
+}) {
+  const lift = pose === 'lift',
+    ask = pose === 'ask',
+    thumb = pose === 'thumb',
+    phone = pose === 'phone'
+  const bob = 3 * wave(t * 0.8) + Math.abs(walk) * -9,
+    handY = lift ? 12 + 62 * wave(t - 0.05) : 0
+  const lean = age * 7 + (ask ? -4 : 0) + 2 * wave(t * 0.75)
+  const smile = ask || thumb || phone || lift
+  const lx = lift ? -109 : -85,
+    ly = lift ? handY : 58 + bob,
+    rx = lift ? 110 : phone ? 103 : age > 0.6 ? 98 : ask ? 92 : thumb ? 107 : 88
+  const ry = lift
+    ? handY
+    : phone
+      ? -12 + bob
+      : age > 0.6
+        ? 41
+        : ask
+          ? -25 + 6 * wave(t * 1.5)
+          : thumb
+            ? -22 + bob
+            : 62 + bob
+  const armL = lift
+    ? `M-55 12 Q-106 ${Math.max(52, ly + 54)} ${lx} ${ly + 13}`
+    : `M-52 13 C-81 8 -101 13 ${lx} ${ly}`
+  const armR = lift
+    ? `M55 12 Q106 ${Math.max(52, ry + 54)} ${rx} ${ry + 13}`
+    : ask
+      ? `M54 12 Q65 24 ${rx - 14} ${ry + 11}`
+      : thumb || phone
+        ? `M54 12 Q85 34 ${rx - 7} ${ry + 11}`
+        : age > 0.6
+          ? 'M54 12 Q75 31 94 40'
+          : `M54 12 C92 10 99 20 ${rx} ${ry}`
+  const blink = t % 2.7 > 2.54 && t % 2.7 < 2.68
+  const open = talk ? 5 + 8 * Math.abs(wave(3.85 * t)) : 0
+  return (
+    <g {...pen}>
+      <path
+        d={`M-26 56 Q-32 91 ${-45 + walk * 40} ${122 - Math.max(walk, 0) * 20} M27 53 Q35 88 ${40 - walk * 40} ${122 + Math.min(walk, 0) * 20}`}
+        strokeWidth="18"
+        fill="none"
+      />
+      <Foot x={-48 + walk * 40} y={132 - Math.max(walk, 0) * 22} angle={walk * 26} />
+      <Foot x={43 - walk * 40} y={132 + Math.min(walk, 0) * 22} angle={-walk * 26} />
+      <path d={armL + armR} strokeWidth="15" fill="none" />
+      {age > 0.6 && (
+        <g>
+          <path d="M81 48q7 -19 24 -4l-4 108" strokeWidth="13" fill="none" />
+          <path d="M81 48q7 -19 24 -4l-4 108" strokeWidth="6" stroke="#b96835" fill="none" />
+        </g>
+      )}
+      <g transform={`translate(0 ${bob}) rotate(${lean} 0 45)`} stroke="none">
+        <path fill="#100f12" d="M-68 71 V4H-34V-35H12V-82H69V71Z" />
+        <path fill={red} d="M-57 -94H1V-47H-57Z" />
+        <g transform={`translate(${look * 9} 0)`}>
+          {[0, 1].map((i) => (
+            <g key={i} transform={`translate(${6 + i * 26} -2)`}>
+              <ellipse rx={8 + fear * 2} ry={blink ? 1 : 21 + fear * 4 - age * 10} fill="white" />
+              {fear > 0.3 && <ellipse rx="2.8" ry="6" fill={ink} />}
+              {age > 0.1 && <path stroke="white" strokeWidth={6 * age} d="M-9 -19L9 -15" />}
+            </g>
+          ))}
+          {age > 0 && (
+            <g transform={`translate(16 31) scale(${age})`}>
+              <path
+                d="M-48 -12Q-34 5 -22 -1 Q1 -7 20 1 Q32 6 43 -12Q53 10 41 27Q48 39 32 48Q34 65 15 66Q12 83 -5 87Q-6 75 -19 72Q-42 64 -37 49Q-55 43 -47 27Q-58 12 -48 -12"
+                fill="#fffdf3"
+                stroke={ink}
+                strokeWidth="3"
+              />
+              <path
+                d="M-31 30q-4 16 10 17m10 5q-5 12 4 16m25 -33q4 8 -3 13"
+                fill="none"
+                stroke="#d3c5be"
+                strokeWidth="3"
+              />
+            </g>
+          )}
+          {talk || fear > 0.2 ? (
+            <g>
+              <ellipse
+                cx="19"
+                cy="35"
+                rx={talk ? 15 : 10}
+                ry={talk ? open : 14}
+                fill="#521a23"
+                stroke={age > 0.5 ? ink : 'white'}
+                strokeWidth="2.7"
+              />
+              <ellipse cx="19" cy={35 + (talk ? open : 14) * 0.48} rx="7" ry="3" fill="#fc7661" />
+            </g>
+          ) : (
+            <path
+              d={smile ? 'M-5 30Q13 53 42 26' : age > 0.5 ? 'M3 40Q17 31 32 40' : 'M8 34L31 34'}
+              stroke={age > 0.5 ? ink : 'white'}
+              strokeWidth="4.5"
+              fill="none"
+            />
+          )}
+          {age > 0.4 && (
+            <path
+              fill="white"
+              stroke={ink}
+              strokeWidth="2"
+              d="M17 21Q2 10 -3 19Q-9 27 -17 24Q-5 40 17 27Q38 38 48 23Q41 25 36 18Q27 10 17 21"
+            />
+          )}
+        </g>
+      </g>
+      {lift ? (
+        <>
+          <HoldWeight x={lx} y={ly} side={-1} />
+          <HoldWeight x={rx} y={ry} side={1} />
+        </>
+      ) : (
+        <>
+          <RestingGlove x={lx} y={ly} />
+          {ask || thumb || phone || age > 0.6 ? (
+            <g transform={`translate(${rx} ${ry})`}>
+              {phone ? (
+                <PhoneGlove />
+              ) : age > 0.6 ? (
+                <CaneGlove />
+              ) : (
+                <g transform={ask ? 'rotate(-12) scale(.9)' : undefined}>
+                  <Gesture ask={ask} />
+                </g>
+              )}
+            </g>
+          ) : (
+            <RestingGlove x={rx} y={ry} mirror />
+          )}
+        </>
+      )}
+    </g>
+  )
+}
+const skin = '#d67a4f',
+  shade = '#af503b',
+  hair = '#29202a'
+export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
+  const nod = 3 * wave(0.67 * t),
+    swipe = wave(t * 1.3),
+    mouth = 4 + 7 * Math.abs(wave(t * 3.6))
+  return (
+    <g {...pen}>
+      {/* Bench and bar */}
+      <g fill="#827986">
+        <path d="M-102 246H127L144 258H-120Z" />
+        <path d="M-80 245V-81H-61V245M73 245V-81H92V245" />
+        <path d="M-156 -60H165V-49H-156Z" fill="#d9d2cb" />
+        {[-1, 1].map((i) => (
+          <g key={i} transform={`scale(${i} 1)`}>
+            <rect x="97" y="-112" width="28" height="115" rx="8" fill="#393445" />
+            <rect x="125" y="-101" width="18" height="91" rx="5" fill="#5e5668" />
+            <path d="M105 -99v30m27 -20v18" stroke="#918a9c" strokeWidth="3" />
+            <path d="M85 -33V111" stroke={ink} strokeDasharray="2 14" strokeWidth="5" />
+          </g>
+        ))}
+        <path d="M-15 137V249H14V137" />
+        <rect x="-89" y="107" width="181" height="38" rx="14" fill={red} />
+        <path d="M-85 134H88" />
+      </g>
+      {/* legs and trainers */}
+      {[-1, 1].map((i) => (
+        <g key={i} transform={`scale(${i} 1)`}>
+          <path fill={skin} d="M13 109L54 73Q99 67 103 98L82 223H44L47 131Z" />
+          <path d="M44 185l47-3 -8 54H41Z" fill="white" />
+          <path d="M48 195l37-2m-37 9l36-2" stroke={red} strokeWidth="3" />
+          <path
+            d="M43 222Q62 230 81 218Q92 233 119 238Q137 241 133 261H40Q34 241 43 222"
+            fill="#373040"
+          />
+          <path d="M38 251H133V263H38Z" fill={milk} />
+          <path d="M91 230l-7 5m16 -1l-7 6" stroke="white" strokeWidth="3" />
+        </g>
+      ))}
+      <path d="M-69 41Q-102 52 -110 85L-43 125L-5 114L39 127L104 74L62 35Z" fill="#373243" />
+      <path d="M-102 76l63 37M41 114L96 69" fill="none" stroke="#756780" strokeWidth="5" />
+      <g transform={`translate(0 ${nod})`}>
+        <path
+          fill={skin}
+          d="M-30 -115L-28 -80Q-100 -73 -98 -12L-55 36L61 27L95 -26Q94 -72 39 -78L39 -116Z"
+        />
+        <path d="M-28 -94L39 -95L39 -74 Q18 -50 -26 -65" fill={shade} stroke="none" />
+        <path
+          d="M-41 -75Q-20 2 39 -75L61 -70Q41 -23 78 -11L66 69Q5 87 -67 66L-74 -14Q-43 -25 -61 -69Z"
+          fill={gold}
+        />
+        <path d="M-60 43Q-19 85 59 40L65 65Q6 85 -61 64" fill="#ef8a25" stroke="none" />
+        <path
+          d="M-53 -33 Q-64 -68 -90 -52 Q-118 -43 -111 -16 Q-136 19 -104 41L-59 38L-46 6L-65 -7"
+          fill={skin}
+        />
+        <path d="M-103 -13Q-78 -29 -65 -7" fill="none" />
+        <g transform={`translate(-6 ${nod * 0.7}) rotate(${talk ? -5 : 7})`}>
+          <path
+            d="M-66 -151Q-59 -205 18 -184L51 -156L44 -100Q40 -68 -11 -70Q-51 -64 -53 -94Z"
+            fill={skin}
+          />
+          <path
+            d="M-61 -150Q-98 -153 -86 -184Q-83 -162 -64 -180Q-48 -211 -20 -198 Q22 -230 47 -196Q80 -202 67 -170Q86 -154 52 -119L43 -125L32 -154Q-7 -141 -48 -158Z"
+            fill={hair}
+          />
+          <path
+            d="M-61 -179Q-47 -197 -29 -188M-15 -195Q18 -213 36 -192"
+            fill="none"
+            stroke="#59404a"
+            strokeWidth="6"
+          />
+          <path d="M41 -119Q58 -144 67 -122Q74 -103 47 -101" fill={skin} />
+          <circle cx="58" cy="-103" r="5" fill={gold} />
+          <path d="M-52 -134H-25 M-8 -137L18 -140" fill="none" strokeWidth="8" />
+          {[-39, 4].map((x) => (
+            <g key={x}>
+              <path
+                d={`M${x - 11} -126 h23 q-2 18 -13 16 q-11 0 -10 -16`}
+                fill="white"
+                strokeWidth="2.5"
+              />
+              <ellipse cx={x - 4} cy="-120" rx="4" ry="6" />
+            </g>
+          ))}
+          <path d="M-19 -122l-11 13q-1 6 11 5" fill={shade} strokeWidth="3" />
+          {talk ? (
+            <ellipse cx="-12" cy="-88" rx="12" ry={mouth} fill="#521d2b" strokeWidth="3" />
+          ) : (
+            <path d="M-19 -86q14 3 24 -6" fill="none" strokeWidth="3" />
+          )}
+          <path
+            d="M-19 -103Q-29 -109 -43 -94Q-35 -87 -18 -96Q-7 -86 10 -96Q-6 -109 -19 -103"
+            fill={hair}
+            strokeWidth="2"
+          />
+        </g>
+        <g transform={`translate(0 ${swipe * 3})`}>
+          <path
+            d="M-110 8 Q-98 -8 -67 -3 L-45 -28 Q-23 -38 -29 7 Q-31 43 -92 45 Q-119 39 -110 8"
+            fill={skin}
+          />
+          <g transform="translate(-37 -20) rotate(-13)">
+            <rect x="-24" y="-43" width="50" height="86" rx="9" fill="#332b3c" />
+            <rect x="-19" y="-38" width="20" height="21" rx="6" fill="#71647a" strokeWidth="2" />
+            <circle cx="-13" cy="-32" r="3" />
+            <circle cx="-5" cy="-24" r="3" />
+            <path d={star} fill={gold} transform="translate(0 7) scale(.36)" stroke="none" />
+          </g>
+          {[0, 1, 2].map((i) => (
+            <rect
+              key={i}
+              x={-72 + i * 3}
+              y={-23 + i * 12}
+              width="27"
+              height="14"
+              rx="7"
+              fill={skin}
+              strokeWidth="3"
+            />
+          ))}
+          <path
+            d={`M65 -62Q106 -61 105 -23 Q130 31 84 44 Q48 59 6 23 Q-27 27 -29 3 L-25 -8 Q-30 ${-46 + swipe * 11} -16 ${-43 + swipe * 11} Q-7 ${-46 + swipe * 11} 1 -13 Q7 -24 17 -6 L55 5Q50 -16 61 -30`}
+            fill={skin}
+          />
+          <path d="M58 6q22 -16 39 -7M65 -25q19 -12 33 -2M-25 -8l10 10" fill="none" strokeWidth="3" />
+        </g>
+      </g>
+    </g>
+  )
+}
