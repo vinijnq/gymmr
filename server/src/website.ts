@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { z } from "zod";
+import { previews, withPreview } from "./preview";
 import { Quota } from "./quota";
 import type { Store } from "./store";
 
@@ -36,6 +37,7 @@ export function website(store: Store) {
         <main>${Bun.markdown.html(source)}<hr><small>Versão digital ${version.slice(0,12)}</small></main></html>`);
     });
   }
+  site.route("/", previews(store.previews));
   const submissions = new Quota(1000);
   for (const [path, page] of [
     ["/", "index"],
@@ -46,12 +48,15 @@ export function website(store: Store) {
     site.get(
       path,
       compress(),
-      (c) =>
+      async (c) => {
+        const shared = path === "/academias" && c.req.query("previa");
+        if (shared) return c.html(withPreview(await Bun.file("dist/academias.html").text(), store.previews, shared), 200, { "Cache-Control": "no-store" });
         // Links with the name of a gym used to open the first page.
-        path === "/" && c.req.query("academia") !== undefined ? c.redirect("/academias" + new URL(c.req.url).search, 302) :
-        new Response(Bun.file(`dist/${page}.html`), {
+        if (path === "/" && c.req.query("academia") !== undefined) return c.redirect("/academias" + new URL(c.req.url).search, 302);
+        return new Response(Bun.file(`dist/${page}.html`), {
           headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
-        }),
+        });
+      },
     );
   }
   // The page for students is the first one now.

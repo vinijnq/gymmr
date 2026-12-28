@@ -1,26 +1,31 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { landscape, pose, sceneOf, scenes, type Actor, type Scene as Place, type SceneName } from "../landscape";
 import { Pixels, type Picture } from "../Pixels";
-import { inkOn, type Gym } from "../theme";
+import { type Gym, initials, inkOn, palette, plate } from "../theme";
 import { exercises } from "./plan";
 
-/** The gym whose name and color the app has on, or none for the app as it is. */
+/** The gym that the app belongs to, or none for the app as it is. `Phone` puts the colors of the gym on everything in it. */
 export const Brand = createContext<Gym | null>(null);
 const hex = (color: number) => "#" + color.toString(16).padStart(6, "0");
 
-/** The colors a screen borrows from its scene. With a brand, every scene is painted in the color of the gym. */
+/** The pictures of the gym in the place of each scene. */
+const views: Record<SceneName, string> = { sunset: "low", dusk: "hero", night: "sala", valley: "sala", beach: "hero" };
+type View = Place & { view?: string };
+/** The colors a screen borrows from its scene, or nothing with a brand, for it has the same ones everywhere. */
 export function useLook(name: SceneName) {
   const gym = useContext(Brand);
+  const [color, light, cover] = [gym?.color, gym?.light, gym?.cover];
   return useMemo(() => {
-    // The sun keeps clear of the name of the gym.
-    const place: Place = gym ? { ...sceneOf(gym.color), sunX: 0.62 } : scenes[name];
-    const accent = gym?.color ?? hex(place.accent);
-    const front = hex(place.front);
-    // Some colors are too dark for words on the ground of the scene.
-    const words = gym ? `color-mix(in oklab, ${gym.color} 55%, #fff)` : accent;
-    const style = { "--ground": front, "--app-accent": accent, "--app-words": words, "--app-on": gym ? inkOn(gym.color) : "#080808" } as CSSProperties;
-    return { place, style };
-  }, [gym, name]);
+    if (color) {
+      // The sun keeps clear of the name of the gym. The ground stays dark with the light look, or nobody could tell who is on it.
+      const place: View = { ...sceneOf(color, palette({ color, light: false }).ground), sunX: 0.62, view: views[name] };
+      return { place, style: undefined, painted: cover === "ilustracao" };
+    }
+    const place: View = scenes[name];
+    const accent = hex(place.accent);
+    const style = { "--ground": hex(place.front), "--app-accent": accent, "--app-words": accent, "--app-on": "#080808" } as CSSProperties;
+    return { place, style, painted: true };
+  }, [color, light, cover, name]);
 }
 
 /** The line drawings of Icons.kt, on a grid of 24. */
@@ -52,7 +57,12 @@ export const Round = ({ icon, label, className, ...rest }: Press & { icon: keyof
 /** Steps going up, and the sun they go up to. */
 export function Wordmark() {
   const gym = useContext(Brand);
-  if (gym) return gym.logo ? <img className="own" src={gym.logo} alt="" /> : <b className="wordmark">{gym.name.trim() || "Sua academia"}</b>;
+  if (gym) {
+    const name = gym.name.trim() || "Sua academia";
+    // The landscape keeps its dark sky with the light look too.
+    if (gym.logo) return <Logo behind={gym.cover === "cor" ? gym.color : palette({ ...gym, light: gym.light && gym.cover !== "ilustracao" }).ground} />;
+    return <b className={join("wordmark", name.length > 16 && "long")}>{name}</b>;
+  }
   return (
     <b className="wordmark">
       <svg viewBox="0 0 28 28" aria-hidden="true">
@@ -64,13 +74,69 @@ export function Wordmark() {
   );
 }
 
+/** The logo of the gym, with something behind it where it would get lost. */
+export function Logo({ behind }: { behind: string }) {
+  const logo = useContext(Brand)?.logo;
+  if (!logo) return null;
+  const needed = plate(logo, behind);
+  const back = needed === behind ? "" : needed;
+  return (
+    <span className={join("own", back && "plated")} style={{ background: back || undefined }}>
+      <img src={logo.src} alt="" draggable="false" />
+    </span>
+  );
+}
+
+/** What stands for the app among the others on the phone. */
+export function AppIcon() {
+  const gym = useContext(Brand)!;
+  const { color } = gym;
+  // Nobody could read a wide one that small, so the letters of the gym take its place.
+  const logo = gym.logo && gym.logo.ratio < 2.2 ? gym.logo : null;
+  // White under a logo in colors, and the color of the gym under one in black or white.
+  const plain = logo && !logo.color && !logo.edge;
+  const ground = logo?.edge || (logo && !plain ? "#ffffff" : color);
+  const back = logo ? plate(logo, ground) || ground : color;
+  return (
+    <span className="app-icon" style={{ background: back, color: inkOn(back) }}>
+      {logo ? <img src={logo.src} alt="" draggable="false" /> : <b>{initials(gym.name)}</b>}
+    </span>
+  );
+}
+
+type SceneOf = { place: View; actor: Actor; sun: number; across?: number; still?: boolean; at?: number; ceiling?: number };
+/** What is at the top of a screen: the landscape of the app, or what the gym chose to have there. */
+export function Scene(props: SceneOf) {
+  const gym = useContext(Brand);
+  if (!gym || gym.cover === "ilustracao") return <Landscape {...props} />;
+  if (gym.cover === "cor")
+    return (
+      <span className="cover flat" aria-hidden="true">
+        <b>{initials(gym.name)}</b>
+      </span>
+    );
+  const view = props.place.view ?? "sala";
+  return (
+    <span className="cover" aria-hidden="true">
+      {gym.cover === "foto" && gym.photo ? (
+        <img src={gym.photo} alt="" draggable="false" />
+      ) : (
+        <span className={"scenery of-" + view}>
+          <img src={`/assets/${view}.webp`} alt="" draggable="false" />
+          <i style={{ maskImage: `url(/assets/${view}-tint.webp)` }} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * The landscape of the app, which is drawn and not a picture.
  * @param sun how high it stands. It goes there little by little.
  * @param across how many squares wide.
  * @param ceiling what it stays under, in the units of the screen.
  */
-export function Scene({ place, actor, sun, across = 205, still, at = 0.73, ceiling = 0 }: { place: Place; actor: Actor; sun: number; across?: number; still?: boolean; at?: number; ceiling?: number }) {
+function Landscape({ place, actor, sun, across = 205, still, at = 0.73, ceiling = 0 }: SceneOf) {
   const goal = useRef(sun);
   const now = useRef(sun);
   goal.current = sun;
@@ -93,11 +159,15 @@ const rooms: Record<string, string> = {
   rack: "dusk", leg_curl: "dusk", leg_extension: "dusk", leg_press: "dusk", exercise_bike: "dusk",
   pull_up_bar: "night", lat_pulldown: "night", rower: "night", barbell: "night", elliptical: "night",
 };
-export const Thing = ({ model }: { model: string }) => (
-  <span className={join("thing", rooms[model])}>
-    <img src={`/assets/eq-${model}.webp`} alt="" width="220" height="220" loading="lazy" draggable="false" />
-  </span>
-);
+export function Thing({ model }: { model: string }) {
+  const branded = !!useContext(Brand);
+  return (
+    <span className={join("thing", !branded && rooms[model])}>
+      <img src={`/assets/eq-${model}.webp`} alt="" width="220" height="220" loading="lazy" draggable="false" />
+      {branded && <i style={{ maskImage: `url(/assets/eq-${model}-tint.webp)` }} />}
+    </span>
+  );
+}
 export const Thumb = ({ id }: { id: string }) => <Thing model={exercises[id]!.picture} />;
 
 export function Bar({ share, parts = 1 }: { share: number; parts?: number }) {

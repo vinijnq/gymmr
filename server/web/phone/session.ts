@@ -107,7 +107,7 @@ export function fewer(session: Session): Session {
 
 function replace(session: Session, block: Block, other: { id: string; kg: number }) {
   const sets = Math.max(1, block.sets - block.done.length);
-  const next: Block = { ...block, ...other, key: `${other.id}+${session.past.length}`, sets, light: other.kg, why: "", swap: undefined, done: [] };
+  const next: Block = { ...block, ...other, key: `${other.id}+${session.past.length}`, sets, light: other.kg, why: "", swap: undefined, before: undefined, done: [] };
   return {
     blocks: session.blocks.flatMap((one) => (one.key === block.key ? [...closed(one), next] : [one])),
     words: `${name(block)} → ${name(other)}, ${sets} × ${block.reps} com ${kilos(other.kg)}`,

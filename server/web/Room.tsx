@@ -1,33 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Footer } from "./App";
 import { equipment, type EquipmentId, gain, groups, survey, total } from "./equipment";
 import { Price } from "./Price";
 import { Stage } from "./Stage";
+import { useGym } from "./theme";
 
-const KEY = "gymmr.site.sala";
 const START: EquipmentId[] = ["Dumbbells", "Bench", "Barbell", "SquatRack"];
-const every = equipment.map(({ id }) => id);
 
 export function Room({ header, ask }: { header: ReactNode; ask: () => void }) {
-  const [room, setRoom] = useState<EquipmentId[]>(START);
+  const { gym, change: changeGym } = useGym();
+  const room = gym.room ?? START;
   const [pointed, setPointed] = useState<EquipmentId>();
   const { found, next } = survey(room);
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
-      if (Array.isArray(saved)) setRoom(every.filter((id) => saved.includes(id)));
-    } catch {
-      /* The room also works without browser storage. */
-    }
-  }, []);
-  function change(room: EquipmentId[]) {
-    setRoom(room);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(room));
-    } catch {
-      /* Storage may be unavailable. */
-    }
-  }
+  const change = (room: EquipmentId[]) => changeGym({ room });
   const toggle = (id: EquipmentId) => change(room.includes(id) ? room.filter((one) => one !== id) : [...room, id]);
   return (
     <>

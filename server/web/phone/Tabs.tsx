@@ -1,9 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SceneName } from "../landscape";
 import { FoodTab } from "./Food";
 import { Growth, ProgressScreen } from "./Growth";
-import { Body, Button, Chip, Scene, Thumb, useLook, Wordmark } from "./parts";
-import { best, days, exercises, kilos, legDay, TODAY, WEEK, weeks, type Workout } from "./plan";
+import { Body, Brand, Button, Chip, Scene, Thing, Thumb, useLook, Wordmark } from "./parts";
+import { days, exercises, kilos, lastOf, TODAY, WEEK, weeksIn, type Workout } from "./plan";
 import { doneSets, start, totalSets, type Block, type Session } from "./session";
 import { WorkoutScreen } from "./Workout";
 
@@ -12,10 +12,20 @@ const tabs: Tab[] = ["Hoje", "Treino", "Dieta"];
 
 /**
  * The app from its first screen: the day, the month, the food and the workout itself.
+ * @param day whose workout it has, in the week it is on.
  * @param tab where it starts.
  * @param going whether the workout is already going on.
  */
-export function AppScreens({ workout = legDay, tab: from = "Hoje", going = false, hint }: { workout?: Workout; tab?: Tab; going?: boolean; hint?: "feel" | "heavy" | "talk" }) {
+type Start = { day?: number; tab?: Tab; going?: boolean; hint?: "feel" | "heavy" | "talk" };
+export function AppScreens(props: Start) {
+  const room = useContext(Brand)?.room ?? null;
+  // A gym with other equipment has other workouts, and the one going on is not one of them.
+  return <Screens key={room?.join()} {...props} />;
+}
+
+function Screens({ day = TODAY, tab: from = "Hoje", going = false, hint }: Start) {
+  const room = useContext(Brand)?.room ?? null;
+  const workout = useMemo(() => weeksIn(room)[WEEK.number - 1]!.workouts.find((one) => one.day === day)!, [room, day]);
   const [tab, setTab] = useState(from);
   const [session, setSession] = useState<Session | null>(() => (going ? start(workout) : null));
   const [training, setTraining] = useState(going);
@@ -70,9 +80,11 @@ function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
 /** What to train today, how much to load and why. See TodayTab.kt. */
 function TodayTab({ workout, going, saved, onTrain }: { workout: Workout; going: Session | null; saved: Session | null; onTrain: () => void }) {
   const { place } = useLook(workout.scene);
+  const gym = useContext(Brand);
+  const [coach, phrase] = [gym?.coach.trim(), gym?.phrase.trim()];
   const shown = going ?? saved;
   const sets = shown ? doneSets(shown) : 0;
-  const up = workout.items.map((item) => ({ item, by: item.kg - (best[item.id] ?? item.kg) })).sort((a, b) => b.by - a.by)[0]!;
+  const up = workout.items.map((item) => ({ item, by: item.kg - (lastOf(item) ?? item.kg) })).sort((a, b) => b.by - a.by)[0]!;
   const rows: (Workout["items"][number] & Partial<Block>)[] = shown?.blocks ?? workout.items;
   return (
     <Body>
@@ -84,6 +96,11 @@ function TodayTab({ workout, going, saved, onTrain }: { workout: Workout; going:
         </div>
       </div>
       <div className="column">
+        {(coach || phrase) && (
+          <p className="greets">
+            {coach && <b>{coach}:</b>} {phrase || "Bora treinar?"}
+          </p>
+        )}
         <h4 className="display">{workout.title}</h4>
         <p className="muted">
           {going ? `${sets} de ${totalSets(going)} séries feitas` : saved ? `Treino feito, ${sets} ${sets === 1 ? "série" : "séries"}.` : `Hoje, uns ${workout.minutes}\u00a0minutos`}
@@ -95,9 +112,9 @@ function TodayTab({ workout, going, saved, onTrain }: { workout: Workout; going:
         )}
         {!going && (
           <div className="raise">
-            {!saved && <b>+{kilos(up.by)}</b>}
+            {!saved && up.by > 0 && <b>+{kilos(up.by)}</b>}
             <p>
-              <strong>{saved ? WEEK.focus : `${exercises[up.item.id]!.name} vai pra ${kilos(up.item.kg)}`}</strong>
+              <strong>{saved ? WEEK.focus : `${exercises[up.item.id]!.name} ${up.by > 0 ? "vai pra" : "fica em"} ${kilos(up.item.kg)}`}</strong>
               <span>{saved ? workout.why : up.item.why}</span>
             </p>
           </div>
@@ -133,6 +150,8 @@ function TrainingTab({ today, done, onTrain, onGrowth }: { today: Workout; done:
   const [at, setAt] = useState(2);
   const [open, setOpen] = useState<number | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const room = useContext(Brand)?.room ?? null;
+  const weeks = useMemo(() => weeksIn(room), [room]);
   const week = weeks[at - 1]!;
   const now = at === WEEK.number;
   function toggle(day: number) {
@@ -188,10 +207,10 @@ function TrainingTab({ today, done, onTrain, onGrowth }: { today: Workout; done:
 }
 
 function Day({ label, workout, open, onClick, children }: { label: string; workout?: Workout; open: boolean; onClick: () => void; children: ReactNode }) {
-  const { place, style } = useLook(workout?.scene ?? "beach");
+  const { place, style, painted } = useLook(workout?.scene ?? "beach");
   const summary = (
     <>
-      <Scene place={place} actor={workout ? "athlete" : null} sun={0.6} across={75} still />
+      {painted ? <Scene place={place} actor={workout ? "athlete" : null} sun={0.6} across={75} still /> : <i className="day-of">{workout && <Thing model={exercises[workout.items[0]!.id]!.picture} />}</i>}
       <span>
         <small>{label}</small>
         <b>{workout?.title ?? "Descanso"}</b>

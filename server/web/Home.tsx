@@ -4,16 +4,18 @@ import { Identity } from "./Identity";
 import { ProgressScreen } from "./phone/Growth";
 import { Brand } from "./phone/parts";
 import { Phone } from "./phone/Phone";
-import { chestDay } from "./phone/plan";
+import { exercises, kilos, WEEK, weeksIn } from "./phone/plan";
 import { AppScreens } from "./phone/Tabs";
 import { Price } from "./Price";
+import { Studio } from "./Studio";
 import { useGym } from "./theme";
 
 export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
   const { gym } = useGym();
   const name = gym.name.trim();
+  const of = name || "da sua academia";
   return (
-    <>
+    <Brand value={gym}>
       <main>
         <section className="hero">
           <div className="place" aria-hidden="true">
@@ -31,39 +33,38 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
               <button className="button" onClick={ask}>
                 Quero o app
               </button>
-              <p>Teste a prévia e veja como ficam o nome e as cores da academia.</p>
+              <p>Teste a prévia e veja como fica o app com a marca da academia.</p>
             </div>
           </div>
           <figure>
-            <Phone label={`Prévia do app com o nome ${name || "da sua academia"}`} eager>
-              <Brand value={gym}>
-                <AppScreens workout={chestDay} />
-              </Brand>
+            <Phone label={`Prévia do app ${of}`} eager>
+              <AppScreens day={0} />
             </Phone>
           </figure>
         </section>
-        <Heavy />
+        <Studio />
+        <Heavy of={of} />
         <section className="month">
           <h2>O que o aluno acompanha no app</h2>
           <div>
             <article>
               <h3>Plano de treino</h3>
               <p>O plano mensal define cargas, séries e duração de cada treino de acordo com a rotina do aluno e os aparelhos da academia.</p>
-              <Phone label="O mês de treino no gymmr">
+              <Phone label={`O mês de treino no app ${of}`}>
                 <AppScreens tab="Treino" />
               </Phone>
             </article>
             <article>
               <h3>Diário alimentar</h3>
               <p>O aluno registra as refeições por texto, voz ou foto e pode corrigir as porções. A estimativa de calorias usa a tabela brasileira de alimentos.</p>
-              <Phone label="O diário de comida do gymmr">
+              <Phone label={`O diário de comida no app ${of}`}>
                 <AppScreens tab="Dieta" />
               </Phone>
             </article>
             <article>
               <h3>Histórico de cargas</h3>
               <p>O aluno compara as cargas de cada exercício e acompanha a evolução de força no resumo mensal.</p>
-              <Phone label="A evolução de cada exercício no gymmr">
+              <Phone label={`A evolução de cada exercício no app ${of}`}>
                 <ProgressScreen />
               </Phone>
             </article>
@@ -96,7 +97,7 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
           <div>
             <h2>Personalização para academias</h2>
             <ul>
-              <li>A versão com o nome, o logo e a cor da academia. O celular no topo da página é uma prévia dela.</li>
+              <li>A versão com o nome, o logo e a cor da academia. Os celulares desta página são uma prévia dela.</li>
               <li>Podemos discutir como os professores acompanhariam os treinos. Hoje, o painel é exclusivo da administração.</li>
             </ul>
           </div>
@@ -108,21 +109,23 @@ export function Home({ header, ask }: { header: ReactNode; ask: () => void }) {
         </section>
       </main>
       <Footer />
-    </>
+    </Brand>
   );
 }
 
-function Heavy() {
+function Heavy({ of }: { of: string }) {
+  const { gym } = useGym();
+  const first = weeksIn(gym.room)[WEEK.number - 1]!.workouts[0]!.items[0]!;
   return (
     <section className="heavy">
       <div className="words">
         <h2>Ajustes durante o treino</h2>
-        <p>Nesta demonstração, ao tocar em “Tá pesado”, a carga passa de 62 para 55 kg. O ajuste funciona sem internet e pode ser desfeito.</p>
+        <p>Nesta demonstração, ao tocar em “Tá pesado”, a carga do {exercises[first.id]!.name.toLowerCase()} passa de {kilos(first.kg)} para {kilos(first.light)}. O ajuste funciona sem internet e pode ser desfeito.</p>
         <p>Se o aluno relata dor, o app evita exercícios que forçam a região. Dor no peito, tontura ou falta de ar interrompem o treino.</p>
       </div>
       <figure>
-        <Phone label="Um treino de peito no gymmr">
-          <AppScreens workout={chestDay} going hint="heavy" />
+        <Phone label={`Um treino de peito no app ${of}`}>
+          <AppScreens day={0} going hint="heavy" />
         </Phone>
       </figure>
     </section>

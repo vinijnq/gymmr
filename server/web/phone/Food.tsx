@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Bar, Body, Chip, Icon, Round, Scene, Thinking, useLook } from "./parts";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Bar, Body, Brand, Chip, Icon, Round, Scene, Thinking, useLook } from "./parts";
 import { number } from "./plan";
 
 type Meal = { name: string; items: string; kcal: number; protein: number; carbs: number; fat: number };
@@ -24,7 +24,8 @@ const total = (meals: Meal[], of: "kcal" | "protein" | "carbs" | "fat") => meals
 
 /** What was eaten, and how to write more of it down. See FoodTab.kt. The answers here are ready, no AI writes them. */
 export function FoodTab() {
-  const { place } = useLook("valley");
+  const { place, painted } = useLook("valley");
+  const coach = useContext(Brand)?.coach.trim();
   const [section, setSection] = useState<(typeof sections)[number]>("Diário");
   const [today, setToday] = useState(true);
   const [added, setAdded] = useState<Meal[]>([]);
@@ -100,7 +101,7 @@ export function FoodTab() {
             <div className="column" role="log">
               {!lines.length && (
                 <>
-                  <h4 className="title">{onlyIdeas ? "Só ideias" : "Vamos conversar?"}</h4>
+                  <h4 className="title">{onlyIdeas ? "Só ideias" : coach ? `Oi, aqui é ${coach}` : "Vamos conversar?"}</h4>
                   <p className="muted">{onlyIdeas ? "Peça receitas ou estimativas sem registrar nada no diário." : "Peça uma receita ou descreva uma refeição para registrá-la no diário."}</p>
                   <div className="flow">
                     {ideas.map(([ask, answer]) => (
@@ -132,9 +133,11 @@ export function FoodTab() {
               <>
                 <div className="card summary">
                   <div className="energy">
-                    <div className="sky strip-of">
-                      <Scene place={place} actor={null} across={122} sun={Math.min(1, eaten / goals.kcal)} />
-                    </div>
+                    {painted && (
+                      <div className="sky strip-of">
+                        <Scene place={place} actor={null} across={122} sun={Math.min(1, eaten / goals.kcal)} />
+                      </div>
+                    )}
                     <b className="up">{left < 0 ? "Acima da meta" : left === 0 ? "Meta atingida" : "Calorias restantes"}</b>
                     <h4 className="display">{number(Math.abs(left) || eaten)} <span className="label">kcal</span></h4>
                   </div>

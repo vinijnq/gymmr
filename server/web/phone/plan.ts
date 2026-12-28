@@ -12,18 +12,24 @@ const pictures = {
   squat: "barbell", "db-goblet-squat": "dumbbells", "leg-press": "leg_press", "leg-curl": "leg_curl", "dumbbell-calf-raise": "dumbbells",
   "bench-press": "bench", "db-bench-press": "dumbbells", "incline-db-press": "dumbbells", "cable-fly": "crossover", "tricep-pushdown": "crossover",
   "lat-pulldown": "lat_pulldown", "barbell-row": "barbell", "barbell-curl": "barbell",
+  "incline-bench-press": "bench", "cable-chest-press": "crossover", "dumbbell-floor-press": "dumbbells", "db-fly": "dumbbells",
+  "skull-crusher": "barbell", "overhead-tricep-extension": "dumbbells", "leg-extension": "leg_extension", "db-lunge": "dumbbells",
+  "bulgarian-split-squat": "bench", "romanian-deadlift": "barbell", "dumbbell-romanian-deadlift": "dumbbells", "cable-pull-through": "crossover",
+  "barbell-calf-raise": "rack", "straight-arm-pulldown": "crossover", "bent-over-db-row": "dumbbells", "cable-bent-over-row": "crossover",
+  "bicep-curl": "dumbbells", "cable-curl": "crossover",
 };
 /** The ones of the catalog that the phones show, with a picture of what each is done on. */
 export const exercises: Record<string, Exercise> = Object.fromEntries(
   Object.entries(pictures).map(([id, picture]) => [id, { ...(catalog as unknown as Exercise[]).find((one) => one.id === id)!, picture }]),
 );
 
-export type Item = { id: string; sets: number; reps: number; kg: number; light: number; rest: number; why: string; essential?: false; swap?: { id: string; kg: number } };
+export type Item = { id: string; sets: number; reps: number; kg: number; light: number; rest: number; why: string; essential?: false; swap?: { id: string; kg: number }; before?: number };
 export type Workout = { day: number; title: string; why: string; minutes: number; scene: SceneName; items: Item[] };
 export type Week = { number: number; focus: string; note?: string; workouts: Workout[] };
 
-/** What the last time of each one was, for what went up. */
-export const best: Record<string, number> = { squat: 76, "leg-press": 160, "leg-curl": 40, "dumbbell-calf-raise": 22, "bench-press": 60, "incline-db-press": 22, "cable-fly": 12.5, "tricep-pushdown": 27.5 };
+/** What the last time of each one was, for what went up. The ones that stand in for another bring theirs along. */
+export const lastOf = (item: { id: string; before?: number }) => item.before ?? best[item.id];
+const best: Record<string, number> = { squat: 76, "leg-press": 160, "leg-curl": 40, "dumbbell-calf-raise": 22, "bench-press": 60, "incline-db-press": 22, "cable-fly": 12.5, "tricep-pushdown": 27.5 };
 
 const push = (kg: number, why: string): Item[] => [
   { id: "bench-press", sets: 4, reps: 8, kg, light: 55, rest: 120, why, swap: { id: "db-bench-press", kg: 24 } },
@@ -78,3 +84,55 @@ export const number = (value: number) => {
 export const kilos = (kg: number) => number(kg) + "\u00a0kg";
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 export const listed = (names: string[]) => (names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " e " + names.at(-1));
+
+/** What does the same work with other equipment, the closest one first, and how its load compares. */
+const standIns: Record<string, [id: string, share: number][]> = {
+  "bench-press": [["db-bench-press", 0.39], ["cable-chest-press", 0.4], ["dumbbell-floor-press", 0.36]],
+  "incline-db-press": [["incline-bench-press", 2.2], ["dumbbell-floor-press", 1], ["cable-chest-press", 1]],
+  "cable-fly": [["db-fly", 0.96]],
+  "tricep-pushdown": [["overhead-tricep-extension", 0.6], ["skull-crusher", 0.75]],
+  squat: [["db-goblet-squat", 0.35], ["leg-press", 2], ["leg-extension", 0.6]],
+  "leg-press": [["bulgarian-split-squat", 0.1], ["db-lunge", 0.1], ["leg-extension", 0.35]],
+  "leg-curl": [["romanian-deadlift", 1.4], ["dumbbell-romanian-deadlift", 0.5], ["cable-pull-through", 0.8]],
+  "dumbbell-calf-raise": [["barbell-calf-raise", 2.2]],
+  "lat-pulldown": [["bent-over-db-row", 0.36], ["straight-arm-pulldown", 0.5], ["barbell-row", 0.9]],
+  "barbell-row": [["bent-over-db-row", 0.4], ["cable-bent-over-row", 0.8], ["straight-arm-pulldown", 0.5]],
+  "barbell-curl": [["bicep-curl", 0.4], ["cable-curl", 0.8]],
+};
+const scaled = (id: string, kg: number, share: number) => {
+  const step = stepOf(id) === 1 ? 2 : stepOf(id);
+  return Math.max(step, Math.round((kg * share) / step) * step);
+};
+const fits = (id: string, room: readonly string[]) => exercises[id]!.needs.every((need) => room.includes(need));
+/** The same exercise where the room has what it takes, another one where it doesn't, or none. */
+export function standIn(id: string, room: readonly string[], taken: readonly string[] = []): [id: string, share: number] | undefined {
+  return [[id, 1] as [string, number], ...(standIns[id] ?? [])].find(([one]) => !taken.includes(one) && fits(one, room));
+}
+
+/** A workout with what a gym has, the way the app plans one. With too little for that, it stays as it was. */
+export function fitted(workout: Workout, room: readonly string[] | null): Workout {
+  if (!room || workout.items.every(({ id, swap }) => fits(id, room) && (!swap || fits(swap.id, room)))) return workout;
+  // Nobody loses a place to a stand-in.
+  const taken = workout.items.map(({ id }) => id).filter((id) => fits(id, room));
+  const items = workout.items.flatMap((item): Item[] => {
+    const swap = item.swap && fits(item.swap.id, room) ? item.swap : undefined;
+    if (fits(item.id, room)) return [{ ...item, swap }];
+    const [id, share] = standIn(item.id, room, taken) ?? [];
+    if (!id || !share) return [];
+    taken.push(id);
+    const kg = scaled(id, item.kg, share);
+    const light = Math.min(kg, scaled(id, item.light, share));
+    const up = item.kg > (best[item.id] ?? item.kg);
+    const before = up ? kg - Math.max(stepOf(id), kg > 100 ? 5 : 2) : kg;
+    const why = up ? `Com ${kilos(before)} ficou fácil. Hora de subir a carga.` : "Mantenha a carga até completar todas as séries.";
+    return [{ ...item, id, kg, light: light < kg ? light : Math.max(0, kg - stepOf(id)), before, why, swap: undefined }];
+  });
+  return items.length < 2 ? workout : { ...workout, items };
+}
+export function weeksIn(room: readonly string[] | null): Week[] {
+  return weeks.map((week) => {
+    const workouts = week.workouts.map((workout) => fitted(workout, room));
+    // The note is about an exercise that may be gone.
+    return { ...week, workouts, note: workouts.every((one, i) => one === week.workouts[i]) ? week.note : undefined };
+  });
+}

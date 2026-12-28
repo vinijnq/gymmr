@@ -54,3 +54,5 @@ jobs:
           test "$(curl -fsS localhost:8787/v1/exercises -H "Authorization: Bearer $token" | jq '.sprites | length')" -ge 100
           curl -fsS -o /dev/null localhost:8787/v1/exercises/squat.png -H "Authorization: Bearer $token"
           curl -fsS localhost:8787/v1/training -H "Authorization: Bearer $token" | jq -e '.months == []'
+          # Pictures are made again by Bun itself, which has to be able to in this image too.
+          curl -fsS -F 'look={"cor":"1f56b3"}' -F logo=@server/web/assets/eq-bench.webp localhost:8787/previa | jq -e .id

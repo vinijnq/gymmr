@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { appColors } from "../theme";
+import { Brand } from "./parts";
 
 /**
- * A phone with a screen that works. The screen is measured in the units of Android: 411 across, whatever its size here.
+ * A phone with a screen that works, in the colors of the gym around it, if there is one. The screen is measured in the units of Android: 411 across, whatever its size here.
  *
  * @param label what screen readers call it.
  * @param eager for the one on the first screen. The others are only put together once they are near.
  */
 export function Phone({ label, eager, children }: { label: string; eager?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const gym = useContext(Brand);
   const [near, setNear] = useState(!!eager);
   // What calls for a touch waits until there is somebody to see it.
   const [seen, setSeen] = useState(false);
@@ -27,7 +30,7 @@ export function Phone({ label, eager, children }: { label: string; eager?: boole
     <div ref={box} className="phone" role="group" aria-label={label} data-seen={seen} data-touched={touched} onPointerDown={() => setTouched(true)} onKeyDown={() => setTouched(true)}>
       <i className="keys" aria-hidden="true" />
       <div className="glass">
-        <div className="screen">
+        <div className={gym ? "screen branded" : "screen"} data-light={gym?.light} style={gym ? appColors(gym) : undefined}>
           {near && <div className="app">{children}</div>}
           <div className="status" aria-hidden="true">
             <span>18:32</span>
