@@ -1,0 +1,8 @@
+node_modules/
+out/
+audio/mix.wav
+audio/*.mp3
+__pycache__/
+screen/
+sprites/
+repdb/

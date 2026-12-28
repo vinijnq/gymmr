@@ -1,0 +1,24 @@
+{
+  "name": "gymmr-reels",
+  "version": "1.0.0",
+  "description": "Histórias de academia do Gymmr para o Instagram.",
+  "scripts": {
+    "studio": "remotion studio index.tsx",
+    "render": "remotion render index.tsx Espera --rspack --concurrency=2 --crf=16 --jpeg-quality=94",
+    "capa": "remotion still capa.tsx Capa --rspack"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
+    "@remotion/cli": "^4.0.552",
+    "@remotion/media": "^4.0.552",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.552",
+    "typescript": "^7.1.2"
+  }
+}
