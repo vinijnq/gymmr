@@ -8,6 +8,7 @@ import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.ServerDoor
 import com.gymmr.app.gym.Gym
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -29,14 +30,15 @@ class Kept(
     val making: Boolean = false,
 )
 
+/**
+ * One change that the coach makes to the plan.
+ *
+ * @param turn the same for everything that came out of one message, which is taken back together.
+ * @param active the workout going on, which only changes here.
+ * @param step what to do, in the shapes of `server/src/edit.ts`.
+ */
 @Serializable
-internal data class WorkoutMove(val id: String, val from: Int, val to: Int)
-
-@Serializable
-internal data class Change(
-    val month: String, val start: String, val moves: List<WorkoutMove>, val cardio: String, val scope: String,
-    val workout: String? = null, val active: String? = null,
-)
+internal data class Edit(val month: String, val turn: String, val step: JsonObject, val active: String? = null)
 
 /** How far a month being made is. @param exercises the ids of what is in a week that was just finished. */
 @Serializable
@@ -49,8 +51,8 @@ class TrainingServer(internal val backend: Backend) {
     suspend fun read(): Kept = backend.decode(Kept.serializer(), backend.text(backend.request("/v1/training")))
     suspend fun tell(athlete: Athlete) = backend.tell(athlete)
     suspend fun send(logs: List<Log>) = backend.text(backend.request("/v1/training/logs") { post(backend.json(Logs.serializer(), Logs(logs))) })
-    internal suspend fun change(change: Change): Month = backend.decode(
-        Month.serializer(), backend.text(backend.request("/v1/training/week") { post(backend.json(Change.serializer(), change)) }),
+    internal suspend fun edit(edit: Edit): Month = backend.decode(
+        Month.serializer(), backend.text(backend.request("/v1/training/edit") { post(backend.json(Edit.serializer(), edit)) }),
     )
     suspend fun erase() = backend.text(backend.request("/v1/training") { delete() })
 

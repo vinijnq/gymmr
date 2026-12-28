@@ -121,15 +121,15 @@ class Trainer(
     }
 
     /** Send the latest limits and offline logs first. An ordinary sync must never undo a chat edit. */
-    internal suspend fun change(change: Change): Month = line.withLock {
+    internal suspend fun edit(edit: Edit): Month = line.withLock {
         val server = server ?: throw OldServer()
-        fun ready() = store.book.agreed && !store.erasing && making == null && store.going.session?.workout == change.active
+        fun ready() = store.book.agreed && !store.erasing && making == null && store.going.session?.workout == edit.active
         if (!ready()) throw Refused("stale_week")
         tell(server)
         store.book.unsent.chunked(MOST_LOGS).forEach { server.send(it) }
         if (!ready()) throw Refused("stale_week")
         val month = try {
-            server.change(change)
+            server.edit(edit)
         } catch (e: Refused) {
             if (e.why == "stale_week") scope.launch { sync() }
             throw e
@@ -141,7 +141,7 @@ class Trainer(
             scope.launch { sync() }
             throw e
         }
-        if (!ready() || month.id != change.month) throw Refused("stale_week")
+        if (!ready() || month.id != edit.month) throw Refused("stale_week")
         store.book = store.book.copy(months = store.book.months.map { if (it.id == month.id) month else it })
         month
     }

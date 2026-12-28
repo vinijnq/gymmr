@@ -6,6 +6,7 @@ import { exercise } from "./catalog";
 import type { Coach } from "./coach";
 import { addDays, Athlete, localTime, Log } from "./data";
 import { live } from "./job";
+import { Edit } from "./edit";
 import type { Quota } from "./quota";
 import { Change } from "./rearrange";
 import type { Store } from "./store";
@@ -49,6 +50,20 @@ export function training(store: Store, coach: Coach, plans: Quota, others: { cha
     return c.json({ ok: true });
   });
 
+  /** One change to the plan. What cannot be done comes back in words for the AI on the phone. */
+  app.post("/edit", async (c) => {
+    const change = Edit.safeParse(await c.req.json().catch(() => null));
+    if (!change.success) {
+      // Mostly a number that makes no sense, which the AI can put right once it knows which.
+      const wrong = change.error.issues.slice(0, 5).map((issue) => `${issue.path.slice(1).join(".")}: ${issue.message}`);
+      return c.json({ error: "refused", message: `Tem valor que não serve. ${wrong.join("; ")}` }, 409);
+    }
+    const result = coach.edit(c.var.person, change.data);
+    if (typeof result === "string") return c.json({ error: result }, 409);
+    return "error" in result ? c.json(result, 409) : c.json(result);
+  });
+
+  /** The same for phones from before `/edit`. */
   app.post("/week", async (c) => {
     const change = Change.safeParse(await c.req.json().catch(() => null));
     if (!change.success) return c.json({ error: "bad_request" }, 400);

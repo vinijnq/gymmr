@@ -189,7 +189,11 @@ internal fun ChatLines(lines: List<Line>, saying: String?, thinking: Boolean, mo
             lines.forEachIndexed { index, line ->
                 key(index) {
                     when (line.speaker) {
-                        Speaker.Coach -> Said(line.text, latest = index == lines.lastIndex && saying == null)
+                        Speaker.Coach -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val latest = index == lines.lastIndex && saying == null
+                            Said(line.text, latest)
+                            if (line.workout.isNotEmpty()) Planned(line.workout, latest)
+                        }
                         Speaker.Athlete -> Mine(line)
                         Speaker.Care -> CareCard(line.text)
                     }
@@ -220,6 +224,14 @@ private fun Said(text: String, latest: Boolean, live: Boolean = false) {
         Modifier.padding(end = 24.dp).semantics { if (latest && shown >= text.length) liveRegion = LiveRegionMode.Polite },
         CoachStyle.copy(color = if (latest) Colors.White else Colors.Gray),
     )
+}
+
+/** The workout as it is by now, under what the coach has to say about it. */
+@Composable
+private fun Planned(workout: List<String>, latest: Boolean) {
+    Column(Modifier.padding(end = 24.dp), Arrangement.spacedBy(6.dp)) {
+        workout.forEach { Text(it, style = Type.Small.copy(color = if (latest) Colors.White else Colors.Gray)) }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

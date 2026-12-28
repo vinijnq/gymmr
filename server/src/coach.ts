@@ -2,6 +2,7 @@ import type { Who } from "./accounts";
 import { type Ai, AiError, nameOf, troubleOf } from "./ai";
 import { addDays, daysBetween, equipmentOf, localTime, type Log, type Month, mondayOf, needsDoctor, NOTICE, weekday } from "./data";
 import { off } from "./health";
+import { type Edit, edit, type Refusal } from "./edit";
 import { Job } from "./job";
 import { evolution, muscleWeek } from "./numbers";
 import { adjustWeek, type Draft, type Facts, firstMonday, makeMonth, noDraft, type Progress, reviewMonth, WEEKS } from "./planner";
@@ -58,14 +59,36 @@ export class Coach {
     };
   }
 
-  /** Synchronous with respect to logging, erasure and the Sunday job. */
-  change(person: string, change: Change): Month | string {
+  /** Why nothing about the plan may change right now, or what there is to change it by. */
+  private editing(person: string): Facts | string {
     const missing = this.missing(person);
     if (missing) return missing;
     if (this.jobs.has(person)) return "making";
     const athlete = this.store.athlete(person)!;
     if (athlete.notice < NOTICE) return "notice";
-    const result = rearrange(this.facts(person, localTime(this.now(), athlete.zone).day), change);
+    return this.facts(person, localTime(this.now(), athlete.zone).day);
+  }
+
+  /** One step of the coach on the phone. Synchronous, like [change]. */
+  edit(person: string, change: Edit): Month | Refusal | string {
+    const facts = this.editing(person);
+    if (typeof facts === "string") return facts;
+    const undoing = change.step.do === "undo";
+    const month = facts.months.find((one) => one.id === change.month);
+    const before = JSON.stringify(month);
+    const result = edit(facts, change, undoing && month ? this.store.monthBefore(person, month.number) : undefined);
+    if ("error" in result) return result;
+    this.drafts.delete(person);
+    if (undoing) this.store.undoMonth(person, result);
+    else if (JSON.stringify(result) !== before) this.store.editMonth(person, result, change.turn, before);
+    return result;
+  }
+
+  /** For phones from before [edit]. Synchronous with respect to logging, erasure and the Sunday job. */
+  change(person: string, change: Change): Month | string {
+    const facts = this.editing(person);
+    if (typeof facts === "string") return facts;
+    const result = rearrange(facts, change);
     if (typeof result !== "string") {
       this.drafts.delete(person);
       this.store.saveMonth(person, result);

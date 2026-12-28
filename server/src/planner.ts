@@ -45,7 +45,7 @@ const MOST_IN_A_HAND = 0.75;
 const MOST_CARDIO = 0.5;
 
 /** What somebody may do at their gym right now. */
-class Room {
+export class Room {
   readonly allowed: Exercise[];
   private readonly equipment: Set<string>;
   readonly limits: Limits;
@@ -62,8 +62,30 @@ class Room {
     this.abs = this.planAbs();
   }
 
+  /** What no wish changes: the gym does not have it, it hurts, or it is a movement to stay away from. */
+  impossible = (one: Exercise) => refusal(one, this.equipment, this.limits);
+
   refusal = (one: Exercise) => one.cardio && /cardio|aer[oó]bic/i.test(JSON.stringify(fact(this.facts.athlete, "hates") ?? ""))
-    ? "a pessoa pediu para ficar sem cardio" : refusal(one, this.equipment, this.limits);
+    ? "a pessoa pediu para ficar sem cardio" : this.impossible(one);
+
+  /** Whether nobody of this weight would lift it, for what has never been lifted here. It happens when the weight of a bar goes to each hand. */
+  private tooHeavy(one: Exercise, kg: number, reps: number) {
+    return (one.load === "each" || one.load === "one") && kg * (1 + Math.min(reps, 15) / 30) > bodyOn(this.facts.athlete, this.facts.weights)(this.facts.today) * MOST_IN_A_HAND;
+  }
+
+  /** What is off about a load. Not a rule about how much to lift, only about what a body can do. */
+  tooMuch(one: Exercise, kg: number, reps: number): string[] {
+    const wrong: string[] = [];
+    if (one.load !== "body" && one.load !== "added" && kg <= 0) wrong.push(`${one.id}: falta a carga`);
+    const best = this.best.get(one.id);
+    if (best && one.load !== "body" && !one.timed && one.load !== "added" && kg * (1 + Math.min(reps, 15) / 30) > best * 1.25) {
+      wrong.push(`${one.id}: ${kg}kg x ${reps} passa longe do máximo estimado, que é ${round(best)}kg. Confere a conta`);
+    }
+    if (!best && !one.timed && this.tooHeavy(one, kg, reps)) wrong.push(`${one.id}: ${kg}kg num halter só é demais pra ela. A carga é a de UM halter, e não a da barra`);
+    if (one.cardio && reps > MOST_MINUTES) wrong.push(`${one.id}: cardio é em minutos, até ${MOST_MINUTES}, e veio ${reps}`);
+    if (!one.cardio && reps > 300) wrong.push(`${one.id}: ${reps} repetições ou segundos é demais, vai até 300`);
+    return wrong;
+  }
 
   /** Whether somebody has trained for long enough, and lately, to take a full workout. */
   private get trained() {
@@ -119,31 +141,18 @@ class Room {
     const taken = treinos.map((one) => DAYS.indexOf(one.dia));
     if (new Set(taken).size !== taken.length) wrong.push("tem dois treinos no mesmo dia");
     for (const day of taken) if (!days.includes(day)) wrong.push(`${DAYS[day]} não dá pra treinar. Dias que dá: ${days.map((one) => DAYS[one]).join(", ")}`);
-    const body = bodyOn(this.facts.athlete, this.facts.weights)(this.facts.today);
-    /** Whether nobody of this weight would lift it, for what has never been lifted here. It happens when the weight of a bar goes to each hand. */
-    const tooHeavy = (one: Exercise, kg: number, reps: number) =>
-      (one.load === "each" || one.load === "one") && kg * (1 + Math.min(reps, 15) / 30) > body * MOST_IN_A_HAND;
     const workouts = treinos.map((one): Workout => {
       const items = one.exercicios.map((given): Item => {
         const found = exercise(given.id);
         const refused = found ? this.refusal(found) : "não existe no catálogo";
         if (!found || refused) wrong.push(`${one.titulo}, ${given.id}: ${refused}`);
         const bare = found?.load === "body";
-        if (found && found.load !== "body" && found.load !== "added" && given.carga_kg <= 0) wrong.push(`${given.id}: falta a carga`);
         if (given.carga_leve_kg > given.carga_kg) wrong.push(`${given.id}: carga_leve_kg maior que a carga_kg`);
-        const best = this.best.get(given.id);
-        if (found && best && !bare && !found.timed && found.load !== "added") {
-          // Not a rule about how much to lift, only about what a body can do.
-          const asked = given.carga_kg * (1 + Math.min(given.repeticoes, 15) / 30);
-          if (asked > best * 1.25) wrong.push(`${given.id}: ${given.carga_kg}kg x ${given.repeticoes} passa longe do máximo estimado, que é ${round(best)}kg. Confere a conta`);
-        }
-        if (found && !best && !found.timed && tooHeavy(found, given.carga_kg, given.repeticoes)) wrong.push(`${given.id}: ${given.carga_kg}kg num halter só é demais pra ela. A carga é a de UM halter, e não a da barra`);
-        if (found?.cardio && given.repeticoes > MOST_MINUTES) wrong.push(`${given.id}: cardio é em minutos, até ${MOST_MINUTES}, e veio ${given.repeticoes}`);
-        if (found && !found.cardio && given.repeticoes > 300) wrong.push(`${given.id}: ${given.repeticoes} repetições ou segundos é demais, vai até 300`);
+        if (found) wrong.push(...this.tooMuch(found, given.carga_kg, given.repeticoes));
         if (found && !found.cardio && given.descanso_s < 20) wrong.push(`${given.id}: descanso_s vai de 20 a 300`);
         for (const swap of given.trocas) {
           const other = exercise(swap.id);
-          const heavy = other && !this.best.has(swap.id) && !other.timed && tooHeavy(other, swap.carga_kg, given.repeticoes);
+          const heavy = other && !this.best.has(swap.id) && !other.timed && this.tooHeavy(other, swap.carga_kg, given.repeticoes);
           const reason = !other ? "não existe no catálogo" : heavy ? `${swap.carga_kg}kg num halter só é demais pra ela. A carga é a de UM halter` : !!other.cardio !== !!found?.cardio ? "cardio só troca com cardio" : this.refusal(other);
           if (reason) wrong.push(`troca ${swap.id}: ${reason}`);
         }

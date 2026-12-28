@@ -65,6 +65,9 @@ internal fun WeekChat(store: AthleteStore, trainer: Trainer, door: Door, voice: 
         onStopOrDispose { visible = false; talk.hush() }
     }
     var thinking by remember { mutableStateOf(false) }
+
+    // What already changed, while the coach is still at it.
+    var done by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(store, day) {
         store.coachHistory = store.coachHistory.checkIn(store.book, day, store.going.session?.workout)
     }
@@ -76,14 +79,15 @@ internal fun WeekChat(store: AthleteStore, trainer: Trainer, door: Door, voice: 
         store.coachHistory = store.coachHistory.add(Line(Speaker.Athlete, text))
         scope.launch {
             try {
-                val line = coach.answer(text, day)
-                store.coachHistory = store.coachHistory.add(line)
-                if (visible) talk.say(line.text)
+                val lines = coach.answer(text, day) { done = it }
+                lines.forEach { store.coachHistory = store.coachHistory.add(it) }
+                if (visible) talk.say(lines.joinToString(" ") { it.spoken ?: it.text })
             } catch (e: IOException) {
                 val reason = if (e is GarbledAnswer) "Não entendi a resposta. Tente de novo." else e.silence.text
                 store.coachHistory = store.coachHistory.add(Line(Speaker.Coach, reason))
             } finally {
                 thinking = false
+                done = null
             }
         }
     }
@@ -117,8 +121,8 @@ internal fun WeekChat(store: AthleteStore, trainer: Trainer, door: Door, voice: 
                     Box(Modifier.column().padding(top = 12.dp)) { WeekStrip(today, catalog) }
                 }
             }
-            val welcome = "Como está a semana? Posso mudar os dias de treino ou trocar o cardio por exercícios de abdômen."
-            ChatLines(lines.ifEmpty { listOf(Line(Speaker.Coach, welcome)) }, null, thinking, Modifier.weight(1f))
+            val welcome = "O que você quer mudar no treino? Posso encurtar, tirar, trocar ou incluir exercícios, mexer na carga e mudar os dias."
+            ChatLines(lines.ifEmpty { listOf(Line(Speaker.Coach, welcome)) }, done, thinking, Modifier.weight(1f))
             Column(Modifier.column().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val ear = talk.ear
                 if (ear != null) {
@@ -126,9 +130,9 @@ internal fun WeekChat(store: AthleteStore, trainer: Trainer, door: Door, voice: 
                 } else {
                     if (!typing && !thinking && lines.none { it.speaker == Speaker.Athlete }) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip("Mudar a semana", { send("Quero mudar os dias de treino. Como podemos organizar a semana?") })
-                            Chip("Não consegui ir", { send("Não consegui ir à academia hoje.") })
-                            Chip("Trocar o cardio", { send("O que posso fazer no lugar do cardio?") })
+                            Chip("Só tenho 40 minutos", { send("Hoje só tenho 40 minutos.") })
+                            Chip("Pegar mais leve", { send("Deixa o treino de hoje mais leve.") })
+                            Chip("Não vou hoje", { send("Hoje não consigo ir. Passa o treino para outro dia.") })
                         }
                     }
                     talk.deaf?.let { Text(it, style = Type.Small) }
