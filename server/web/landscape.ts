@@ -74,13 +74,15 @@ function fbm(x: number, seed: number) {
 const fronds = [[-1, 0.2], [-0.95, 0.75], [-0.5, 1.15], [0.12, 1.2], [0.6, 1.1], [1, 0.7], [0.95, 0.15]] as const;
 const craters = [[-0.35, -0.25, 0.24], [0.38, 0.12, 0.17], [-0.12, 0.48, 0.15], [0.18, -0.6, 0.11]] as const;
 
-export type Actor = "athlete" | "dog" | null;
+/** For a guest the ground is left free in the middle, and whoever it is gets drawn on top. */
+export type Actor = "athlete" | "dog" | "guest" | null;
 /** @param sun how high the sun stands, from 0 to 1. @param pose of whoever is in the picture, from 0 to 1. */
 export type PaintLandscape = (pen: Pen, frame: number, sun: number, pose: number, keep?: (x: number, y: number) => boolean) => void;
 
 /** @param ceiling what the sun stays under, in squares, for whatever lies on top of the sky. */
 export function landscape(scene: Scene, w: number, h: number, actor: Actor, propAt = 0.73, ceiling = 0): PaintLandscape {
   const horizon = Math.round(h * (scene.water ? 0.66 : 0.74));
+  const open = actor === "guest";
   const sunRadius = Math.max(4, Math.min(w * 0.105, h * 0.17));
   const mirrored = scene.sunX > 0.5;
   const sunSide = mirrored ? 1 : -1;
@@ -93,13 +95,14 @@ export function landscape(scene: Scene, w: number, h: number, actor: Actor, prop
 
   const propX = Math.round((mirrored ? 1 - propAt : propAt) * w);
   const unit = clamp(Math.min(w, h) / 110, 0.6, 2.4);
-  const floor = Math.round(h * 0.885);
+  const floor = Math.round(h * (open ? 0.9 : 0.885));
   const dogX = propX + Math.round(sunSide * 31 * unit);
   for (let x = 0; x < w; x++) {
     const u = mirrored ? 1 - x / w : x / w;
     const ground = Math.round(h * (0.955 - 0.085 * smooth((u - 0.3) / 0.4)) - fbm(u * 6, scene.seed + 40) * h * 0.035);
     const away = Math.min(Math.max(0, Math.abs(x - propX) - 27 * unit), Math.max(0, Math.abs(x - dogX) - 9 * unit));
-    const top = Math.round(lerp(ground, floor, 1 - smooth(away / (16 * unit))));
+    const level = open ? 1 - smooth((Math.abs(x - w / 2) - 58) / 24) : 1 - smooth(away / (16 * unit));
+    const top = Math.round(lerp(ground, floor, level));
     for (let y = top; y < h; y++) set(x, y);
   }
   const box = (x0: number, y0: number, x1: number, y1: number) => {
@@ -124,19 +127,19 @@ export function landscape(scene: Scene, w: number, h: number, actor: Actor, prop
           set(trunk(1) + out * reach * t, Math.round(floor - height + reach * (0.95 * t * t - up * 0.9 * t)) + dy);
       }
   };
-  if (scene.prop === "bench")
+  if (scene.prop === "bench" && !open)
     for (const [a, b, c, d] of [[-14, 8, 15.4, 10], [-10, 0, -8.6, 8], [10, 0, 11.4, 8], [-12, 0, -6.6, 1], [8, 0, 13.4, 1], [17, 0, 18.4, 25], [14.6, 0, 20.8, 1], [15.6, 21, 18.4, 22]] as const)
       box(a, b, c, d);
-  if (scene.prop === "rack")
+  if (scene.prop === "rack" && !open)
     for (const [a, b, c, d] of [[-11, 0, -9, 40], [9, 0, 11, 40], [-11, 38, 11, 40], [-14, 0, -6, 1.6], [6, 0, 14, 1.6]] as const) box(a, b, c, d);
-  if (scene.prop === "bars")
+  if (scene.prop === "bars" && !open)
     for (const [a, b, c, d] of [[-25, 0, -23, 32], [-6, 0, -4, 42], [13, 0, 15, 42], [26, 0, 28, 24], [-25, 30.4, -5, 32], [-6, 40.4, 15, 42], [14, 22.4, 28, 24]] as const)
       box(a, b, c, d);
-  if (scene.prop === "palms") {
+  if (scene.prop === "palms" && !open) {
     palm(propX, 46 * unit, 0.16);
     palm(propX + 15 * unit, 32 * unit, -0.12);
   }
-  if (scene.prop === "hammock") {
+  if (scene.prop === "hammock" && !open) {
     const half = 17 * unit;
     palm(propX - half, 44 * unit, -0.1);
     palm(propX + half, 40 * unit, 0.12);
@@ -386,8 +389,8 @@ function performer(scene: Scene, w: number, h: number, propX: number, dogX: numb
       if (scene.prop === "bench") bench(pose);
       if (scene.prop === "bars") pullUp(pose);
       if (scene.prop === "rack") squat(pose);
-    } else if (scene.prop === "bench") barEnd(15.8, 23.4);
-    if (actor === "dog" || (actor && (scene.prop === "palms" || scene.prop === "hammock"))) {
+    } else if (scene.prop === "bench" && actor !== "guest") barEnd(15.8, 23.4);
+    if (actor === "dog" || (actor === "athlete" && (scene.prop === "palms" || scene.prop === "hammock"))) {
       origin = dogX;
       facing = -sunSide;
       dog(Math.sin(pose * Math.PI * 4) * 0.8);

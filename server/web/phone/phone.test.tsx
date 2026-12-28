@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { frameAt } from "./Drawing";
 import { snack } from "./Food";
 import { progressIn } from "./Growth";
 import { Launch } from "./Launch";
@@ -57,6 +58,13 @@ test("the other buttons do what the app does", () => {
   expect(current(said)).toMatchObject({ kg: 72, rest: 180 });
   expect(undo(said).blocks).toEqual(legs.blocks);
   expect(totalSets(answer(legs, asks[1]))).toBeLessThan(totalSets(legs));
+});
+
+test("the drawings move at the pace of the app", () => {
+  // There and back, with a rest at both ends, as `frame` in Sprites.kt.
+  expect([0, 539, 540, 629, 630, 1169, 1170, 1709, 1710, 2339, 2340].map((at) => frameAt(at, 9))).toEqual([0, 0, 1, 1, 2, 7, 8, 8, 7, 1, 0]);
+  expect([0, 999, 1000, 1999, 2000].map((at) => frameAt(at, 2))).toEqual([0, 0, 1, 1, 0]);
+  expect(frameAt(5000, 1)).toBe(0);
 });
 
 test("the snack is what TACO says", async () => {

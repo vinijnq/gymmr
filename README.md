@@ -169,7 +169,7 @@ O Dockerfile de `server/` compila o React em `web/` e entrega o HTML pronto e os
 - **`/`** é a página de quem treina e quer o app direto com a gente. Uma faixa fina acima do cabeçalho chama o dono de academia, e quem fecha não vê de novo.
 - **`/academias`** é a página para donos de academia. O que o dono escolhe ali aparece na hora em todos os celulares da página: nome, logo, cor (a do logo entra como sugestão), fundo (sala, cor lisa, foto própria ou ilustração), aparência clara ou escura, nome e frase do treinador, e os aparelhos marcados em `/sala`, que trocam os exercícios. "Personalize o app" (`web/Studio.tsx`) também mostra o ícone, a notificação e a abertura. São prévias, porque a versão com marca própria ainda não existe. As cores passam por `palette` (`web/theme.ts`), que garante texto legível com qualquer cor.
 - **O link da prévia** (`web/look.ts`) leva tudo no próprio endereço, como `/academias?academia=CT+Leão&cor=1f56b3&visual=claro`. Com logo ou foto, as imagens vão para o servidor (`src/preview.ts`) e o endereço vira `/academias?previa=ID`. O servidor só aceita PNG, JPG e WebP, refaz a imagem a partir dos pixels, limita tamanho e quantidade e apaga após 90 dias sem ninguém abrir. Não há como listar as prévias. Links antigos, só com nome e cor, continuam abrindo.
-- **Os celulares** (`web/phone`) funcionam: são as telas do app refeitas em React, com as medidas do Android (411 de largura) e as regras de `Session.kt` e `Changer.kt`. Os dados são inventados e as respostas do coach e da comida já vêm prontas, sem chamar a IA nem o servidor. Mudou uma tela no app? Muda ali também. O desenho de cada exercício não entra, por causa da licença do RepDB: fica o atleta da paisagem ou a foto do aparelho.
+- **Os celulares** (`web/phone`) funcionam: são as telas do app refeitas em React, com as medidas do Android (411 de largura) e as regras de `Session.kt` e `Changer.kt`. Os dados são inventados e as respostas do coach e da comida já vêm prontas, sem chamar a IA nem o servidor. Mudou uma tela no app? Muda ali também. Na tela do treino aparece o desenho do exercício se mexendo, como no app (`web/phone/Drawing.tsx`). Sem os desenhos na pasta `sprites`, como em `bun run dev`, fica o atleta da paisagem ou só o fundo. Exercício novo nos celulares entra também em `SHOWN`, em `src/website.ts`.
 - **`/sala`** monta a sala com os 14 aparelhos, na foto ou na lista. Ela lê o mesmo `catalog/exercises.json` do app e só conta exercício que tem tudo o que precisa ali. Embaixo ficam o preço e as perguntas do dono.
 
 As fotos da academia são feitas no Blender com os aparelhos do app, em `art/site`. Cada aparelho é uma camada, com a sombra e o estofado separados, e as posições ficam em `web/layers.json`. A paisagem da prévia vem do app (`PixelScene.kt` e `Stage.kt`) em `web/landscape.ts`. A letra é a Mona Sans só com os caracteres daqui, com outro nome porque a licença pede.
@@ -322,13 +322,14 @@ O app funciona com um servidor mais antigo: o que já existe continua, e montar 
 
 ### Animações
 
-Os desenhos são do [RepDB](https://repdb.co): **Exercise data by RepDB (repdb.co)**. Esse crédito, com o link, também aparece no app.
+Os desenhos são do [RepDB](https://repdb.co): **Exercise data by RepDB (repdb.co)**. Esse crédito, com o link, também aparece no app e no rodapé do site.
 
-A licença deixa usar no app, redimensionar e recolorir, mas não republicar. Por isso **nenhuma imagem do RepDB, nem convertida, pode entrar no git, numa release, num print do repositório ou num artefato do CI**. O que fica aqui é só o script. Os detalhes estão em `licenses/REPDB.md`.
+A licença deixa usar no app e no site, redimensionar e recolorir, mas não republicar. Por isso **nenhuma imagem do RepDB, nem convertida, pode entrar no git, numa release, num print do repositório ou num artefato do CI**. O que fica aqui é só o script. Os detalhes estão em `licenses/REPDB.md`.
 
 - O build do servidor baixa o RepDB num commit fixo e roda `server/art/animate.py`, que classifica cada pixel pela cor, reduz pra 128x128 por voto de maioria e troca pela paleta do app.
 - 40 exercícios se movem pelas juntas, em 9 quadros. As juntas de cada um estão em `server/art/rigs.json`. O resto alterna as duas poses.
 - O app busca em `/v1/exercises`, só com login, guarda no celular e já deixa baixado tudo que o plano usa. Sem o desenho, mostra a foto do aparelho.
+- O site busca em `/desenhos/ID.png`, sem login, e o servidor só entrega ali os da lista `SHOWN`, que são os dos celulares da página.
 
 Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/sprites` (precisa de `numpy`, `pillow` e `scipy`). Deixa a saída fora do repositório.
 

@@ -17,6 +17,8 @@ test("every page links to the others, and nothing links to an id that is not the
     expect(page.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(?:tu|teus?|tuas?|contigo|ti)\b/i);
     // The license of the equipment asks for credit wherever its pictures are.
     expect(page).toContain("creativecommons.org/licenses/by/4.0/");
+    // And the one of the drawings, with these very words.
+    expect(page).toMatch(/<a href="https:\/\/repdb\.co"[^>]*>Exercise data by RepDB \(repdb\.co\)<\/a>/);
   }
   expect(html.academias).toContain('href="/sala#perguntas"');
   expect(html.sala).toContain('id="perguntas"');

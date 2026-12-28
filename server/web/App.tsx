@@ -114,7 +114,14 @@ export function Footer() {
         <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">
           CC BY 4.0
         </a>
-        , com modificações. O resto é nosso.
+        , com modificações. O resto da academia é nosso.
+      </p>
+      <p className="credit">
+        Desenhos dos exercícios:{" "}
+        <a href="https://repdb.co" rel="noreferrer">
+          Exercise data by RepDB (repdb.co)
+        </a>
+        , animados por nós.
       </p>
     </footer>
   );
