@@ -1,3 +1,4 @@
+import { documents, version } from "./legal";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
@@ -25,6 +26,16 @@ const contact = z
 const PRIVATE = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 export function website(store: Store) {
   const site = new Hono();
+  for (const [slug, source] of Object.entries(documents)) {
+    site.get("/" + slug, (c) => {
+      c.header("Cache-Control", "no-store");
+      c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+      return c.html(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>${slug === "termos" ? "Termos de Uso" : "Política de Privacidade"} | gymmr</title>
+        <style>body{font:17px/1.6 system-ui;color:#182920;margin:3rem auto;padding:0 5%;max-width:44rem}h1,h2{line-height:1.2}h2{margin-top:2em}a{color:#146346}</style>
+        <main>${Bun.markdown.html(source)}<hr><small>Versão digital ${version.slice(0,12)}</small></main></html>`);
+    });
+  }
   const submissions = new Quota(1000);
   for (const [path, page] of [
     ["/", "index"],

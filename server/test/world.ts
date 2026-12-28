@@ -6,7 +6,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "../src/app";
 import { readConfig } from "../src/config";
 import { Sessions } from "../src/session";
-import type { Store } from "../src/store";
+import { Store } from "../src/store";
 
 // --- Somebody to play OpenRouter: each answer is a list of tool calls, or what it says ---
 
@@ -66,6 +66,10 @@ export function start(changes: Record<string, string> = {}, store?: Store) {
     CHAT_MODEL: "particle-ai/particle-1:free", VISION_MODEL: "particle-ai/particle-1:free",
     OPENROUTER_URL: openrouter.url.origin, DATA_FILE: ":memory:", PUSH_FILE: join(mkdtempSync(join(tmpdir(), "push-")), "phones.json"), ...changes,
   });
+  store ??= new Store(config.DATA_FILE);
+  for (const id of ["ana", "bia", "admin"]) {
+    if (config.ALLOWED_EMAILS.has(id + "@example.com")) store.accounts.accept("google:" + id, world.clock);
+  }
   const app = createApp(config, new Sessions(config, keys), store, () => world.clock);
   const server = Bun.serve({ port: 0, idleTimeout: 60, fetch: app.fetch });
   servers.push(server);

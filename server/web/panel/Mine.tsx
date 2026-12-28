@@ -1,3 +1,4 @@
+import { Permissions } from "./Consent";
 import { useState } from "react";
 import type { Measure, Mine as Data } from "../../src/mine";
 import { ask, count, dayOf, type Me, said, useAsk } from "./api";
@@ -59,6 +60,7 @@ export function Mine({ me, changed }: { me: Me; changed: () => void }) {
         <h2>Conta</h2>
         {!me.admin && <p>{me.plan ? `Plano ${me.plan}. Nada é cobrado por enquanto.` : `Plano da ${ours.concat(theirs)[0]?.name}.`}</p>}
         <p>Para editar treinos, refeições ou peso, abra o app.</p>
+        <Permissions me={me} />
         <Erase word="Apagar minha conta" />
       </section>
     </>

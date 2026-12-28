@@ -1,3 +1,4 @@
+import { Consent, Permissions } from "./Consent";
 import { type ReactNode, useEffect, useState } from "react";
 import { Mark } from "../Mark";
 import { money } from "../Price";
@@ -20,6 +21,7 @@ if (new URLSearchParams(location.search).get("de") === "app") sessionStorage.set
  * @param on they are signing up. Whoever owns a gym has a panel without that, and only gets here if they want to train too.
  */
 function next(me: Me, on: boolean): View | null {
+  if (!me.legal.accepted && (on || (me.account && !me.admin && !me.gyms.length))) return "cadastro";
   if (me.admin || me.state === "ok" || (me.gyms.length && !on)) return null;
   return me.state === "no_account" ? "cadastro" : "plano";
 }
@@ -67,7 +69,7 @@ export function Door() {
       setMe(null);
       if (back.signup) setView("cadastro");
       if (!back.credential) return setTrouble("O login foi cancelado. Dá para tentar de novo.");
-      void run(() => ask("/login", "POST", back), "Não foi possível entrar. Tente novamente.", back.signup);
+      void run(() => ask("/login", "POST", { credential: back.credential }), "Não foi possível entrar. Tente novamente.", back.signup);
       return;
     }
     // Anybody may open this one, like a phone that got here from the code on a computer.
@@ -98,6 +100,15 @@ export function Door() {
   const plan = me?.plans[0];
   const answer = (mine: boolean) => run(() => ask(`/mine/gyms/${pending!.gym}`, "PUT", { mine }), "Não foi possível salvar. Tente novamente.");
 
+  if (view === "cadastro" && me) {
+    return <main className="consent-page">
+      <Leave me={me} />
+      <Consent key={me.legal.version} me={me} busy={busy} trouble={trouble} submit={() => void run(() => ask("/account", "POST", {
+        version: me.legal.version, terms: true, health: true, ai: true,
+      }), "Não foi possível salvar. Atualize a página e tente novamente.")} />
+    </main>;
+  }
+
   let words: ReactNode, action: ReactNode, small: ReactNode;
   if (view === "entrar") {
     words = <h1>Bora treinar</h1>;
@@ -112,24 +123,15 @@ export function Door() {
     );
   } else if (view === "cadastro") {
     words = <h1>Crie sua conta</h1>;
-    if (me) {
-      action = (
-        <button className="button" disabled={busy} onClick={() => void run(() => ask("/account", "POST"), "Não foi possível criar a conta. Tente novamente.")}>
-          Criar conta
+    action = me === null && <GoogleButton busy={busy} onClick={() => google(true)} />;
+    small = (
+      <>
+        Já tem conta?{" "}
+        <button className="link" onClick={() => setView("entrar")}>
+          Entrar
         </button>
-      );
-      small = <>Com {me.email}</>;
-    } else {
-      action = me === null && <GoogleButton busy={busy} onClick={() => google(true)} />;
-      small = (
-        <>
-          Já tem conta?{" "}
-          <button className="link" onClick={() => setView("entrar")}>
-            Entrar
-          </button>
-        </>
-      );
-    }
+      </>
+    );
   } else if (view === "app") {
     const ready = me?.state === "ok";
     const back = ready && sessionStorage.getItem(BACK) !== null;
@@ -200,6 +202,7 @@ export function Door() {
       </div>
       <div className="act">
         <p role="alert">{trouble}</p>
+        {me && view === "plano" && <Permissions me={me} />}
         {action || <div className="button-place" />}
         <p className="hint">{small}</p>
       </div>

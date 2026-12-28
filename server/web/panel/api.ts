@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type Me = {
+  legal: { version: string; accepted: string | null; choices: Record<"terms" | "health" | "ai", string> };
   email: string; admin: boolean;
   /** What is missing for the app to open. */
   state: "ok" | "no_account" | "no_plan";

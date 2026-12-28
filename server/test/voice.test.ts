@@ -1,3 +1,4 @@
+import { consentingStore } from "./session";
 import { testAccount, testToken } from "./session";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync } from "node:fs";
@@ -46,7 +47,7 @@ function setUp(lines: string[], changes: Record<string, string> = {}) {
 }
 
 async function open(setup: ReturnType<typeof setUp>) {
-  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), undefined, undefined, new Mouth(setup.config), setup.bank).fetch });
+  const server = Bun.serve({ port: 0, fetch: createApp(setup.config, new Sessions(setup.config), consentingStore(setup.config.DATA_FILE), undefined, new Mouth(setup.config), setup.bank).fetch });
   servers.push(server);
   const post = (path: string, body: unknown, token = "") =>
     fetch(server.url.origin + path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) });

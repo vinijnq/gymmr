@@ -151,7 +151,7 @@ export class Coach {
   async tick() {
     for (const { person, planned, email } of this.store.people()) {
       // Nothing is spent on whoever left. Without an account noted, it is somebody from before there was more than one way in.
-      if (email && !this.open({ person, email })) continue;
+      if (!this.open({ person, email: email ?? "" })) continue;
       const athlete = this.store.athlete(person);
       if (!athlete || !planned || this.jobs.has(person) || this.missing(person)) continue;
       // Nobody is here to ask, so it only goes on for whoever said yes to where the data goes now.
@@ -195,11 +195,15 @@ export class Coach {
   }
 
   /** Stops whatever is being made for somebody and forgets all about them. */
-  erase(person: string) {
+  stop(person: string) {
     this.jobs.get(person)?.stop.abort();
     this.jobs.delete(person);
     this.failed.delete(person);
     this.drafts.delete(person);
+  }
+
+  erase(person: string) {
+    this.stop(person);
     this.store.erase(person);
   }
 }
