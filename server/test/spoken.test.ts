@@ -1,3 +1,4 @@
+import { consentingStore } from "./session";
 import { testAccount, testToken } from "./session";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync } from "node:fs";
@@ -67,7 +68,7 @@ async function open(lines: string[] = [], changes: Record<string, string> = {}) 
   });
   const clock = { now: 1_000_000 };
   const mouth = new Mouth(config, () => clock.now);
-  const server = Bun.serve({ port: 0, fetch: createApp(config, new Sessions(config), undefined, undefined, mouth, new Bank(config, lines, mouth)).fetch, websocket });
+  const server = Bun.serve({ port: 0, fetch: createApp(config, new Sessions(config), consentingStore(config.DATA_FILE), undefined, mouth, new Bank(config, lines, mouth)).fetch, websocket });
   servers.push(server);
   const token = await testToken();
   /** A phone on the line: what it heard so far and how it ended. */

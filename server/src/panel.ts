@@ -1,3 +1,4 @@
+import { acceptance, legal } from "./legal";
 import { randomBytes } from "node:crypto";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -48,7 +49,7 @@ const ours: MiddlewareHandler = async (c, next) => {
  * What the pages behind the sign-in ask for. Each route checks by itself what the account may do, going by what is
  * true now and not when it signed in. A gym's owner never gets what a student trains, weighs, eats, feels or says.
  */
-export function panel(config: Config, sessions: Sessions, store: Store, access: Access, dietitian: Dietitian, erase: (person: string) => void, now: () => Date) {
+export function panel(config: Config, sessions: Sessions, store: Store, access: Access, dietitian: Dietitian, erase: (person: string) => void, now: () => Date, stop: (person: string) => void) {
   const { accounts, gyms } = store;
   const app = new Hono<Env>();
   const sent = async <T>(c: Context, shape: z.ZodType<T>) => shape.safeParse(await c.req.json().catch(() => null));
@@ -71,7 +72,7 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
    * having one is what they are told, about themselves and nobody else.
    */
   app.post("/login", async (c) => {
-    const login = await sent(c, z.object({ credential: z.string().min(1).max(8_192), signup: z.boolean().default(false) }));
+    const login = await sent(c, z.object({ credential: z.string().min(1).max(8_192) }));
     if (!login.success) return c.json({ error: "bad_request" }, 400);
     const nonce = getCookie(c, NONCE);
     deleteCookie(c, NONCE, kept);
@@ -79,7 +80,6 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     if (!who) return c.json({ error: "unauthorized" }, 401);
     const before = getCookie(c, COOKIE);
     if (before) gyms.close(before);
-    if (login.data.signup) accounts.create(who);
     const { token, seconds } = gyms.open(who, now().getTime());
     setCookie(c, COOKIE, token, { ...kept, maxAge: seconds });
     return c.json({ ok: true });
@@ -126,6 +126,7 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     const { person, email } = c.var.who;
     const account = accounts.of(person);
     return c.json({
+      legal: { ...legal, accepted: accounts.accepted(person) },
       email, admin: access.admin(c.var.who), state: access.state(c.var.who), account: account !== null, plan: planOf(account?.plan ?? null)?.name ?? null, plans,
       gyms: gyms.owned(email).map(({ id, name }) => ({ id, name })), kept: store.holds(person), memberships: gyms.memberships(email),
     });
@@ -133,14 +134,25 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
 
   // --- Signing up ---
 
-  app.post("/account", (c) => {
-    accounts.create(c.var.who);
+  app.delete("/consent", (c) => {
+    const { person } = c.var.who;
+    accounts.revoke(person, now());
+    dietitian.forget(person);
+    stop(person);
+    return c.json({ ok: true });
+  });
+
+  app.post("/account", async (c) => {
+    const choice = await sent(c, acceptance);
+    if (!choice.success) return c.json({ error: "consent_required" }, 400);
+    accounts.signup(c.var.who, now());
     return c.json({ ok: true });
   });
 
   app.put("/account/plan", async (c) => {
     const choice = await sent(c, z.object({ plan: z.string().refine((id) => planOf(id)) }));
     if (!choice.success) return c.json({ error: "bad_request" }, 400);
+    if (!accounts.accepted(c.var.who.person)) return c.json({ error: "no_account" }, 403);
     return accounts.choose(c.var.who.person, choice.data.plan) ? c.json({ ok: true }) : c.json({ error: "no_account" }, 403);
   });
 
@@ -195,7 +207,7 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     return c.json({
       id: gym.id, name: gym.name, month: today.slice(0, 7),
       students: gyms.students(gym.id).map(({ id, email, joined, shares }) => {
-        const days = shares ? store.daysTrained(shares, `${today.slice(0, 7)}-01`, today) : null;
+        const days = shares && accounts.accepted(shares) ? store.daysTrained(shares, `${today.slice(0, 7)}-01`, today) : null;
         return { id, email, joined, presence: days && { days: days.length, last: days.at(-1) ?? null } };
       }),
     });

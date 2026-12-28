@@ -46,6 +46,8 @@ jobs:
           curl --retry 10 --retry-delay 1 --retry-all-errors -fsS localhost:8787/health
           token=$(docker exec api bun -e '
             import { SignJWT } from "jose";
+            import { Store } from "./src/store";
+            new Store("data/gymmr.db").accounts.accept("google:ci", new Date());
             console.log(await new SignJWT({ email: "ci@example.com" }).setProtectedHeader({ alg: "HS256" })
               .setSubject("google:ci").setExpirationTime("5m").sign(new TextEncoder().encode(process.env.SESSION_SECRET)));
           ')

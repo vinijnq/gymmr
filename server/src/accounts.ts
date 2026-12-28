@@ -1,3 +1,4 @@
+import { snapshot, version } from "./legal";
 import type { Database } from "bun:sqlite";
 import type { Config } from "./config";
 import type { Gyms } from "./gyms";
@@ -12,6 +13,10 @@ export type State = "ok" | "no_account" | "no_plan";
 /** Who signed up on the site, and the plan each one chose. */
 export class Accounts {
   constructor(private readonly db: Database) {
+    db.run("CREATE TABLE IF NOT EXISTS legal_version (version TEXT PRIMARY KEY, content TEXT NOT NULL)");
+    db.run("INSERT OR IGNORE INTO legal_version VALUES (?, ?)", [version, snapshot]);
+    db.run("CREATE TABLE IF NOT EXISTS consent (id INTEGER PRIMARY KEY, person TEXT NOT NULL, version TEXT NOT NULL, accepted TEXT NOT NULL, revoked TEXT)");
+    db.run("CREATE INDEX IF NOT EXISTS consent_person ON consent(person, version)");
     db.run("CREATE TABLE IF NOT EXISTS account (person TEXT PRIMARY KEY, email TEXT NOT NULL, plan TEXT, chosen TEXT, created TEXT NOT NULL)");
   }
 
@@ -35,7 +40,32 @@ export class Accounts {
     return this.db.query("UPDATE account SET plan = ?, chosen = ? WHERE person = ?").run(plan, plan && new Date().toISOString(), person).changes > 0;
   }
 
+  accepted(person: string) {
+    return this.db.query<{ accepted: string }, [string, string]>(
+      "SELECT accepted FROM consent WHERE person = ? AND version = ? AND revoked IS NULL"
+    ).get(person, version)?.accepted ?? null;
+  }
+
+  accept(person: string, now: Date) {
+    if (!this.accepted(person)) {
+      this.db.run("INSERT INTO consent(person, version, accepted) VALUES (?, ?, ?)", [person, version, now.toISOString()]);
+    }
+  }
+
+  signup(who: Who, now: Date) {
+    this.db.transaction(() => {
+      this.create(who);
+      this.accept(who.person, now);
+    })();
+  }
+
+  revoke(person: string, now: Date) {
+    this.db.run("UPDATE consent SET revoked = ? WHERE person = ? AND revoked IS NULL", [now.toISOString(), person]);
+    this.db.run("UPDATE member SET shares = NULL WHERE shares = ?", [person]);
+  }
+
   close(person: string) {
+    this.db.run("DELETE FROM consent WHERE person = ?", [person]);
     this.db.query("DELETE FROM account WHERE person = ?").run(person);
   }
 }
@@ -49,6 +79,7 @@ export class Access {
 
   /** A gym that has them on its list pays for them, so they do not choose a plan of their own. */
   state = (who: Who): State => {
+    if (!this.accounts.accepted(who.person)) return "no_account";
     if (this.admin(who)) return "ok";
     const account = this.accounts.of(who.person);
     if (!account) return "no_account";

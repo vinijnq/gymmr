@@ -1,3 +1,5 @@
+import { legal } from "../src/legal";
+const consent = { version: legal.version, terms: true, health: true, ai: true };
 import { Database } from "bun:sqlite";
 import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -38,6 +40,7 @@ function site(store = new Store(":memory:"), changes: Record<string, string> = A
     const { answer } = await login(who, {}, undefined, signup);
     expect(answer.status).toBe(200);
     const cookie = `__Host-gymmr=${cookiesOf(answer)["__Host-gymmr"]}`;
+    if (signup) expect((await send("/account", "POST", { ...OURS, cookie }, consent)).status).toBe(200);
     return Object.assign((method: string, path: string, body?: unknown) => send(path, method, { ...OURS, cookie }, body), { cookie });
   }
   /** The app with a session of its own, saying its version as it does since there are accounts. */
@@ -52,6 +55,7 @@ function site(store = new Store(":memory:"), changes: Record<string, string> = A
 
 /** Somebody who signed up, on the plan they chose or on none. */
 const sign = (store: Store, who: string, plan: string | null = null) => {
+  store.accounts.accept(`google:${who}`, world.clock);
   store.accounts.create({ person: `google:${who}`, email: `${who}@example.com` });
   store.accounts.choose(`google:${who}`, plan);
 };
@@ -107,7 +111,7 @@ test("anybody Google vouches for gets in, and that alone is no account and opens
   const { enter, store } = two();
   const stranger = await enter("stranger");
   expect(await json(stranger("GET", "/me"))).toEqual({
-    email: "stranger@example.com", admin: false, state: "no_account", account: false, plan: null, plans: [{ id: "individual", name: "Individual", cents: 1990 }], kept: false, gyms: [], memberships: [],
+    legal: { ...legal, accepted: null }, email: "stranger@example.com", admin: false, state: "no_account", account: false, plan: null, plans: [{ id: "individual", name: "Individual", cents: 1990 }], kept: false, gyms: [], memberships: [],
   });
   expect(await json(stranger("GET", "/mine"))).toEqual({ error: "no_account" });
   expect(store.accounts.of("google:stranger")).toBeNull();
@@ -228,7 +232,7 @@ test("each account only opens what is its own", async () => {
     ["PUT", `/mine/presence/${vila}`, { shares: true }, [404, 403, 403, 404, 401]],
     // Anybody may sign up, and close what is their own.
     ["PUT", "/account/plan", { plan: "individual" }, [403, 403, 403, 200, 401]],
-    ["POST", "/account", undefined, [200, 200, 200, 200, 401]],
+    ["POST", "/account", consent, [200, 200, 200, 200, 401]],
     ["DELETE", "/account", undefined, [200, 200, 200, 200, 401]],
   ];
   for (const [method, path, body, expected] of routes) {
@@ -390,7 +394,7 @@ test("whoever came in with no account makes one, and a plan does not come before
   const { enter } = site();
   const leo = await enter("leo");
   expect(await json(leo("PUT", "/account/plan", { plan: "individual" }))).toEqual({ error: "no_account" });
-  expect(await status(leo("POST", "/account"))).toBe(200);
+  expect(await status(leo("POST", "/account", consent))).toBe(200);
   expect(await status(leo("PUT", "/account/plan", { plan: "individual" }))).toBe(200);
   expect(await json(leo("GET", "/me"))).toMatchObject({ state: "ok" });
 });
@@ -684,4 +688,37 @@ test("the pages behind the sign-in run only what is ours", async () => {
     expect(policy).not.toMatch(/http|unsafe|data:/);
     expect((await app.request(path + "/")).headers.get("location")).toBe(path);
   }
+});
+
+test("Google alone cannot sign up, old accounts must accept and withdrawal closes access", async () => {
+  const { enter, phone, store, url } = site();
+  const web = await enter("lucas");
+  const app = await phone("lucas");
+  for (const body of [undefined, ...["ai", "terms", "health"].map(key => ({ ...consent, [key]: false })), { ...consent, version: "old" }]) {
+    expect(await status(web("POST", "/account", body))).toBe(400);
+  }
+  const who = { person: "google:lucas", email: "lucas@example.com" };
+  expect(store.accounts.of(who.person)).toBeNull();
+  store.accounts.create(who);
+  store.accounts.choose(who.person, "individual");
+  expect(await status(app("GET", "/access"))).toBe(403);
+  expect(await status(web("GET", "/mine"))).toBe(403);
+  expect(await status(web("POST", "/account", consent))).toBe(200);
+  expect(store.accounts.accepted(who.person)).toBe(world.clock.toISOString());
+  expect(await status(app("GET", "/access"))).toBe(200);
+  expect(await status(web("DELETE", "/consent"))).toBe(200);
+  expect(await status(app("GET", "/access"))).toBe(403);
+  expect(await status(web("GET", "/mine"))).toBe(403);
+  expect(await status(web("DELETE", "/account"))).toBe(200);
+  for (const slug of ["termos", "privacidade"]) {
+    expect(await (await fetch(url + "/" + slug)).text()).toContain(legal.version.slice(0, 12));
+  }
+});
+
+test("signup flag on the Google callback never creates an account", async () => {
+  const { login, store } = site();
+  const { answer } = await login("new", {}, undefined, true);
+  expect(answer.status).toBe(200);
+  expect(store.accounts.of("google:new")).toBeNull();
+  expect(store.accounts.accepted("google:new")).toBeNull();
 });

@@ -132,7 +132,7 @@ export function createApp(
     console.log(`${c.req.method} ${c.req.path} ${c.res.status} ${Math.round(performance.now() - start)}ms`);
   });
   app.route("/", website(store));
-  app.route("/painel/api", panel(config, sessions, store, access, dietitian, erase, now));
+  app.route("/painel/api", panel(config, sessions, store, access, dietitian, erase, now, (person) => coach.stop(person)));
   app.use(bodyLimit({ maxSize: 100 * 1024 * 1024 }));
 
   app.get("/health", (c) => c.json({ ok: true }));

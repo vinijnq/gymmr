@@ -1,8 +1,8 @@
 # gymmr | Política de Privacidade
 
-Minuta brasileira • Versão 1.0 • Vigência [data]
+Versão 1.0 • Vigência a partir de 27/12/2026
 
-[Empresa, CNPJ e endereço] controla o tratamento dos dados para operar o gymmr. Contato de privacidade e encarregado [identificação e canal]. Esta política cobre o site, os painéis e o aplicativo Android.
+Vinícius Junqueira Duarte, pessoa física, controla o tratamento dos dados para operar o gymmr. Para tratar de privacidade ou exercer seus direitos, escreva diretamente a Vinícius Junqueira Duarte pelo e-mail [vinicius.junqueira@vendua.com.br](mailto:vinicius.junqueira@vendua.com.br). Esta política cobre o site, os painéis e o aplicativo Android.
 
 **Dores, medicamentos, restrições e outros dados de saúde são sensíveis.** Conversas, fotos e gravações podem revelar essas informações. Dependendo do modelo acionado, fornecedores de IA podem guardar conteúdo e usá-lo para treinamento. Leia a seção 2 antes de enviar qualquer informação.
 
@@ -14,7 +14,7 @@ Minuta brasileira • Versão 1.0 • Vigência [data]
 - **Avisos e operação.** Preferências, identificador de entrega de notificações, versão, registros de uso e cotas permitem enviar lembretes e limitar abusos. A infraestrutura pode receber IP e dados da conexão. O servidor registra método, caminho, resultado e duração de requisições. Notificações podem aparecer na tela bloqueada. Ajuste a visibilidade no Android.
 - **Site.** O formulário coleta nome, e-mail, perfil de interesse e, quando pertinente, academia para responder ao contato. Não cria conta. A prévia usa dados locais do navegador. Links personalizados podem revelar nome e cor da academia a quem os receber.
 
-Para dados comuns, as bases são execução do contrato e medidas preliminares a seu pedido (LGPD, art. 7º, V), interesse legítimo para segurança e prevenção de abusos após avaliação de necessidade e impacto (IX), cumprimento de obrigação legal (II) e exercício de direitos (VI), conforme a finalidade. Para e-mails recebidos de academias antes do cadastro, aplica-se [confirmar papel e base para convite ou matrícula].
+Para dados comuns, as bases são execução do contrato e medidas preliminares a seu pedido (LGPD, art. 7º, V), interesse legítimo para segurança e prevenção de abusos após avaliação de necessidade e impacto (IX), cumprimento de obrigação legal (II) e exercício de direitos (VI), conforme a finalidade. Quando uma academia cadastra o e-mail de um aluno antes da criação da conta, usamos esse dado para conferir a elegibilidade ao benefício a pedido da academia. Ela deve informar ao aluno a base legal do cadastro e atender pedidos sobre a matrícula.
 
 Para personalização com dados de saúde, a base prevista é seu consentimento específico e destacado (art. 11, I). A recusa ou revogação pode impedir as funções que dependem desses dados. Para obrigações legais e exercício regular de direitos, o tratamento sensível fica limitado às hipóteses do art. 11, II, a e d. Não aplicamos interesse legítimo a dados sensíveis.
 
@@ -24,7 +24,7 @@ O servidor envia o pedido e o contexto necessário, que pode incluir dados de sa
 
 A configuração de referência usa OpenRouter para encaminhar solicitações a modelos como Muse Ember da Meta, com processamento por Google ou Microsoft. Em caso de falha, a solicitação pode seguir para Agnes AI ou Particle. Inworld e Fish Audio podem processar voz ou transcrição conforme a função.
 
-**Rotas gratuitas de reserva podem reter entradas e respostas e usá-las para treinar modelos próprios.** A exclusão no gymmr não garante a remoção do que já foi incorporado a um modelo. Você pode solicitar nossa assistência para exercer seus direitos perante os destinatários. [Indicar rotas efetivamente habilitadas, prazos, finalidades próprias, base legal e meio de recusar treinamento antes do envio.]
+**Rotas gratuitas de reserva podem reter entradas e respostas e usá-las para treinar modelos próprios.** A exclusão no gymmr não garante a remoção do que já foi incorporado a um modelo. Você pode solicitar nossa assistência para exercer seus direitos perante os destinatários. Os prazos variam por provedor e podem não ser informados. Para evitar o envio, recuse o consentimento de IA antes de usar os treinos. O gymmr não oferece uma opção separada para desativar só o treinamento dos modelos de reserva. Para suspender novos envios, use “Retirar consentimentos de saúde e IA” no painel. Isso também interrompe o compartilhamento de frequência.
 
 As sugestões automáticas consideram metas, histórico, equipamentos, restrições e desempenho informado. Podem alterar cargas, volume ou estimativas alimentares. Você pode corrigir informações e solicitar explicação dos critérios e revisão de decisões exclusivamente automatizadas que afetem seus interesses, pelo canal de privacidade.
 
@@ -34,13 +34,13 @@ As sugestões automáticas consideram metas, histórico, equipamentos, restriç�
 
 **Operação.** Administradores podem consultar contas e contatos. Fornecedores de hospedagem e suporte podem tratar informações necessárias à operação. Google autentica o login e Firebase Cloud Messaging pode entregar notificações. O GitHub distribui o instalador e recebe consultas de versão sem dados da conta gymmr. Podemos fornecer informações exigidas por lei ou ordem válida e as estritamente necessárias à defesa de direitos.
 
-**Exterior.** Os fornecedores podem processar dados fora do Brasil. [Identificar países, destinatários, finalidades, duração, garantias, mecanismo aplicável do art. 33 da LGPD e canal para obter cópia das cláusulas ou informações sobre a transferência.]
+**Exterior.** Os fornecedores podem processar dados fora do Brasil. A localização depende do provedor que processa cada pedido. Para solicitar a identificação dos países de destino, duração, garantias e cópia das cláusulas de transferência aplicáveis, escreva ao contato de privacidade.
 
 ## 4. Armazenamento, segurança e exclusão
 
 Usamos cookies para validar o login e manter a sessão do site por até sete dias. Sair encerra a sessão. O navegador também guarda preferências. Bloquear cookies pode impedir o acesso ao painel. O servidor verifica permissões por conta. Proteja seu dispositivo, pois parte do histórico fica disponível localmente.
 
-Mantemos cadastro e histórico enquanto necessários à prestação do serviço. [Informar prazos ou critérios para inatividade, contatos, mídia, registros técnicos, prova de consentimento e backups.] Quando aplicável, registros de acesso a aplicações são mantidos por seis meses conforme o Marco Civil da Internet, ressalvada preservação legal adicional. Após o término do tratamento, eliminamos ou anonimizamos os dados, observadas as hipóteses legais de conservação.
+Mantemos cadastro e histórico enquanto necessários à prestação do serviço. A inatividade não exclui automaticamente a conta. Guardamos a versão aceita, a data e a hora da confirmação e, quando houver, da retirada. O histórico pessoal desses registros é excluído com a conta. Contatos comerciais são tratados para acompanhar a solicitação e registros técnicos para investigar falhas e incidentes. Consulte o canal de privacidade sobre a retenção de mídias e cópias de segurança. Quando aplicável, registros de acesso a aplicações são mantidos por seis meses conforme o Marco Civil da Internet, ressalvada preservação legal adicional. Após o término do tratamento, eliminamos ou anonimizamos os dados, observadas as hipóteses legais de conservação.
 
 1. Para apagar os dados de uso mantendo a conta, use a opção de apagar dados no aplicativo.
 2. Para excluir a conta e o histórico no servidor, entre em [Meu painel](https://gymmr.vendua.com.br/painel), selecione a exclusão de conta e confirme “Apagar tudo”. Isso também vale se você perder o plano.

@@ -186,7 +186,7 @@ O cadastro é no site, com a mesma conta do Google do app: `/cadastro` cria a co
 
 | Quem | Como vira | O que vê e faz |
 |---|---|---|
-| Admin | está em `ALLOWED_EMAILS`, no servidor | usa o app sem conta nem plano, cria academias, define o e-mail do dono, vê quem criou conta e lê os contatos do formulário |
+| Admin | está em `ALLOWED_EMAILS`, no servidor | usa o app após o aceite, sem precisar de plano, cria academias, define o e-mail do dono, vê quem criou conta e lê os contatos do formulário |
 | Dono | é o e-mail definido pelo admin | só a própria academia: cadastra e remove alunos, vê quem confirmou e quanto fica o mês |
 | Aluno | criou a conta e tem plano, ou está na lista de uma academia | o app, e no site os próprios treinos, evolução, peso e dieta, só pra ler |
 
@@ -403,3 +403,11 @@ cd server && bun test
 Com `GYMMR_SERVER` e `GYMMR_SESSION_TOKEN` no ambiente, `LiveTest` no app chama a IA de verdade por esse servidor. No servidor, `live.test.ts` faz o mesmo com `AGNES_API_KEY` ou `OPENROUTER_API_KEY`. Os dois gastam da cota da conta.
 
 Os prints usam um boneco desenhado no próprio teste (`training/Sample.kt`), nunca a arte do RepDB.
+
+### Aceite no cadastro
+
+O Google abre uma sessão. A conta de treino só é criada após confirmar os três campos em `/cadastro`. O painel de gestão das academias continua independente do consentimento pessoal para treinar. Quem já tem conta e precisa renovar o aceite mantém o plano e o histórico. O app recebe o código compatível `no_account` para abrir o cadastro no site.
+
+Os documentos públicos em `/termos` e `/privacidade` vêm de `server/src/legal/*.md`. Antes da publicação, finalize as minutas e confira os dados dos fornecedores e as condições de tratamento. O servidor calcula a versão a partir dos documentos, das três declarações em `server/src/legal.ts` e do número do aviso de IA. Até uma alteração de formatação pede novo aceite após reiniciar o servidor.
+
+A tabela `legal_version` guarda o conteúdo de cada versão. Cada registro em `consent` representa a confirmação das três declarações, com horário UTC do servidor. A retirada pelo painel suspende o acesso online ao treino e a divulgação de frequência. A exclusão da conta elimina o histórico pessoal de aceites. Dados locais e pedidos já transmitidos a fornecedores não são apagados pela retirada.

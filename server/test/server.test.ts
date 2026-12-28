@@ -1,3 +1,4 @@
+import { consentingStore } from "./session";
 import { testAccount, testToken } from "./session";
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
@@ -57,7 +58,7 @@ const { CHAT_MODEL: _, VISION_MODEL: __, ...unset } = env;
 const servers: ReturnType<typeof Bun.serve>[] = [];
 function start(changes: Partial<Record<keyof Config, string>> = {}, sessions?: Sessions) {
   const config = readConfig({ ...env, ...changes });
-  const server = Bun.serve({ port: 0, fetch: createApp(config, sessions).fetch });
+  const server = Bun.serve({ port: 0, fetch: createApp(config, sessions, consentingStore(config.DATA_FILE)).fetch });
   servers.push(server);
   return server.url.origin;
 }

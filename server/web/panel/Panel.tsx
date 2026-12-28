@@ -40,6 +40,7 @@ export function Panel() {
   const places = me ? placesOf(me) : [];
   // With nowhere to go in here, something is missing, and that page knows what.
   useEffect(() => {
+    if (me?.account && !me.legal.accepted && !me.admin && !me.gyms.length) return location.replace("/cadastro");
     if (me && !places.length) location.replace(me.account ? "/plano" : "/cadastro");
   }, [me]);
   const [place] = places.find(([id]) => id === path) ?? places[0] ?? [""];
@@ -51,6 +52,7 @@ export function Panel() {
           gymmr
         </a>
         <nav aria-label="Painel">
+          {me && !me.legal.accepted && <a href="/cadastro">Ativar treinos</a>}
           {places.map(([id, label]) => (
             <a key={id} href={`#/${id}`} aria-current={id === place ? "page" : undefined}>
               {label}
