@@ -63,7 +63,7 @@ Uma versão mais nova gera um aviso no canal **Atualizações do app**. Sem perm
 
 ### Lembretes e mensagens
 
-**Lembrete de treino:** fica na aba Treino. É o próprio celular que agenda, sem servidor. Começa com os dias e o horário do cadastro.
+**Lembrete de treino:** a aba Hoje pergunta se a pessoa quer avisos quando há treino agendado. Depois de responder, ela pode mudar a escolha na aba Treino. É o próprio celular que agenda, sem servidor. A pessoa escolhe o horário. Os dias seguem o calendário do plano, inclusive na semana de adaptação. Sem treino agendado, o lembrete fica em pausa.
 
 **Push:** pelo Firebase Cloud Messaging. Precisa de três coisas:
 
@@ -314,7 +314,7 @@ Pra ver o resultado aqui: `python server/art/animate.py PASTA_DO_REPDB /tmp/spri
 - **Tendência:** reta das últimas 4 semanas, a partir de 4 pesagens em 10 dias, com a folga do lado. Se a folga é maior que a mudança, o app diz "Peso parado". O servidor faz a mesma conta (`server/food/ferramentas`), e um teste confere que os dois dão o mesmo número.
 - O peso fica no celular e funciona sem internet. Só vai pro servidor depois do "Aceito", e o que ainda não foi enviado sempre ganha do que o servidor tem (`food/Pantry.kt`).
 - **O que ele muda:** o `weightKg` do perfil acompanha a média da semana. A dieta, o plano do mês, a revisão de domingo e o coach recebem a média e a tendência (`server/src/weight.ts`).
-- O lembrete é do celular, com dias e hora, como o do treino. No dia em que a pessoa já se pesou ele não toca.
+- O lembrete é do celular, com dias e hora à escolha. No dia em que a pessoa já se pesou ele não toca.
 
 ## Dieta
 

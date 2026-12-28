@@ -59,6 +59,8 @@ import com.gymmr.app.home.ReadyActions
 import com.gymmr.app.home.Tab
 import com.gymmr.app.home.TodayTab
 import com.gymmr.app.home.TrainingTab
+import com.gymmr.app.notify.TrainingInvitation
+import com.gymmr.app.notify.Reminders
 import com.gymmr.app.notify.UpdateNotice
 import com.gymmr.app.notify.Updates
 import com.gymmr.app.onboarding.Stage
@@ -145,6 +147,23 @@ class ScreensTest {
     private val store by lazy { AthleteStore(compose.activity, account.email) }
 
     private val kitchen by lazy { Kitchen(store, null, Mutex(), CoroutineScope(Dispatchers.Unconfined)) }
+
+    @Test
+    fun trainingInvitationCanBeDeclined() {
+        compose.setContent { TrainingInvitation(Sample.Athlete, Sample.book(Sample.Day), Sample.Day) }
+        compose.onNodeWithText("Agora não").performClick()
+        compose.onNodeWithText("Ligar lembrete").assertDoesNotExist()
+        check(Reminders.Training.saved(compose.activity)?.on == false)
+    }
+
+    @Test
+    fun trainingInvitationOffersOnlyTime() {
+        compose.setContent { TrainingInvitation(Sample.Athlete, Sample.book(Sample.Day), Sample.Day) }
+        compose.onNodeWithText("Ligar lembrete").performClick()
+        compose.onNodeWithText("Horário", substring = true).assertExists()
+        compose.onNodeWithText("seg").assertDoesNotExist()
+        check(Reminders.Training.saved(compose.activity)?.on == true)
+    }
 
     private fun openHome(day: LocalDate = Sample.Day, book: Book = Sample.book(day), going: Session? = null) {
         Sample.drawStandIns(compose.activity)
