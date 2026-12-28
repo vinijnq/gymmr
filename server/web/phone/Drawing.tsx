@@ -58,7 +58,7 @@ export function useStrip(id: string | undefined): Strip | null | undefined {
       gone = true;
     };
   }, [id]);
-  return got?.id === id ? got.strip : undefined;
+  return got && got.id === id ? got.strip : undefined;
 }
 
 /** Only moves while on screen, and holds the peak for whoever asked the system for less motion. */
