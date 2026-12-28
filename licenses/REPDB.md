@@ -14,7 +14,7 @@ What that means here:
 - The data and the pictures may not be handed out again, converted or not. So they are not in this repository, in its
   screenshots, in the APK or in anything CI uploads. The server's image makes them while it is built, and serves them
   to whoever is signed in. Anybody else only gets the ones that the phones of the website show, from the fixed list
-  `SHOWN` in `server/src/website.ts`, with no way to ask for that list. That image must not go to a public registry.
+  `SHOWN` in `server/src/shown.ts`, with no way to ask for that list. That image must not go to a public registry.
 - The pictures may not be fed to generative AI. `server/art/animate.py` only sorts, moves and recolors pixels.
 - The animations in `premium-samples` are not used.
 

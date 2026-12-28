@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { previews, withPreview } from "./preview";
 import { Quota } from "./quota";
+import { SHOWN } from "./shown";
 import type { Store } from "./store";
 
 /** What a person or a gym is called. */
@@ -26,18 +27,6 @@ const contact = z
 
 /** Nothing on these pages comes from anywhere else, and Google is a page of its own that people go to and come back from. */
 const PRIVATE = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-/**
- * The drawings on the phones of the site, which are the ones of `web/phone/plan.ts`. RepDB lets us show its drawings
- * on a website and not hand them out, so there is no list to ask for and all the others stay behind the sign-in.
- */
-export const SHOWN = new Set([
-  "squat", "db-goblet-squat", "leg-press", "leg-curl", "dumbbell-calf-raise", "bench-press", "db-bench-press", "incline-db-press",
-  "cable-fly", "tricep-pushdown", "lat-pulldown", "barbell-row", "barbell-curl", "incline-bench-press", "cable-chest-press",
-  "dumbbell-floor-press", "db-fly", "skull-crusher", "overhead-tricep-extension", "leg-extension", "db-lunge", "bulgarian-split-squat",
-  "romanian-deadlift", "dumbbell-romanian-deadlift", "cable-pull-through", "barbell-calf-raise", "straight-arm-pulldown",
-  "bent-over-db-row", "cable-bent-over-row", "bicep-curl", "cable-curl",
-]);
-
 /** @param drawings the folder that `art/animate.py` filled. */
 export function website(store: Store, drawings = "sprites") {
   const site = new Hono();

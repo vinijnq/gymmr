@@ -6,6 +6,7 @@ import { progressIn } from "./Growth";
 import { Launch } from "./Launch";
 import { Brand } from "./parts";
 import { chestDay, exercises, fitted, lastOf, legDay, number, weeks, weeksIn } from "./plan";
+import { SHOWN } from "../../src/shown";
 import { newGym, type Gym } from "../theme";
 import { equipment } from "../equipment";
 import { Setup } from "./Setup";
@@ -58,6 +59,10 @@ test("the other buttons do what the app does", () => {
   expect(current(said)).toMatchObject({ kg: 72, rest: 180 });
   expect(undo(said).blocks).toEqual(legs.blocks);
   expect(totalSets(answer(legs, asks[1]))).toBeLessThan(totalSets(legs));
+});
+
+test("the server hands out the drawings of these phones, and no other", () => {
+  expect([...SHOWN].sort()).toEqual(Object.keys(exercises).sort());
 });
 
 test("the drawings move at the pace of the app", () => {

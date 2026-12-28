@@ -4,8 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../src/store";
-import { SHOWN, website } from "../src/website";
-import { exercises } from "../web/phone/plan";
+import { website } from "../src/website";
 import { rate } from "../web/rate";
 
 test("monthly unit cost falls to R$ 5 at 150 students, then stays there", () => {
@@ -64,8 +63,7 @@ test("public contact requests are validated and kept once per email and audience
   }
 });
 
-test("anybody gets the drawings that the phones of the site show, and no other", async () => {
-  expect([...SHOWN].sort()).toEqual(Object.keys(exercises).sort());
+test("anybody gets the drawings on the list, and no other", async () => {
   const folder = mkdtempSync(join(tmpdir(), "drawings-"));
   try {
     for (const name of ["squat.png", "deadlift.png", "sprites.json"]) writeFileSync(join(folder, name), name);

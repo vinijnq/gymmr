@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * The drawing of an exercise, moving as in the app: see Sprites.kt and Drawing.kt. The strips are made by
- * art/animate.py out of RepDB, and `src/website.ts` only has the ones of these phones.
+ * art/animate.py out of RepDB, and the server only hands out the ones in `src/shown.ts`.
  */
 export const FRAME = 128;
 const STEP = 90;
