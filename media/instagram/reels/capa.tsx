@@ -1,8 +1,8 @@
-import React from 'react'
 import { Still, registerRoot } from 'remotion'
 import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource-variable/mona-sans/index.css'
-import { Mascot, Bro, red, ink, Logo, milk, star, gold, pen } from './Art'
+import { Mascot, Bro, Logo } from './Art'
+import { red, ink, milk, star, gold, pen } from './desenho'
 
 function Capa() {
   return (

@@ -7,18 +7,33 @@ from getpass import getpass
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-MASCOTE = "225d877aa7c3485eaea3d4ca1fac2a6d"
+MASCOTE = "85c8638781a241f4bb3a866721e8507f"
 ALUNO = "817dc801f3054b669e522774e8699d26"
 FALAS = [
-    ("inicio", MASCOTE, "[friendly, curious] Ô, irmão! Faltam quantas séries aí?"),
-    ("duas", ALUNO, "[casual] Só mais duas, chefe."),
-    ("agora", MASCOTE, "[old man, tired, raspy] E agora, meu filho? Falta quanto?"),
+    (
+        "inicio",
+        MASCOTE,
+        "[bright, friendly, curious] Ô, irmão! Faltam quantas séries aí?",
+    ),
+    ("boa", MASCOTE, "[cheerful] Ah, beleza!"),
+    (
+        "agora",
+        MASCOTE,
+        "[exhausted, old lady, raspy] E agora, meu filho? Falta quanto?",
+    ),
     (
         "final",
         MASCOTE,
-        "[upbeat] O aparelho tá ocupado? Seu treino não precisa ficar parado. Troca o exercício no Jímmer e bora treinar!",
+        "[smiling, conversational] O aparelho tá ocupado? Seu treino não precisa ficar parado. Troca o exercício no Jímmer e bora treinar!",
     ),
-    ("reels", ALUNO, "[casual] Duas séries? Não, pô. Dois vídeos."),
+    ("duas", ALUNO, "[deep voice, distracted, deadpan] Só mais duas, chefe."),
+    ("ainda", ALUNO, "[low male voice, distracted, flat] Só mais duas."),
+    (
+        "reels",
+        ALUNO,
+        "[low male voice, slightly confused] Duas séries? [pause] Não, pô. Dois vídeos.",
+    ),
+    ("suspiro", MASCOTE, "[sighs deeply] Ai, meu Deus..."),
 ]
 
 

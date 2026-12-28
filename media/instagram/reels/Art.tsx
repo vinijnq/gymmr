@@ -1,23 +1,6 @@
-import React from 'react'
-export const ink = '#171318',
-  red = '#f04b18',
-  milk = '#fff6df',
-  gold = '#ffc534'
-export const pen = {
-  stroke: ink,
-  strokeWidth: 4,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const
-export const clamp = (x: number) => Math.min(1, Math.max(x, 0))
-export const ramp = (x: number, a: number, b: number) => clamp((x - a) / (b - a))
-export const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3)
-export function pop(x: number) {
-  const k = clamp(x) - 1
-  return 1 + 2.9 * k ** 3 + 1.9 * k * k
-}
-export const wave = (t: number) => Math.sin(t * 2 * Math.PI)
-export const star = 'M0 -33 Q3 -4 22 0 Q3 4 0 33 Q-3 4 -22 0 Q-3 -4 0 -33'
+import { Reactions, fatigue } from './Espera'
+import { ink, red, milk, gold, pen, wave, ramp, ease, star } from './desenho'
+
 export function Logo({ color = ink }: { color?: string }) {
   return (
     <g fill={color}>
@@ -133,7 +116,7 @@ export function Weight({ x, y, r = 0 }: { x: number; y: number; r?: number }) {
 export function Mascot({
   t,
   age = 0,
-  talk = false,
+  talk = 0,
   pose = 'wait',
   fear = 0,
   walk = 0,
@@ -141,7 +124,7 @@ export function Mascot({
 }: {
   t: number
   age?: number
-  talk?: boolean
+  talk?: number
   pose?: string
   fear?: number
   walk?: number
@@ -151,23 +134,34 @@ export function Mascot({
     ask = pose === 'ask',
     thumb = pose === 'thumb',
     phone = pose === 'phone'
-  const bob = 3 * wave(t * 0.8) + Math.abs(walk) * -9,
+  const story = !lift
+  const tired = story ? fatigue(t) : 0
+  const exhale = story ? ramp(t, 20.46, 20.8) * (1 - ramp(t, 21.08, 21.36)) : 0
+  const nod = thumb ? Math.sin((t - 3.9) * Math.PI * 2) * 9 : 0
+  const bob = 3 * wave(t * 0.8) + Math.abs(walk) * -9 + nod + exhale * 12 - fear * 12 - 4 * talk,
     handY = lift ? 12 + 62 * wave(t - 0.05) : 0
-  const lean = age * 7 + (ask ? -4 : 0) + 2 * wave(t * 0.75)
+  const lean =
+    age * 5 +
+    (ask ? -7 + 3 * wave(t * 0.84) : 0) +
+    2 * wave(t * 0.75) +
+    tired * 4 +
+    exhale * 9 -
+    fear * 8
+  const reach = phone ? ease((t - 21.45) / 0.4) : 0
   const smile = ask || thumb || phone || lift
   const lx = lift ? -109 : -85,
     ly = lift ? handY : 58 + bob,
-    rx = lift ? 110 : phone ? 103 : age > 0.6 ? 98 : ask ? 92 : thumb ? 107 : 88
+    rx = lift ? 110 : phone ? 73 + 30 * reach : age > 0.6 ? 98 : ask ? 92 : thumb ? 107 : 88
   const ry = lift
     ? handY
     : phone
-      ? -12 + bob
+      ? 65 - 84 * reach + bob
       : age > 0.6
         ? 41
         : ask
           ? -25 + 6 * wave(t * 1.5)
           : thumb
-            ? -22 + bob
+            ? -22 + bob + 45 * (1 - ease((t - 3.9) * 4))
             : 62 + bob
   const armL = lift
     ? `M-55 12 Q-106 ${Math.max(52, ly + 54)} ${lx} ${ly + 13}`
@@ -181,8 +175,8 @@ export function Mascot({
         : age > 0.6
           ? 'M54 12 Q75 31 94 40'
           : `M54 12 C92 10 99 20 ${rx} ${ry}`
-  const blink = t % 2.7 > 2.54 && t % 2.7 < 2.68
-  const open = talk ? 5 + 8 * Math.abs(wave(3.85 * t)) : 0
+  const blink = (t % 2.7 > 2.54 && t % 2.7 < 2.68) || exhale > 0.79 || (t > 9.28 && t < 9.61)
+  const open = 3 + 12 * talk
   return (
     <g {...pen}>
       <path
@@ -202,10 +196,15 @@ export function Mascot({
       <g transform={`translate(0 ${bob}) rotate(${lean} 0 45)`} stroke="none">
         <path fill="#100f12" d="M-68 71 V4H-34V-35H12V-82H69V71Z" />
         <path fill={red} d="M-57 -94H1V-47H-57Z" />
-        <g transform={`translate(${look * 9} 0)`}>
+        {story && <Reactions t={t} />}
+        <g transform={`translate(${look * 9} ${tired * 4 - 4 * fear})`}>
           {[0, 1].map((i) => (
             <g key={i} transform={`translate(${6 + i * 26} -2)`}>
-              <ellipse rx={8 + fear * 2} ry={blink ? 1 : 21 + fear * 4 - age * 10} fill="white" />
+              <ellipse
+                rx={8 + fear * 2}
+                ry={blink ? 1 : 21 + fear * 4 - age * 8 - tired * 5}
+                fill="white"
+              />
               {fear > 0.3 && <ellipse rx="2.8" ry="6" fill={ink} />}
               {age > 0.1 && <path stroke="white" strokeWidth={6 * age} d="M-9 -19L9 -15" />}
             </g>
@@ -226,18 +225,24 @@ export function Mascot({
               />
             </g>
           )}
-          {talk || fear > 0.2 ? (
+          {talk > 0.08 || fear > 0.2 ? (
             <g>
               <ellipse
                 cx="19"
                 cy="35"
-                rx={talk ? 15 : 10}
+                rx={talk ? 9 + 6 * talk : 10}
                 ry={talk ? open : 14}
                 fill="#521a23"
                 stroke={age > 0.5 ? ink : 'white'}
                 strokeWidth="2.7"
               />
-              <ellipse cx="19" cy={35 + (talk ? open : 14) * 0.48} rx="7" ry="3" fill="#fc7661" />
+              <ellipse
+                cx="19"
+                cy={35 + (talk ? open : 14) * 0.48}
+                rx="6"
+                ry={Math.min(open * 0.34, 3)}
+                fill="#fc7661"
+              />
             </g>
           ) : (
             <path
@@ -266,7 +271,7 @@ export function Mascot({
         <>
           <RestingGlove x={lx} y={ly} />
           {ask || thumb || phone || age > 0.6 ? (
-            <g transform={`translate(${rx} ${ry})`}>
+            <g transform={`translate(${rx} ${ry}) rotate(${phone ? 48 * (1 - reach) : 0})`}>
               {phone ? (
                 <PhoneGlove />
               ) : age > 0.6 ? (
@@ -288,10 +293,13 @@ export function Mascot({
 const skin = '#d67a4f',
   shade = '#af503b',
   hair = '#29202a'
-export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
-  const nod = 3 * wave(0.67 * t),
+export function Bro({ t, talk = 0 }: { t: number; talk?: number }) {
+  const glance = ramp(t, 16.47, 16.73) * (1 - ramp(t, 19.82, 20.12))
+  const blink = t % 3.1 > 2.91 && t % 3.1 < 3.04
+  const nod = 3 * wave(0.67 * t) - 4 * talk,
+    tilt = 10 - 18 * glance - 5 * talk + 1.5 * wave(t * 0.6),
     swipe = wave(t * 1.3),
-    mouth = 4 + 7 * Math.abs(wave(t * 3.6))
+    mouth = 2.7 + 10.2 * talk
   return (
     <g {...pen}>
       {/* Bench and bar */}
@@ -343,7 +351,7 @@ export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
           fill={skin}
         />
         <path d="M-103 -13Q-78 -29 -65 -7" fill="none" />
-        <g transform={`translate(-6 ${nod * 0.7}) rotate(${talk ? -5 : 7})`}>
+        <g transform={`translate(${-6 - 6 * glance} ${nod * 0.7 - 7 * glance}) rotate(${tilt} -5 -84)`}>
           <path
             d="M-66 -151Q-59 -205 18 -184L51 -156L44 -100Q40 -68 -11 -70Q-51 -64 -53 -94Z"
             fill={skin}
@@ -360,20 +368,37 @@ export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
           />
           <path d="M41 -119Q58 -144 67 -122Q74 -103 47 -101" fill={skin} />
           <circle cx="58" cy="-103" r="5" fill={gold} />
-          <path d="M-52 -134H-25 M-8 -137L18 -140" fill="none" strokeWidth="8" />
+          <path
+            d={`M-52 ${-134 - 6 * glance}L-25 -134 M-8 -137L18 ${-140 + 3 * glance}`}
+            fill="none"
+            strokeWidth="8"
+          />
           {[-39, 4].map((x) => (
-            <g key={x}>
+            <g
+              key={x}
+              transform={`translate(0 -123) scale(1 ${blink ? 0.06 : 1 + glance * 0.21}) translate(0 123)`}
+            >
               <path
                 d={`M${x - 11} -126 h23 q-2 18 -13 16 q-11 0 -10 -16`}
                 fill="white"
                 strokeWidth="2.5"
               />
-              <ellipse cx={x - 4} cy="-120" rx="4" ry="6" />
+              <ellipse cx={x - 2 - 4 * glance} cy={-119 + glance * 2} rx="4" ry="6" />
             </g>
           ))}
           <path d="M-19 -122l-11 13q-1 6 11 5" fill={shade} strokeWidth="3" />
-          {talk ? (
-            <ellipse cx="-12" cy="-88" rx="12" ry={mouth} fill="#521d2b" strokeWidth="3" />
+          {talk > 0.09 ? (
+            <g>
+              <ellipse cx="-12" cy="-87" rx={7 + 8 * talk} ry={mouth} fill="#521d2b" strokeWidth="3" />
+              <ellipse
+                cx="-12"
+                cy={-87 + mouth * 0.53}
+                rx={4 + talk * 2}
+                ry={mouth * 0.26}
+                fill="#eb7267"
+                stroke="none"
+              />
+            </g>
           ) : (
             <path d="M-19 -86q14 3 24 -6" fill="none" strokeWidth="3" />
           )}
@@ -389,7 +414,7 @@ export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
           <path d="M-110 8 Q-98 -8 -69 -3 L-55 -14 L-39 20 Q-48 43 -92 45 Q-119 39 -110 8Z" />
           <path d="M65 -62 Q106 -61 105 -23 Q130 31 84 44 Q51 56 6 26 L-6 13 L9 -15 L28 -4 L55 5 Q50 -16 61 -30" />
           <path d="M58 6q22 -16 39 -7 M65 -25q19 -12 33 -2" fill="none" strokeWidth="3" />
-          <g transform="translate(-32 -17) rotate(-10)">
+          <g transform={`translate(-32 ${-17 + glance * 6}) rotate(${-10 + 2 * glance})`}>
             {/* Palms and thumbs behind the screen */}
             <path d="M-60 21 Q-51 5 -41 1 Q-38 -22 -28 -23 L-17 -16 L-12 28 Q-25 46 -51 46" />
             <path
