@@ -5,7 +5,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
-import com.gymmr.app.athlete.Availability
+import com.gymmr.app.athlete.AthleteStore
+import com.gymmr.app.auth.SessionStore
+import com.gymmr.app.training.Book
+import java.time.LocalDate
 import com.gymmr.app.athlete.Fields
 import com.gymmr.app.athlete.Profile
 import com.gymmr.app.athlete.TimeOfDay
@@ -26,15 +29,21 @@ data class Reminder(val on: Boolean, val days: Set<DayOfWeek>, val minutes: Int)
         .map { now.toLocalDate().plusDays(it).atTime(time).atZone(now.zone) }
         .firstOrNull { it.dayOfWeek in days && it.isAfter(now) }
 
+    fun nextTraining(now: ZonedDateTime, book: Book): ZonedDateTime? {
+        if (!on) return null
+        return book.trainingDates(now.toLocalDate())
+            .map { it.atTime(time).atZone(now.zone) }
+            .filter { it.isAfter(now) }
+            .minOrNull()
+    }
+
     companion object {
         /** Three times a week shows a trend in two weeks, and mornings are when a scale is most alike. */
         val WeighIn = Reminder(on = false, days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), minutes = 7 * 60)
 
-        /** What the onboarding already knows: the days that work, at the usual time of day. */
         fun suggested(profile: Profile) = Reminder(
             on = false,
-            days = profile[Fields.Days].orEmpty().withIndex()
-                .filter { it.value == Availability.Yes }.map { DayOfWeek.of(it.index + 1) }.toSet(),
+            days = emptySet(),
             minutes = 60 * when (profile[Fields.Time]) {
                 TimeOfDay.EarlyMorning -> 6
                 TimeOfDay.Morning -> 9
@@ -46,6 +55,19 @@ data class Reminder(val on: Boolean, val days: Set<DayOfWeek>, val minutes: Int)
         )
     }
 }
+
+// The newest plan wins when a replacement overlaps an older one.
+internal fun Book.trainingDates(from: LocalDate): Sequence<LocalDate> =
+    months.asSequence().flatMap { it.calendar }
+        .distinctBy { it.start }
+        .flatMap { week ->
+            val start = LocalDate.parse(week.start)
+            week.workouts.map { start.plusDays(it.day.toLong()) }
+        }
+        .filter { it >= from }
+
+private fun trainingBook(context: Context): Book =
+    SessionStore(context).account?.let { AthleteStore.shared(context, it.email).book } ?: Book()
 
 /** Keeps each reminder and the one alarm that stands for its next time. */
 enum class Reminders(private val file: String, val channel: String, val title: String, val body: String) {
@@ -60,7 +82,7 @@ enum class Reminders(private val file: String, val channel: String, val title: S
     fun saved(context: Context): Reminder? = prefs(context).takeIf { it.contains("minutes") }?.let { prefs ->
         Reminder(
             on = prefs.getBoolean("on", false),
-            days = prefs.getStringSet("days", null).orEmpty().map(DayOfWeek::valueOf).toSet(),
+            days = if (this == Training) emptySet() else prefs.getStringSet("days", null).orEmpty().map(DayOfWeek::valueOf).toSet(),
             minutes = prefs.getInt("minutes", 0),
         )
     }
@@ -68,11 +90,14 @@ enum class Reminders(private val file: String, val channel: String, val title: S
     fun save(context: Context, reminder: Reminder) {
         prefs(context).edit {
             putBoolean("on", reminder.on)
-            putStringSet("days", reminder.days.map { it.name }.toSet())
+            if (this@Reminders == Training) remove("days") else putStringSet("days", reminder.days.map { it.name }.toSet())
             putInt("minutes", reminder.minutes)
         }
         schedule(context)
     }
+
+    fun dueToday(context: Context, day: LocalDate): Boolean =
+        saved(context)?.on == true && (this != Training || day in trainingBook(context).trainingDates(day))
 
     fun clear(context: Context) {
         prefs(context).edit { clear() }
@@ -90,7 +115,9 @@ enum class Reminders(private val file: String, val channel: String, val title: S
             Intent(context, ReminderReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val next = saved(context)?.next(now)
+        val next = saved(context)?.takeIf { it.on }?.let {
+            if (this == Training) it.nextTraining(now, trainingBook(context)) else it.next(now)
+        }
         if (next == null) alarms.cancel(pending)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toInstant().toEpochMilli(), pending)
     }

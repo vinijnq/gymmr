@@ -59,6 +59,7 @@ import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.Notices
 import com.gymmr.app.notify.Push
 import com.gymmr.app.notify.Reminders
+import com.gymmr.app.notify.TrainingInvitation
 import com.gymmr.app.notify.UpdateNotice
 import com.gymmr.app.notify.Updates
 import com.gymmr.app.onboarding.ChangedNotice
@@ -120,6 +121,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
         val gate = session.gate
         // They start over when the gate opens, since all they had to tell or to ask was turned down until then.
         LaunchedEffect(trainer, gate) { trainer.run(online) }
+        LaunchedEffect(store, store.book.months) { Reminders.Training.schedule(context) }
         LaunchedEffect(kitchen, gate) { kitchen.run(online) }
         // Once per start: the server may have lost the phone's address, or Firebase given it a new one.
         LaunchedEffect(account.email, gate) { if (gate == null) Push.register(context) }
@@ -266,7 +268,10 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
                     tab == Tab.Today -> TodayTab(
                         today, store.going.session, catalog, account,
                         onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
-                    ) { rest(onFood) }
+                    ) {
+                        TrainingInvitation(store.profile, today.book, day)
+                        rest(onFood)
+                    }
                     else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress })
                 }
             }
