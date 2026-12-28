@@ -1,117 +1,100 @@
+"""Run inside audio/. Export both the soundtrack and the dialogue animation cues."""
+
+import json
+import subprocess
+from pathlib import Path
+
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, resample, sosfilt
+from scipy.signal import butter, sosfilt
 
 S = 48000
-mix = np.zeros((30 * S, 2))
+LENGTH = 30 * S
+mix = np.zeros((LENGTH, 2))
+seconds = np.arange(LENGTH) / S
+voices = np.zeros((2, LENGTH))
+cues = [
+    ("inicio", 0.10, 0),
+    ("duas", 2.42, 1),
+    ("boa", 3.97, 0),
+    ("agora", 12.47, 0),
+    ("ainda", 15.18, 1),
+    ("reels", 16.58, 1),
+    ("suspiro", 20.33, 0),
+    ("final", 22.85, 0),
+]
 
 
-def read(n):
+def load(n):
     r, x = wavfile.read(n + ".wav")
-    if r != S:
-        raise ValueError(f"{n}.wav precisa estar em {S} Hz")
+    assert r == S
     return x.astype(float) / 32768
 
 
-def add(t, x, v, st=0):
-    if x.ndim == 1:
-        x = np.stack([x * (1 - st), x * (1 + st)], 1)
-    a = int(t * S)
-    b = min(len(mix), a + len(x))
-    mix[a:b] += v * x[: b - a]
+def filt(x, lo, hi):
+    return sosfilt(butter(2, [lo, hi], fs=S, btype="bandpass", output="sos"), x, axis=0)
 
 
-def norm(x, level):
-    return x * level / np.sqrt(np.mean(x * x))
+def rms(x):
+    return np.sqrt(np.mean(x**2))
 
 
-def speak(n, t, rate=1):
-    x = read(n)
-    x = resample(x, int(len(x) / rate))
-    x = norm(x, 0.165)
-    add(t, x, 1)
-    add(t + 0.073, x, 0.055, 0.55)
-    add(t + 0.119, x, 0.045, -0.45)
+for n, t, character in cues:
+    x = filt(load(n), 78 if character else 108, 12600)
+    # Mild compression. Preserve syllables and breaths.
+    x = np.tanh(x * 0.155 / rms(x))
+    x *= 0.129 / rms(x) * (0.79 if n == "suspiro" else 1)
+    if n == "final":
+        # Hold after "Gymmr" so "e bora treinar" lands on the end card.
+        cut = round(4.812 * S)
+        fade = round(0.008 * S)
+        x[cut - fade : cut] *= np.linspace(1, 0, fade)
+        x[cut : cut + fade] *= np.linspace(0, 1, fade)
+        x = np.concatenate((x[:cut], np.zeros(round(0.61 * S)), x[cut:]))
+    start = round(t * S)
+    voices[character, start : start + len(x)] = x
+    balance = 0.046 if character else (-0.046 if n != "final" else 0)
+    mix[start : start + len(x)] += x[:, None] * [1 - balance, 1 + balance]
 
-
-speak("inicio", 0.13, 1.035)
-speak("duas", 2.65)
-speak("agora", 12.47)
-speak("duas", 15.18)
-speak("reels", 17.13)
-speak("final", 22.8)
-y = norm(read("score"), 0.1)
-T = np.arange(len(y)) / S
-vol = np.interp(
-    T,
-    [
-        0,
-        0.1,
-        3.7,
-        4,
-        12,
-        12.4,
-        15.97,
-        16.32,
-        19.78,
-        20,
-        22.4,
-        22.78,
-        28.89,
-        29.17,
-        29.77,
-        29.99,
-    ],
-    [0, 0.47, 0.47, 0.93, 1, 0.39, 0.39, 0, 0, 0.95, 0.92, 0.42, 0.44, 0.93, 0.85, 0],
+# 30 fps mouth openings from each voice separately, before music and ambience.
+energy = np.sqrt(np.mean(voices.reshape(2, 900, -1) ** 2, axis=2))
+cues_by_frame = []
+for e in energy:
+    a = np.clip((e - 0.011) / 0.22, 0, 1) ** 0.65
+    a = np.convolve(a, [0.14, 0.76, 0.1], mode="same")
+    cues_by_frame.append(np.round(100 * a).astype(int).tolist())
+Path("../bocas.json").write_text(
+    json.dumps(cues_by_frame, separators=(",", ":")) + "\n"
 )
-add(0, y * vol[:, None], 1)
-rng = np.random.default_rng(15)
-
-
-def fx(t, d, f, g, v, p=0, noise=0, attack=0.03):
-    a = np.arange(int(S * d)) / S
-    u = a / d
-    x = np.sin(2 * np.pi * (f * a + (g - f) * a * a / (2 * d)))
-    n = sosfilt(
-        butter(
-            2, [max(60, min(f, g)), max(f, g) + 1000], fs=S, btype="band", output="sos"
-        ),
-        rng.normal(size=len(a)),
-    )
-    x = x * (1 - noise) + norm(n, 0.45) * noise
-    x *= np.interp(u, [0, attack, 1], [0, 1, 0]) ** 2
-    add(t, x, v, p)
-
-
-for t in [
-    0,
-    2.38,
-    4.14,
-    5.14,
-    7.07,
-    8.85,
-    10.52,
-    12.18,
-    16.31,
-    19.93,
-    21.8,
-    26.03,
-    28.3,
-]:
-    fx(t, 0.30, 400, 110, 0.22, noise=1, attack=0.55)
-for j in range(23):
-    t = 5.34 + 7 * (1 - (1 - j / 23) ** 1.42)
-    fx(t, 0.072, 1250 + 490 * (j % 2), 430, 0.185, 0.28 * (-1) ** j, 0.43)
-for t in [4.32, 7.25, 9.05, 10.7, 12.32, 20.39, 21.56, 24.34, 26.31]:
-    fx(t, 0.147, 330, 970, 0.155)
-for t in [16.48, 20.08, 26.26, 28.57]:
-    fx(t, 0.42, 150, 32, 0.34)
-for t in [16.62, 16.79, 16.91]:
-    fx(t, 0.11, 540, 152, 0.11, noise=0.59)
-for t in [24.42, 24.53, 28.57]:
-    fx(t, 0.35, 1450, 1452, 0.096)
-for t in [26.51, 27.54]:
-    fx(t, 0.24, 607, 530, 0.125, noise=0.76)
-    fx(t + 0.064, 0.18, 2000, 1995, 0.053)
-mix = np.tanh(mix * 1.52) * 0.9
-wavfile.write("mix.wav", S, (mix * 32767).astype("int16"))
+room = filt(load("academia"), 65, 4900)
+room = 0.006 * room / rms(room)
+mix += np.tanh(room / 0.049) * 0.049
+# A solo guitar only during the time lapse and the transition back to training.
+g = filt(load("score"), 75, 7000)
+g *= 0.054 / rms(g)
+gain = np.interp(
+    seconds,
+    [0, 4.95, 5.51, 11.58, 12.49, 20.9, 21.86, 22.58, 22.86, 28.36, 28.8, 29.48, 29.98],
+    [0, 0, 0.88, 0.88, 0, 0, 0.82, 0.82, 0.39, 0.39, 0.83, 0.78, 0],
+)
+mix += g * gain[:, None]
+mix *= np.interp(seconds, [0, 0.076, 29.84, 30], [0, 1, 1, 0])[:, None]
+wavfile.write("mix.wav", S, (np.clip(mix, -0.98, 0.98) * 32767).astype("int16"))
+subprocess.run(
+    [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        "mix.wav",
+        "-af",
+        "loudnorm=I=-15:TP=-2:LRA=9",
+        "-ar",
+        "48000",
+        "-b:a",
+        "256k",
+        "../public/som.mp3",
+    ],
+    check=True,
+)

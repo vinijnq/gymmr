@@ -4,7 +4,7 @@ Três ideias aprovadas para Reels de 30 segundos. O mascote preto de tênis lara
 
 ## 01 • O cara que mora no aparelho
 
-O mascote quer usar o banco de supino. “Ô, irmão! Faltam quantas séries aí?” O cara, de olho no celular, diz “Só mais duas, chefe”. As estações passam. O mascote ganha barba branca e bengala. “E agora, meu filho? Falta quanto?” O cara nem se mexeu. “Só mais duas, chefe.”
+O mascote quer usar o banco de supino. “Ô, irmão! Faltam quantas séries aí?” O cara, de olho no celular, diz “Só mais duas, chefe”. As estações passam. O mascote ganha barba branca e bengala. “E agora, meu filho? Falta quanto?” O cara continua no celular. “Só mais duas.”
 
 Na versão do vídeo, o cara explica que está contando vídeos. O mascote toca em “Aparelho ocupado” no Gymmr e segue o treino com halteres. O exemplo pressupõe uma alternativa disponível no plano.
 

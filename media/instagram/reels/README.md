@@ -2,7 +2,7 @@
 
 Episódio 1 dos [Reels do gymmr](../ideias.md). O título de capa é “O dono do supino”. O vídeo dura 30 segundos em 1080 × 1920, 30 fps. As legendas ficam no próprio vídeo. O SRT é opcional.
 
-O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. As falas foram geradas com Fish Audio S3 Pro gratuito, nas duas vozes masculinas brasileiras de `server/src/voices.ts`. Trilha original gerada no Sound. Não é preciso usar uma chave para renderizar.
+O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. As falas foram geradas com Fish Audio S3 Pro gratuito, com uma voz feminina para o mascote e uma voz masculina grave para o dono do supino. O som ambiente de academia e o violão foram gerados no Sound. Não é preciso usar uma chave para renderizar.
 
 ## Downloads
 
@@ -35,17 +35,24 @@ npm run render -- "$PROD/Gymmr-01.mp4" --public-dir="$PROD/screen" --browser-exe
 npm run capa -- "$PROD/Capa-01.png" --browser-executable=/usr/bin/chromium
 ```
 
-Em outra máquina, ajuste o caminho do Chromium ou remova a opção para o Remotion baixar o navegador. Para editar na linha do tempo, use `npm run studio -- --public-dir="$PROD/screen"`. As cenas são independentes e os movimentos dos personagens são controlados pelo código em Art.tsx e Room.tsx.
+Em outra máquina, ajuste o caminho do Chromium ou remova a opção para o Remotion baixar o navegador. Para editar na linha do tempo, use `npm run studio -- --public-dir="$PROD/screen"`. As cenas são independentes e os movimentos dos personagens são controlados por `Art.tsx` e `Room.tsx`. O cenário e as reações do mascote durante as estações ficam em `Janela.tsx` e `Espera.tsx`.
 
 ## Áudio editável
 
-A pasta `audio` inclui os cinco trechos de voz, a trilha original e o código dos efeitos sonoros. O script opcional `vozes.py` pede uma chave da OpenRouter no terminal para gerar novas tomadas em outra pasta, caso o modelo gratuito esteja disponível.
+A pasta `audio` inclui oito falas, o ambiente da academia e o violão. O script opcional `python audio/vozes.py tomadas` pede uma chave da OpenRouter no terminal e grava novas tomadas em outra pasta, caso o modelo gratuito esteja disponível. Ao substituir uma fala, confira a duração e as pausas. A pausa antes de “e bora treinar” está ajustada à gravação de `final.wav`.
 
-Para refazer a mixagem com os WAVs incluídos, use NumPy, SciPy e FFmpeg. Se já tiver gerado a pasta de capturas, atualize também o áudio de lá.
+Para refazer a mixagem, use NumPy, SciPy e FFmpeg. O script gera `audio/mix.wav`, o MP3 de prévia e `bocas.json`. Este último arquivo controla a abertura da boca de cada personagem a 30 quadros por segundo. Se já tiver gerado as capturas, atualize o MP3 da pasta externa.
 
 ```bash
-cd audio
-python mix.py
-ffmpeg -y -i mix.wav -af loudnorm=I=-15:TP=-1.6:LRA=8 -ar 48000 -c:a libmp3lame -b:a 256k ../public/som.mp3
-cp ../public/som.mp3 "$PROD/screen/som.mp3"
+(cd audio && python mix.py)
+cp public/som.mp3 "$PROD/screen/som.mp3"
+```
+
+Para reproduzir o MP4 de publicação com áudio direto do WAV, execute após a mixagem e a captura.
+
+```bash
+npm run render -- "$PROD/silent.mp4" --public-dir="$PROD/screen" --browser-executable=/usr/bin/chromium --muted
+ffmpeg -y -i "$PROD/silent.mp4" -i audio/mix.wav -map 0:v -map 1:a -c:v copy \
+  -af 'loudnorm=I=-15:TP=-2:LRA=9,aresample=48000,atrim=end_sample=1440000' \
+  -c:a aac -b:a 256k -movflags +faststart -t 30 "$PROD/Gymmr-01.mp4"
 ```

@@ -12,7 +12,8 @@ import { Audio } from '@remotion/media'
 import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource-variable/mona-sans/index.css'
 import { Room } from './Room'
-import { Mascot, ink, red, milk, star, gold, Logo, wave, ramp, ease, pop, pen } from './Art'
+import { Mascot, Logo } from './Art'
+import { ink, red, milk, gold, wave, ramp, ease, pen } from './desenho'
 const fps = 30
 const Toon = ({ children }: { children: React.ReactNode }) => (
   <svg
@@ -26,36 +27,29 @@ const Toon = ({ children }: { children: React.ReactNode }) => (
 )
 function Caption({
   lines,
-  y = 738,
-  size = 44,
-  start = 0,
-  t,
   accent = 0,
-  tilt = -3,
+  y = 752,
+  size = 42,
 }: {
   lines: string[]
+  accent?: number
   y?: number
   size?: number
-  start?: number
-  t: number
-  accent?: number
-  tilt?: number
 }) {
-  const q = pop((t - start + 0.03) / 0.16)
   return (
-    <g transform={`translate(260 ${y}) rotate(${tilt}) scale(${0.78 + 0.22 * q})`} textAnchor="middle">
-      {lines.map((l, i) => (
+    <g transform={`translate(259 ${y})`} textAnchor="middle">
+      {lines.map((line, i) => (
         <text
           key={i}
-          y={(i - (lines.length - 1) / 2) * size + size * 0.28}
+          y={(i - (lines.length - 1) / 2) * size + size * 0.29}
           fontSize={size}
           stroke={ink}
-          strokeWidth={size * 0.21}
+          strokeWidth={size * 0.18}
           strokeLinejoin="round"
           paintOrder="stroke"
-          fill={accent === i ? gold : 'white'}
+          fill={i === accent ? gold : 'white'}
         >
-          {l}
+          {line}
         </text>
       ))}
     </g>
@@ -66,85 +60,106 @@ function Dialogue() {
   return (
     <Toon>
       <Room t={t} />
-      {t < 2.5 && <Caption t={t} lines={['O DONO', 'DO SUPINO']} y={148} size={54} accent={1} />}
-      {t < 0.94 ? (
-        <Caption t={t} lines={['Ô, IRMÃO!']} y={753} size={45} />
-      ) : t < 2.5 ? (
-        <Caption
-          t={t}
-          lines={['FALTAM QUANTAS', 'SÉRIES AÍ?']}
-          size={42}
-          start={0.94}
-          accent={1}
-          y={750}
-        />
-      ) : t < 4.2 ? (
-        <Caption t={t} lines={['SÓ MAIS DUAS,', 'CHEFE.']} start={2.5} tilt={3} />
-      ) : t < 5.32 ? (
-        <g transform={`translate(265 187) scale(${pop((t - 4.2) * 5)})`}>
-          <path
-            fill={milk}
-            stroke={ink}
-            strokeWidth="5"
-            d="M-80 -34Q-118 -5 -74 33Q-45 51 22 39L50 57L46 33Q106 21 80 -28Q57 -57 -39 -47Z"
-          />
-          <text fontSize="45" textAnchor="middle" y="13">
-            BOA!
+      {t < 2.34 && (
+        <g
+          transform="translate(261 151) rotate(-4)"
+          textAnchor="middle"
+          strokeLinejoin="round"
+          stroke={ink}
+          strokeWidth="10"
+          paintOrder="stroke"
+        >
+          <text fontSize="48" y="-13" fill={milk}>
+            O DONO
+          </text>
+          <text fontSize="58" y="39" fill={gold}>
+            DO SUPINO
           </text>
         </g>
+      )}
+      {t < 0.92 ? (
+        <Caption lines={['Ô, IRMÃO!']} y={751} />
+      ) : t < 2.34 ? (
+        <Caption lines={['FALTAM QUANTAS', 'SÉRIES AÍ?']} size={41} accent={1} />
+      ) : t < 3.85 ? (
+        <Caption lines={['SÓ MAIS DUAS,', 'CHEFE.']} />
+      ) : t < 5.27 ? (
+        <Caption lines={['AH, BELEZA!']} />
       ) : t < 12.32 ? (
         <Passage t={t} />
-      ) : t < 14 ? (
-        <Caption t={t} lines={['E AGORA,', 'MEU FILHO?']} start={12.32} accent={1} />
-      ) : t < 15.06 ? (
-        <Caption t={t} lines={['FALTA QUANTO?']} start={14} size={43} />
-      ) : t < 16.46 ? (
-        <Caption t={t} lines={['SÓ MAIS DUAS,', 'CHEFE.']} start={15.06} tilt={3} />
-      ) : t < 17.06 ? (
-        <Caption t={t} lines={['?!']} y={205} start={16.46} size={104} />
-      ) : t < 18.1 ? (
-        <Caption t={t} lines={['DUAS SÉRIES?']} start={17.06} />
-      ) : t < 19 ? (
-        <Caption t={t} lines={['NÃO, PÔ.']} start={18.1} />
-      ) : t < 20.05 ? (
-        <Caption t={t} lines={['DOIS VÍDEOS.']} start={19} size={55} />
+      ) : t < 14.04 ? (
+        <Caption lines={['E AGORA,', 'MEU FILHO?']} accent={1} />
+      ) : t < 15.05 ? (
+        <Caption lines={['FALTA QUANTO?']} />
+      ) : t < 16.19 ? (
+        <Caption lines={['SÓ MAIS DUAS.']} />
+      ) : t < 16.55 ? null : t < 17.55 ? (
+        <Caption lines={['DUAS SÉRIES?']} />
+      ) : t < 18.25 ? null : t < 19.06 ? (
+        <Caption lines={['NÃO, PÔ.']} />
+      ) : t < 20.14 ? (
+        <Caption lines={['DOIS VÍDEOS.']} size={53} />
+      ) : t < 20.3 ? null : t < 21.74 ? (
+        <Caption lines={['AI, MEU DEUS...']} />
       ) : null}
     </Toon>
   )
 }
+// The same paper calendar stays in place. Each new sheet folds over the rings.
 function Passage({ t }: { t: number }) {
-  const n = t < 7.23 ? 0 : t < 9.04 ? 1 : t < 10.69 ? 2 : 3
-  const time = ['5 MINUTOS', '3 MESES', '10 ANOS', '40 ANOS'][n]
-  const start = [5.32, 7.23, 9.04, 10.69][n]
+  const i = t < 7.23 ? 0 : t < 9.04 ? 1 : t < 10.69 ? 2 : 3
+  const start = [5.32, 7.23, 9.04, 10.69][i]
+  const flip = ease((t - start) / 0.29)
+  const time = ['5 MINUTOS', '3 MESES', '10 ANOS', '40 ANOS']
   return (
-    <>
-      <Caption t={t} start={start} lines={[time, 'DEPOIS...']} size={55} y={150} tilt={n % 2 ? 4 : -4} />
-      <g
-        transform={`translate(270 769) rotate(-3) scale(${pop((t - start) * 5)})`}
-        stroke={ink}
-        strokeWidth="4"
+    <g
+      transform={`translate(152 ${100 - 180 * (1 - ease((t - 5.29) * 4))}) rotate(-5)`}
+      textAnchor="middle"
+      {...pen}
+    >
+      <rect x="-105" y="10" width="210" height="96" rx="9" fill="#d8a472" />
+      <rect x="-105" y="0" width="210" height="99" rx="9" fill={milk} />
+      <path d="M-105 31V7Q-105 0 -96 0H96Q105 0 105 7V31Z" fill="#df451c" />
+      <text y="63" fontSize={i === 0 ? 32 : 36} fill={ink} stroke="none">
+        {time[i]}
+      </text>
+      <text
+        y="87"
+        fontFamily="Mona Sans Variable"
+        letterSpacing="2"
+        fontSize="17"
+        fontWeight="900"
+        stroke="none"
+        fill="#a43b22"
       >
-        <rect x="-141" y="-38" rx="12" width="282" height="76" fill={milk} />
-        <path d="M-141 -11H141" fill="none" />
-        <g textAnchor="middle" stroke="none" fill={ink}>
-          <text y="-18" fontSize="15" fontFamily="Mona Sans Variable" fontWeight="900" letterSpacing="2">
-            SÉRIES FEITAS
-          </text>
-          <text y="25" fontSize="37" fill="#cf370e">
-            0
-          </text>
+        DEPOIS
+      </text>
+      {i !== 0 && flip < 1 && (
+        <g transform={`translate(0 31) scale(1 ${Math.cos(flip * Math.PI)})`}>
+          <path
+            fill={flip > 0.5 ? '#f9e1c6' : milk}
+            d={`M-104 0H104V63Q${-12 - 50 * flip} ${68 + 45 * flip} -104 65Z`}
+          />
+          {flip < 0.5 && (
+            <text y="39" fontSize="30" stroke="none" fill={ink}>
+              {time[i - 1]}
+            </text>
+          )}
         </g>
-      </g>
-    </>
+      )}
+      {[-67, 67].map((k) => (
+        <rect key={k} x={k - 6} y="-11" width="12" height="29" fill="#efddc3" rx="6" />
+      ))}
+    </g>
   )
 }
-function Rays({ t }: { t: number }) {
+function BrandPaper({ t }: { t: number }) {
   return (
     <>
       <rect width="540" height="960" fill={red} />
-      <g transform={`translate(270 470) rotate(${t * 9})`}>
-        {Array.from({ length: 19 }, (_, i) => (
-          <path key={i} d="M0 0L-51 -800H64Z" transform={`rotate(${(i * 360) / 19})`} fill="#ff762b" />
+      <g fill="none" stroke={milk} strokeWidth="2.5" opacity=".84" transform={`translate(${t * 8} 0)`}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <path key={i} d="M-300 0C100 20 85 560 730 639" transform={`translate(0 ${i * 70})`} />
         ))}
       </g>
     </>
@@ -157,7 +172,7 @@ function Demo() {
     swapped = t >= 2.4
   const zoom = ease(ramp(t, 1.42, 2.16)) * (1 - ease(ramp(t, 2.4, 2.93)))
   const hit = ease(ramp(t, 2.41, 3.14))
-  const w = 330 + zoom * 322 + hit * (131 + 14 * Math.sin(t * 3))
+  const w = 330 + zoom * 322 + hit * 131
   const y = 115 + 900 * (1 - enter) - zoom * 825 + hit * 2
   const idx = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 7, 6, 5, 4, 3, 2, 1][
     Math.floor((t - (swapped ? 2.4 : 0)) / 0.09) % 19
@@ -168,7 +183,7 @@ function Demo() {
   return (
     <AbsoluteFill>
       <Toon>
-        <Rays t={t} />
+        <BrandPaper t={t} />
       </Toon>
       <div
         style={{
@@ -199,7 +214,7 @@ function Demo() {
               width="154"
               height="42"
               fill={gold}
-              fillOpacity={0.06 + 0.06 * wave(t * 2)}
+              fillOpacity={0.08}
               stroke={gold}
               strokeWidth="3"
             />
@@ -216,44 +231,12 @@ function Demo() {
             )}
           </g>
         )}
-        {t >= 2.4 && t < 2.77 && (
-          <circle
-            cx={tapX}
-            cy={tapY}
-            r={100 * (t - 2.4) * 3}
-            stroke={gold}
-            strokeWidth="6"
-            opacity={1 - ramp(t, 2.4, 2.77)}
-            fill="none"
-          />
-        )}
-        {t >= 0.73 && t < 2.4 ? (
-          <Caption
-            t={t}
-            start={0.73}
-            y={t < 1.68 ? 178 : 233}
-            lines={['O APARELHO', 'TÁ OCUPADO?']}
-            size={42}
-            accent={1}
-          />
-        ) : t >= 2.4 && t < 4.35 ? (
-          <Caption
-            t={t}
-            start={2.4}
-            lines={['SEU TREINO NÃO', 'PRECISA FICAR PARADO.']}
-            y={169}
-            size={34}
-            accent={1}
-          />
-        ) : t >= 4.35 ? (
-          <Caption
-            t={t}
-            start={4.35}
-            lines={['TROCA O EXERCÍCIO', 'NO GYMMR']}
-            y={169}
-            size={39}
-            accent={1}
-          />
+        {t >= 0.79 && t < 2.4 ? (
+          <Caption lines={['O APARELHO', 'TÁ OCUPADO?']} y={171} size={41} accent={1} />
+        ) : t >= 2.4 && t < 4.32 ? (
+          <Caption lines={['SEU TREINO NÃO', 'PRECISA FICAR PARADO.']} y={162} size={34} accent={1} />
+        ) : t >= 4.32 ? (
+          <Caption lines={['TROCA O EXERCÍCIO', 'NO GYMMR']} y={162} size={39} accent={1} />
         ) : null}
       </Toon>
     </AbsoluteFill>
@@ -263,20 +246,18 @@ function End() {
   const t = useCurrentFrame() / fps
   return (
     <Toon>
-      <Rays t={t} />
-      <circle cx="270" cy="462" r={240 * pop(t * 4 + 0.2)} fill={milk} {...pen} />
-      <g transform={`translate(270 ${440 - 12 * wave(t)}) scale(${1.37 * pop(t * 5 + 0.3)})`}>
+      <BrandPaper t={t} />
+      <circle cx="270" cy="452" r={245} fill={milk} {...pen} />
+      <g transform={`translate(270 ${443 - 5 * wave(t)}) scale(1.34)`}>
         <Mascot t={t} pose="lift" look={-0.35} />
       </g>
-      <g transform="translate(270 715) rotate(-4)">
-        <rect x="-197" y="-54" width="394" height="108" fill={milk} rx="53" {...pen} />
-        <g transform="translate(-120 6) scale(1.26)">
+      <Caption lines={['E BORA TREINAR!']} y={148} size={49} />
+      <g transform="translate(270 733)">
+        <rect x="-174" y="-48" width="348" height="96" fill={milk} rx="48" {...pen} />
+        <g transform="translate(-113 6) scale(1.2)">
           <Logo />
         </g>
       </g>
-      <Caption t={t} lines={['E BORA', 'TREINAR!']} y={147} size={57} accent={1} />
-      <path d={star} transform="translate(77 299)" fill="white" />
-      <path d={star} transform="translate(446 283)" fill={gold} stroke={ink} strokeWidth="3" />
     </Toon>
   )
 }
