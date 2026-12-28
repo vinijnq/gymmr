@@ -57,7 +57,9 @@ O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em
 
 A versão de produção consulta `updates.txt` no GitHub sempre que o app abre ou volta ao primeiro plano e também em uma tarefa diária com rede. A consulta não envia dados da conta. O arquivo contém dois números separados por espaço, a versão publicada e a mínima aceita. O APK assinado e o arquivo legado `version.txt` saem na mesma release. O código da versão é o número crescente da execução do workflow App.
 
-**Para exigir uma atualização**, abra GitHub → Actions → App → Run workflow, escolha `main`, marque “Obrigatória para todas as versões anteriores” e execute. Isso publica um novo APK e define essa versão como mínima. Os próximos lançamentos normais mantêm o mínimo anterior. Por exemplo, com `120 118`, quem usa a versão 117 precisa atualizar, enquanto 118 e 119 recebem um aviso opcional. O bloqueio exige que o celular já tenha uma versão com suporte a essa regra. Versões mais antigas recebem apenas o aviso legado.
+**Para exigir uma atualização junto com um merge**, mude `app/mandatory.txt` no mesmo PR. A primeira release publicada com essa mudança sai obrigatória, e as seguintes voltam a ser opcionais e guardam esse mínimo.
+
+**Para exigir uma atualização depois**, abra GitHub → Actions → App → Run workflow, escolha `main`, marque “Obrigatória para todas as versões anteriores” e execute. Isso publica um novo APK e define essa versão como mínima. Os próximos lançamentos normais mantêm o mínimo anterior. Por exemplo, com `120 118`, quem usa a versão 117 precisa atualizar, enquanto 118 e 119 recebem um aviso opcional. O bloqueio exige que o celular já tenha uma versão com suporte a essa regra. Versões mais antigas recebem apenas o aviso legado.
 
 Abaixo do mínimo, o app mostra apenas a tela de atualização. Dispensar uma notificação não remove o bloqueio. Se a consulta falhar, vale a última regra válida salva no aparelho. Sem regra conhecida, o app continua acessível. A verificação é local e não bloqueia a API do servidor.
 
@@ -248,11 +250,29 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 
 Nas abas Hoje, Treino e Dieta, toque no balão para falar ou escrever. Arraste para cima ou para baixo se ele estiver cobrindo algo. Ao abrir a conversa, o treinador pergunta pelo último treino sem registro nos sete dias anteriores. Pula a adaptação e o treino em andamento e só pergunta uma vez por data.
 
-- “Não consegui ir ontem. Passa o treino para quinta?” O treinador pode mover e inverter treinos da semana atual. O servidor confere todos os dias antes de salvar e mantém os registros anteriores.
-- “Só hoje, troca o cardio por abdômen.” O ajuste vale só para esse dia. O servidor respeita dores, restrições e o volume de abdômen da semana. A duração pode diminuir.
-- “Não quero mais cardio, prefiro abdômen.” O ajuste vale para os treinos disponíveis até o fim do plano. O perfil guarda os gostos para os próximos planos, a revisão de domingo e o treinador durante o treino.
+O pedido já sai feito, sem confirmação, e aparece na aba Hoje. Uma mensagem pode ter vários pedidos.
 
-As últimas 80 mensagens ficam no celular, separadas por conta. A IA recebe até 20 mensagens anteriores, os dados de treino relevantes e a semana atual. Apagar os dados da conta também apaga a conversa. Para salvar mudanças no plano, o servidor precisa da rota `POST /v1/training/week`.
+| Pedido | O que acontece |
+|---|---|
+| “Hoje só tenho 50 minutos” | encurta o treino de hoje. A IA diz o que é mais importante, e o servidor faz a conta do tempo |
+| “Tira o abdominal”, “troca o supino por halter”, “bota uma rosca” | tira, troca ou inclui exercícios, só nesse treino, na semana ou até o fim do plano |
+| “Mais uma série”, “tá pesado”, “menos descanso” | muda séries, repetições, carga e descanso. Quem escolhe a carga é a IA |
+| “Passa o de hoje pra quinta”, “sexta não vou” | muda os dias, inclusive para a semana seguinte, ou tira o treino da semana |
+| “Hoje quero treinar perna”, “quero treinar sábado também” | troca os dias ou monta um treino inteiro |
+| “Não quero mais cardio”, “agora só tenho 45 minutos” | guarda no perfil, para os próximos planos, e ajusta o que já está montado |
+| “Meu joelho tá doendo” | anota a dor e tira ou troca, em todos os treinos que vêm, o que força o lugar |
+| “Volta como estava” | desfaz tudo o que a última mensagem mudou no plano |
+
+- **Age primeiro** (`coach/WeekCoach.kt`): a primeira resposta da IA tem que ser uma ferramenta. Ela vê o resultado de cada uma, corrige o que foi recusado e só depois fala, em até 6 rodadas. Se pergunta ou só conversa sem ter tentado nada, o app pede uma vez que ela aja. As ferramentas estão em `coach/WeekTools.kt` e as instruções em `coach/WeekBriefing.kt`.
+- **Quem diz o que mudou é o plano** (`coach/Receipt.kt`): o app compara o plano de antes com o que voltou salvo e monta a confirmação, a lista de exercícios e os minutos. Da fala da IA sai toda frase que diz que mudou alguma coisa. Se nada mudou e ela insiste que sim, a pessoa lê "Não mudei nada no treino".
+- **O servidor confere** (`server/src/edit.ts`, em `POST /v1/training/edit`): catálogo, aparelhos, dores, cargas impossíveis, um treino por dia. Treino registrado, em andamento ou de um dia que passou não muda. O treino em andamento muda no celular, pelo `Changer`. O que não dá volta em palavras, para a IA tentar de outro jeito.
+- **Nas semanas da frente** a carga acompanha a que a IA escolheu, na mesma proporção que o plano já tinha.
+- **Desfazer**: a tabela `month_before` guarda até 40 versões do mês. Um plano novo ou o ajuste de domingo apaga todas.
+- **Versões**: a rota antiga, `POST /v1/training/week`, continua igual para os APKs anteriores. Com um servidor antigo, o app novo diz que o servidor precisa ser atualizado e que nada mudou.
+
+As últimas 80 mensagens ficam no celular, separadas por conta. A IA recebe até 30 mensagens anteriores, os dados de treino relevantes, esta semana e a próxima. Apagar os dados da conta também apaga a conversa.
+
+**Os testes** são conversas inteiras, com um roteiro no lugar da IA. `WeekCoachTest.kt` confere o que o app pede e o treino que ficou salvo, e `server/test/edit.test.ts` confere que o servidor responde assim. Os dois leem `server/test/coach-chat.json`, e `server/test/stage.ts` explica como gravar de novo. **Estas instruções ainda não rodaram com o Muse Ember de verdade.**
 
 ### Treino rodando
 

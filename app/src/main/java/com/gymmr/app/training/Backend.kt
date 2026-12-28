@@ -20,8 +20,11 @@ import okhttp3.Response
 /** The server is from before it knew about what was asked. It will be updated, so this passes. */
 class OldServer : IOException("The server does not know about this yet")
 
-/** @param why one of the reasons in `server/src/training.ts` or `server/src/food.ts`. */
-class Refused(val why: String) : IOException("Refused: $why")
+/**
+ * @param why one of the reasons in `server/src/training.ts` or `server/src/food.ts`.
+ * @param say the same in words, for the AI to do it another way. Only some have it.
+ */
+class Refused(val why: String, val say: String = "") : IOException("Refused: $why")
 
 /** How to talk to our server, for the classes that know what to say. Whose data it is comes from the session. */
 class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Http) {
@@ -61,7 +64,7 @@ class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Htt
                     door.barred(decode(Problem.serializer(), it.body.string()).error)
                     throw IOException("The server does not open for this account")
                 }
-                it.code == 409 || it.code == 429 -> throw Refused(decode(Problem.serializer(), it.body.string()).error)
+                it.code == 409 || it.code == 429 -> throw decode(Problem.serializer(), it.body.string()).run { Refused(error, message) }
                 else -> throw IOException("The server answered ${it.code}")
             }
         }
@@ -78,7 +81,7 @@ class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Htt
     }
 
     @Serializable
-    private class Problem(val error: String = "")
+    private class Problem(val error: String = "", val message: String = "")
 
     private companion object {
         // An app from before some change has to go on reading what a newer server sends.

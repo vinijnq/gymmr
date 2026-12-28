@@ -9,7 +9,10 @@ import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
 
 /** Where the things of a person are. Erasing goes through all of them. */
-const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet"] as const;
+const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet", "month_before"] as const;
+
+/** How many changes to a plan can be taken back. */
+const MOST_BEFORE = 40;
 
 /**
  * What each account has here: profile, gym, plans, workouts, how every muscle has been doing, weight, meals and
@@ -30,6 +33,8 @@ export class Store {
     this.db.run("PRAGMA secure_delete = ON");
     this.db.run(`CREATE TABLE IF NOT EXISTS athlete (person TEXT PRIMARY KEY, body TEXT NOT NULL, planned TEXT NOT NULL DEFAULT '')`);
     this.db.run(`CREATE TABLE IF NOT EXISTS month (person TEXT NOT NULL, number INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, number))`);
+    // How a month was before each time the coach on the phone changed it, to take that back.
+    this.db.run(`CREATE TABLE IF NOT EXISTS month_before (id INTEGER PRIMARY KEY, person TEXT NOT NULL, number INTEGER NOT NULL, turn TEXT NOT NULL, body TEXT NOT NULL)`);
     this.db.run(`CREATE TABLE IF NOT EXISTS workout (person TEXT NOT NULL, id TEXT NOT NULL, week TEXT NOT NULL, day TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (person, id))`);
     this.db.run(`CREATE TABLE IF NOT EXISTS muscle_week (
       person TEXT NOT NULL, week TEXT NOT NULL, muscle TEXT NOT NULL, sets REAL NOT NULL, volume REAL NOT NULL,
@@ -86,9 +91,45 @@ export class Store {
     return this.db.query<{ body: string }, [string]>("SELECT body FROM month WHERE person = ? ORDER BY number DESC").all(person).map((row) => JSON.parse(row.body));
   }
 
+  /** A month that was planned again. There is no going back to before that. */
   saveMonth(person: string, month: Month) {
+    this.db.transaction(() => {
+      this.putMonth(person, month);
+      this.db.query("DELETE FROM month_before WHERE person = ?").run(person);
+    })();
+  }
+
+  private putMonth(person: string, month: Month) {
     this.db.query("INSERT INTO month (person, number, body) VALUES (?, ?, ?) ON CONFLICT (person, number) DO UPDATE SET body = excluded.body")
       .run(person, month.number, JSON.stringify(month));
+  }
+
+  /** A change to a month, and how it was. @param turn the same for everything one message changed. */
+  editMonth(person: string, month: Month, turn: string, before: string) {
+    this.db.transaction(() => {
+      this.db.query("INSERT INTO month_before (person, number, turn, body) VALUES (?, ?, ?, ?)").run(person, month.number, turn, before);
+      this.db.query("DELETE FROM month_before WHERE person = ? AND id NOT IN (SELECT id FROM month_before WHERE person = ? ORDER BY id DESC LIMIT ?)").run(person, person, MOST_BEFORE);
+      this.putMonth(person, month);
+    })();
+  }
+
+  private lastTurn = (person: string, number: number) =>
+    this.db.query<{ turn: string }, [string, number]>("SELECT turn FROM month_before WHERE person = ? AND number = ? ORDER BY id DESC LIMIT 1").get(person, number)?.turn;
+
+  /** How a month was before the last message that changed it. */
+  monthBefore(person: string, number: number): Month | undefined {
+    const turn = this.lastTurn(person, number);
+    const row = turn === undefined ? null : this.db.query<{ body: string }, [string, number, string]>("SELECT body FROM month_before WHERE person = ? AND number = ? AND turn = ? ORDER BY id LIMIT 1").get(person, number, turn);
+    return row ? JSON.parse(row.body) : undefined;
+  }
+
+  /** Saves a month that went back, so that taking back once more goes to what was before that. */
+  undoMonth(person: string, month: Month) {
+    this.db.transaction(() => {
+      const turn = this.lastTurn(person, month.number);
+      if (turn !== undefined) this.db.query("DELETE FROM month_before WHERE person = ? AND number = ? AND turn = ?").run(person, month.number, turn);
+      this.putMonth(person, month);
+    })();
   }
 
   /** From the oldest on. */

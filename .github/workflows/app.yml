@@ -2,10 +2,10 @@ name: App
 
 on:
   pull_request:
-    paths: ["app/**", "!app/src/test/screenshots/**", "server/bank/**", "server/catalog/**", "server/test/limits.json", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "server/bank/**", "server/catalog/**", "server/test/limits.json", "server/test/coach-chat.json", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
   push:
     branches: [main]
-    paths: ["app/**", "!app/src/test/screenshots/**", "server/bank/**", "server/catalog/**", "server/test/limits.json", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
+    paths: ["app/**", "!app/src/test/screenshots/**", "server/bank/**", "server/catalog/**", "server/test/limits.json", "server/test/coach-chat.json", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
   workflow_dispatch:
     inputs:
       mandatory:
@@ -96,6 +96,13 @@ jobs:
           [[ "$tag" =~ ^v0\.1\.([1-9][0-9]*)$ ]]
           last=${BASH_REMATCH[1]}
           (( GITHUB_RUN_NUMBER > last )) || { echo "Refusing to publish an older build"; exit 1; }
+          # A merge can ask for it too, by changing app/mandatory.txt. It counts for the first release that comes with
+          # the change, even if a newer push cancelled the run of the merge itself, and for no other after that.
+          if ! marked=$(gh api "repos/$GITHUB_REPOSITORY/contents/app/mandatory.txt?ref=$tag" -H "Accept: application/vnd.github.raw" 2>error.txt); then
+            grep -q 'HTTP 404' error.txt || { cat error.txt; exit 1; }
+            marked=""
+          fi
+          [[ "$(cat app/mandatory.txt)" == "$marked" ]] || MANDATORY=true
           minimum=0
           if [[ "$MANDATORY" == true ]]; then
             minimum=$GITHUB_RUN_NUMBER

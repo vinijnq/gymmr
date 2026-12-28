@@ -35,6 +35,9 @@ import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.CoachHistory
+import com.gymmr.app.coach.Line as Spoken
+import com.gymmr.app.coach.Speaker
 import com.gymmr.app.coach.WeekChat
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
@@ -359,6 +362,32 @@ class ScreensTest {
         compose.setContent { WeekChat(store, trainer, door, null, catalog, Sample.Day) {} }
         compose.onNodeWithText("Costas e bíceps de ontem", substring = true).assertIsDisplayed()
         snap("week-check-in")
+    }
+
+    /** What the coach changed is told by the plan, with the whole workout under it. */
+    @Test
+    fun coachShowsTheWorkoutAsItIsAfterAChange() {
+        val door = object : Door {
+            override val url = "http://127.0.0.1"
+            override suspend fun token(): String = error("It is all here already")
+        }
+        store.book = Sample.book()
+        val catalog = Catalog.of(compose.activity)
+        store.coachHistory = CoachHistory(
+            listOf(
+                Spoken(Speaker.Athlete, "Mano hoje eu só tenho 50 minutos"),
+                Spoken(
+                    Speaker.Coach, "Tirei Panturrilha com halteres. Hoje ficou com uns 49\u00A0minutos:",
+                    workout = listOf("Agachamento livre, 4 × 8 com 80\u00A0kg", "Leg press, 4 × 12 com 160\u00A0kg", "Mesa flexora, 3 × 12 com 40\u00A0kg"),
+                ),
+                Spoken(Speaker.Coach, "O principal de perna ficou inteiro. Se atrasar, para no leg press."),
+            ),
+            asked = Sample.Day.toString(),
+        )
+        val trainer = Trainer(store, null, Sprites(compose.activity.cacheDir, null), CoroutineScope(Dispatchers.Unconfined))
+        compose.setContent { WeekChat(store, trainer, door, null, catalog, Sample.Day) {} }
+        compose.onNodeWithText("Leg press, 4 × 12", substring = true).assertIsDisplayed()
+        snap("week-changed")
     }
 
     @Test

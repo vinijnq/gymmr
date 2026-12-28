@@ -1,0 +1,5 @@
+Mudar este arquivo faz a próxima release ser obrigatória: quem tem uma versão mais antiga só entra no app depois de atualizar.
+Vale para a primeira release publicada com a mudança. As seguintes voltam a ser opcionais e guardam esse mínimo.
+Escreva embaixo a data e o motivo.
+
+2026-12-28: treinador que muda o treino de verdade

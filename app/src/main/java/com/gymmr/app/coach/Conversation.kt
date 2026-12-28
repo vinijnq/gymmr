@@ -14,9 +14,12 @@ enum class Speaker { Athlete, Coach, /** The fixed advice to see a doctor. The A
 /**
  * @param learned the ids of the fields that came out of this line.
  * @param spoken the same words with how to say them (see [Feeling]), for the coach to keep its manner.
+ * @param workout what a workout looks like by now, one exercise after the other. It comes from the plan and never from the AI.
  */
 @Serializable
-data class Line(val speaker: Speaker, val text: String, val learned: List<String> = emptyList(), val spoken: String? = null)
+data class Line(
+    val speaker: Speaker, val text: String, val learned: List<String> = emptyList(), val spoken: String? = null, val workout: List<String> = emptyList(),
+)
 
 /**
  * @param asking the ids of the fields the last question is about. A single one decides the control shown for it.
