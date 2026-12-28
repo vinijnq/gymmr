@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -14,9 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,13 +31,19 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
+import com.gymmr.app.ui.IconButton
+import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.Scene
 import com.gymmr.app.ui.Space
@@ -49,7 +60,10 @@ enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Die
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(scene: Scene, food: @Composable () -> Unit, training: @Composable (tab: Tab, onFood: () -> Unit) -> Unit) {
+fun HomeScreen(
+    scene: Scene, food: @Composable (bubble: @Composable () -> Unit) -> Unit, onCoach: (() -> Unit)? = null,
+    training: @Composable (tab: Tab, onFood: () -> Unit) -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
@@ -57,8 +71,14 @@ fun HomeScreen(scene: Scene, food: @Composable () -> Unit, training: @Composable
     CompositionLocalProvider(LocalGround provides ground) {
         Column(Modifier.fillMaxSize().background(ground)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                val bubble = @Composable {
+                    if (onCoach != null && !WindowInsets.isImeVisible) CoachBubble(if (tab == Tab.Food) Scene.Valley else scene, onCoach)
+                }
                 rememberSaveableStateHolder().SaveableStateProvider(tab) {
-                    if (tab == Tab.Food) food() else training(tab) { tab = Tab.Food }
+                    if (tab == Tab.Food) food(bubble) else {
+                        training(tab) { tab = Tab.Food }
+                        bubble()
+                    }
                 }
             }
             // Whoever is typing needs the room more.
@@ -87,5 +107,22 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Can slide out of the way of a button, including on a short screen. */
+@Composable
+private fun CoachBubble(scene: Scene, onClick: () -> Unit) {
+    var height by rememberSaveable { mutableStateOf(0f) }
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), contentAlignment = Alignment.BottomEnd) {
+        val size = 56.dp
+        val travel = (constraints.maxHeight - with(LocalDensity.current) { size.toPx() }).coerceAtLeast(1f)
+        IconButton(
+            Icons.Chat, "Conversar com o treinador", onClick,
+            Modifier.offset { IntOffset(0, -(height * travel).toInt()) }
+                .pointerInput(travel) { detectVerticalDragGestures { _, dy -> height = (height - dy / travel).coerceIn(0f, 1f) } }
+                .shadow(8.dp, CircleShape),
+            size = size, color = scene.accent, iconColor = Colors.Black,
+        )
     }
 }

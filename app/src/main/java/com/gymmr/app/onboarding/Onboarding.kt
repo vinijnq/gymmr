@@ -324,13 +324,13 @@ internal fun ChangedNotice(onAccept: () -> Unit, onDecline: () -> Unit) = SceneS
 
 /** What the coach is curious about, and where the answers go. Health is the sensitive part, so it is named. */
 @Composable
-internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit) {
+internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () -> Unit, onSkip: () -> Unit, coaching: Boolean = false) {
     val accent = Stage.Notice.scene.accent
     SceneScreen(
         scene = Stage.Notice.scene,
         actor = Actor.Dog,
         sun = 0.15f,
-        title = "Seu perfil",
+        title = if (coaching) "Seu treinador" else "Seu perfil",
         subtitle = "Responda por texto ou voz.",
         id = Stage.Notice,
         bar = { if (onBack != null) IconButton(Icons.Back, "Voltar", onBack, color = veil()) },
@@ -340,7 +340,9 @@ internal fun NoticeStep(profile: Profile, onBack: (() -> Unit)?, onAccept: () ->
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            remember(profile) { plan(profile).take(3) }.forEach { hunch ->
+            if (coaching) {
+                Text("A IA recebe também sua semana de treino. A conversa fica neste celular. Preferências duradouras vão para o perfil e os ajustes entram no plano.")
+            } else remember(profile) { plan(profile).take(3) }.forEach { hunch ->
                 Row(
                     Modifier.fillMaxWidth().background(Colors.Card, CardShape).border(1.dp, Colors.Border, CardShape).padding(16.dp, 9.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

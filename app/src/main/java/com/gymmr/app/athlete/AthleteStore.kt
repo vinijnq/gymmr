@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.CoachHistory
 import com.gymmr.app.food.FoodHistory
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.gym.Gym
@@ -44,6 +45,7 @@ class AthleteStore(context: Context, private val email: String) {
     var profile by Saved("profile", Profile.serializer()) { Profile() }
     var gym by Saved("gym", Gym.serializer()) { Gym() }
     var conversation by Saved("conversation", Conversation.serializer()) { Conversation() }
+    internal var coachHistory by Saved("coachHistory", CoachHistory.serializer()) { CoachHistory() }
     var stage by Saved("stage", Stage.serializer()) { Stage.Goal }
     var voice by Saved("voice", CoachVoice.serializer()) { CoachVoice.Female }
     var muted by Saved("muted", Boolean.serializer()) { false }

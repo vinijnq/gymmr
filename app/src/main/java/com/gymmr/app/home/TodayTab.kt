@@ -284,7 +284,7 @@ val DayNames = listOf("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado
 
 /** Seven little windows: lit once the day has come, dim while still ahead, the beach on rest days. */
 @Composable
-private fun WeekStrip(today: Today, catalog: Catalog) {
+internal fun WeekStrip(today: Today, catalog: Catalog) {
     val week = List(7) { day -> today.week.workouts.find { it.day == day } }
     val spoken = week.mapIndexed { index, workout ->
         "${DayNames[index]}: ${workout?.title ?: "descanso"}${if (workout != null && today.done(workout) != null) ", feito" else ""}"

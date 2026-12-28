@@ -199,6 +199,7 @@ test("a workout takes the time there is, and cardio only what lifting leaves of 
   expect(await answers([...lifts, cardio(12)], { minutes: 35 })).toContain("Tira uns 8");
   // Somebody new who cannot stand cardio is not made to do more sets instead.
   expect(await answers(lifts, { hates: ["Cardio"] })).toBe("OK");
+  expect(await answers(full(), { hates: ["Cardio"] })).toContain("pediu para ficar sem cardio");
   expect(await answers(lifts, { hates: ["Cardio"], trainingMonths: 24 })).toContain("Faltam uns 30: soma série ou exercício pros músculos do dia");
 
   expect(await answers([...lifts.slice(0, 2), cardio(43)])).toContain("é mais cardio que musculação");
@@ -265,6 +266,7 @@ test("the abs have a place in every week, but not for whoever should or would ra
   }
   // Why it is left out is nobody else's business.
   expect((await plan(0, { pregnancy: "Pregnant" })).brief).toBe("ABDÔMEN: fica de fora deste plano, em todos os treinos e nas trocas.");
+  expect((await plan(1, { loves: ["Abdômen"] })).brief).toContain("é prioridade dela");
   // Picking it says more than not liking one of the exercises.
   expect((await plan(1, { hates: ["Abdominal"], priorityMuscles: ["Chest", "Back", "Quads", "Glutes", "Abs"] })).answer).toContain("pelo menos 2");
 });
@@ -620,4 +622,69 @@ test("the phone hears which exercises the AI is thinking about, and nothing else
   expect(told[2]).toEqual({ step: "considering", text: "leg-curl" });
   say("Then a barbell row ");
   expect(told[3]).toEqual({ step: "considering", text: "barbell-row" });
+});
+
+test("coach edits move missed workouts and swap days atomically without changing completed or active workouts", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const app = start();
+  const ana = await app.as("ana");
+  await ana("PUT", "/athlete", athlete());
+  world.turns = goodMonth();
+  await steps(await ana("POST", "/month"));
+  const month = (await state(ana)).months[0]!;
+  const [a, b, c] = month.weeks[0]!.workouts;
+  const change = { month: month.id, start: MONDAY, cardio: "keep", scope: "week", moves: [{ id: a!.id, from: 0, to: 2 }] };
+  world.clock = new Date(`${addDays(MONDAY, 1)}T12:00:00Z`);
+  const edit = (data: object) => ana("POST", "/week", { ...change, ...data });
+  expect((await edit({})).status).toBe(409);
+  expect((await edit({ moves: [{ id: b!.id, from: 2, to: 0 }] })).status).toBe(409);
+  expect((await edit({ moves: [{ id: b!.id, from: 2, to: 7 }] })).status).toBe(400);
+  expect((await edit({ active: a!.id })).status).toBe(409);
+  expect((await (await app.as("bia"))("POST", "/week", change)).status).toBe(409);
+  expect((await state(ana)).months[0]).toEqual(month);
+  await ana("POST", "/logs", { logs: [log("early", MONDAY, MONDAY, 12, { workout: c!.id, end: "Partial" })] });
+  expect((await edit({ moves: [{ id: c!.id, from: 4, to: 5 }] })).status).toBe(409);
+  const moves = [{ id: a!.id, from: 0, to: 1 }, { id: b!.id, from: 2, to: 3 }];
+  expect((await edit({ moves })).status).toBe(200);
+  expect((await edit({ moves })).status).toBe(409);
+  const swap = [{ id: a!.id, from: 1, to: 3 }, { id: b!.id, from: 3, to: 1 }];
+  expect((await edit({ moves: swap })).status).toBe(200);
+  expect((await state(ana)).months[0]!.weeks[0]!.workouts).toEqual([{ ...b!, day: 1 }, { ...a!, day: 3 }, c!]);
+  world.clock = new Date(`${addDays(MONDAY, 7)}T12:00:00Z`);
+  expect((await edit({ moves: [] })).status).toBe(409);
+});
+
+test("cardio swaps use safe catalog work, recalculate time and persist with the requested scope", async () => {
+  world.clock = new Date(`${MONDAY}T12:00:00Z`);
+  const ana = await start().as("ana");
+  await ana("PUT", "/athlete", athlete());
+  world.turns = goodMonth();
+  for (const turn of world.turns) {
+    const first = goodWeek(turn).treinos[0]!;
+    first.exercicios = first.exercicios.map((one) => one.id === "crunches" ? item("hammer-curl", { trocas: [] }) : one);
+  }
+  await steps(await ana("POST", "/month"));
+  const month = (await state(ana)).months[0]!;
+  const [a, b, c] = month.weeks[0]!.workouts;
+  const change = { month: month.id, start: MONDAY, cardio: "abs", scope: "day", workout: a!.id, moves: [] };
+  for (const restriction of [{ pregnancy: "Pregnant" }, { surgeries: ["Cesárea"] }, { clearance: "NeedsDoctor" }]) {
+    await ana("PUT", "/athlete", athlete(restriction));
+    expect((await ana("POST", "/week", change)).status).toBe(409);
+  }
+  expect((await state(ana)).months[0]).toEqual(month);
+  await ana("PUT", "/athlete", athlete({ hates: ["Cardio"], loves: ["Abdômen"] }));
+  expect((await ana("POST", "/week", change)).status).toBe(200);
+  const edited = (await state(ana)).months[0]!.weeks[0]!.workouts;
+  expect(edited[0]!.minutes).toBeLessThan(a!.minutes);
+  expect(edited[0]!.items.some((one) => exercise(one.id)?.cardio)).toBe(false);
+  expect(exercise(edited[0]!.items.at(-1)!.id)?.main).toContain("Abs");
+  expect(edited.slice(1)).toEqual([b!, c!]);
+  await ana("POST", "/logs", { logs: [log("early", MONDAY, MONDAY, 12, { workout: c!.id })] });
+  expect((await ana("POST", "/week", { ...change, scope: "month", active: b!.id })).status).toBe(200);
+  const weeks = (await state(ana)).months[0]!.weeks;
+  expect(weeks[0]!.workouts).toEqual(edited);
+  for (const week of weeks.slice(1)) for (const one of week.workouts) {
+    expect(one.items.some((item) => exercise(item.id)?.cardio)).toBe(false);
+    expect(one.items.filter((item) => exercise(item.id)?.main.includes("Abs"))).toHaveLength(1);
+  }
 });

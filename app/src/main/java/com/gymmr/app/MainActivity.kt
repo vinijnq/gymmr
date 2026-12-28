@@ -34,6 +34,7 @@ import com.gymmr.app.auth.SignInResult
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.ChatScreen
 import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.WeekChat
 import com.gymmr.app.entry.EntryScreen
 import com.gymmr.app.entry.GateScreen
 import com.gymmr.app.food.DietScreen
@@ -197,7 +198,7 @@ private fun erase(context: Context, kitchen: Kitchen, trainer: Trainer, ai: Ai) 
     ai.voice?.forget()
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat, Make, Workout, Voice, Weight, Health, Build, Review, Progress }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Workout, Voice, Weight, Health, Build, Review, Progress }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
@@ -259,7 +260,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
     val homeState = rememberSaveableStateHolder()
     when (page) {
         Page.Home -> homeState.SaveableStateProvider(Page.Home) {
-            HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food) }) { tab, onFood ->
+            HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food, it) }, onCoach = ai.door?.let { { page = Page.Coach } }) { tab, onFood ->
                 when {
                     today == null -> ReadyTab(tab, store.profile, store.gym, account, actions) { rest(onFood) }
                     tab == Tab.Today -> TodayTab(
@@ -286,7 +287,9 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
             BackHandler(onBack = home)
             VoiceStep(store, voice, onBack = home, doneText = "Pronto", onDone = home)
         }
-        Page.Chat -> if (store.conversation.accepted) {
+        Page.Coach, Page.Chat -> if (store.conversation.accepted && page == Page.Coach && ai.door != null) {
+            WeekChat(store, trainer, ai.door, ai.voice, catalog, day, home)
+        } else if (store.conversation.accepted) {
             ChatScreen(store, ai, onBack = home, onDone = home, more = true)
         } else {
             // Whoever skipped the chat still has to be told where their words go.
@@ -299,6 +302,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
                     store.conversation = store.conversation.copy(accepted = true, offline = false)
                 },
                 onSkip = home,
+                coaching = page == Page.Coach,
             )
         }
     }

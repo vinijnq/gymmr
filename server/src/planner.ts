@@ -62,7 +62,8 @@ class Room {
     this.abs = this.planAbs();
   }
 
-  refusal = (one: Exercise) => refusal(one, this.equipment, this.limits);
+  refusal = (one: Exercise) => one.cardio && /cardio|aer[oó]bic/i.test(JSON.stringify(fact(this.facts.athlete, "hates") ?? ""))
+    ? "a pessoa pediu para ficar sem cardio" : refusal(one, this.equipment, this.limits);
 
   /** Whether somebody has trained for long enough, and lately, to take a full workout. */
   private get trained() {
@@ -73,7 +74,7 @@ class Room {
 
   /** Whether what is left of the time can go to cardio: there is some this person can do, and does not hate. */
   private get cardio() {
-    return this.allowed.some((one) => one.cardio) && !/cardio|aer[oó]bic/i.test(JSON.stringify(fact(this.facts.athlete, "hates") ?? ""));
+    return this.allowed.some((one) => one.cardio);
   }
 
   /** The shortest a workout may be. Without cardio, somebody who is starting would need too many sets to fill it. */
@@ -92,10 +93,10 @@ class Room {
     const said = (...ids: string[]) => plain(JSON.stringify(ids.map((id) => fact(athlete, id) ?? "")));
     const pregnancy = fact(athlete, "pregnancy");
     if (pregnancy === "Pregnant" || pregnancy === "Breastfeeding") return { least: 0, words: "fica de fora deste plano, em todos os treinos e nas trocas" };
-    if (BELLY.test(said("injuries", "avoids", "surgeries"))) return { least: 0, words: "não é obrigatório. Ela contou algo que pode pegar nele: lê injuries, surgeries e avoids, e na dúvida deixa de fora" };
+    if (absRestricted(athlete)) return { least: 0, words: "não é obrigatório. Ela contou algo que pode pegar nele: lê injuries, surgeries e avoids, e na dúvida deixa de fora" };
     if (!this.allowed.some(isAbs)) return { least: 0, words: "não sobrou nenhum exercício que dá pra ela, então fica de fora" };
     const wanted = said("priorityMuscles");
-    if (/abs|obliques/.test(wanted)) return { least: Math.min(2, this.week.times), words: `é prioridade dela. Põe em ${Math.min(2, this.week.times)} treinos da semana ou mais` };
+    if (/abs|obliques/.test(wanted) || /abdom/.test(said("loves"))) return { least: Math.min(2, this.week.times), words: `é prioridade dela. Põe em ${Math.min(2, this.week.times)} treinos da semana ou mais` };
     if (/abdom|prancha/.test(said("hates"))) return { least: 0, words: "ela odeia, então pode ficar de fora" };
     const least = this.week.times >= 3 && this.week.minutes >= 45 ? 2 : 1;
     return { least, words: `põe em pelo menos ${least} ${least === 1 ? "treino" : "treinos"} da semana, com 2 ou 3 séries` };
@@ -226,10 +227,16 @@ class Room {
   }
 }
 
-const isAbs = (one?: Exercise) => !!one && (one.main.includes("Abs") || one.main.includes("Obliques"));
+export const isAbs = (one?: Exercise) => !!one && (one.main.includes("Abs") || one.main.includes("Obliques"));
 const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 /** What was done to a belly or happens in one, without accents. A disc has a hernia too, and that one is the back's. */
 const BELLY = /abdom|barriga|diastase|cesar|\bparto|hernia(?! (de disco|discal|lombar|cervical))|umbig|virilha|apendi|vesicula|bariatr|lipo|histerec|utero/;
+
+export function absRestricted(athlete: Athlete, pains: string[] = []) {
+  const pregnancy = fact(athlete, "pregnancy");
+  return pregnancy === "Pregnant" || pregnancy === "Breastfeeding" ||
+    BELLY.test(plain(JSON.stringify([...pains, ...["injuries", "avoids", "surgeries"].map((id) => fact(athlete, id))])));
+}
 
 /** The muscles nobody who trains leaves behind, and how many sets a week can be before it is plainly wrong. */
 const BIG = ["Chest", "Back", "Quads", "Hamstrings"] as const;

@@ -7,6 +7,7 @@ import type { Coach } from "./coach";
 import { addDays, Athlete, localTime, Log } from "./data";
 import { live } from "./job";
 import type { Quota } from "./quota";
+import { Change } from "./rearrange";
 import type { Store } from "./store";
 
 type Env = { Variables: { person: string } };
@@ -46,6 +47,13 @@ export function training(store: Store, coach: Coach, plans: Quota, others: { cha
     const logs = sent.data.logs.map((log) => ({ ...log, entries: log.entries.filter((entry) => exercise(entry.id)) }));
     coach.record(c.var.person, logs);
     return c.json({ ok: true });
+  });
+
+  app.post("/week", async (c) => {
+    const change = Change.safeParse(await c.req.json().catch(() => null));
+    if (!change.success) return c.json({ error: "bad_request" }, 400);
+    const result = coach.change(c.var.person, change.data);
+    return typeof result === "string" ? c.json({ error: result }, 409) : c.json(result);
   });
 
   /** Makes the next month, telling how far it got. With one already on the way, tells about that one. */

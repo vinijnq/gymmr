@@ -192,7 +192,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     /** Everything there is to know right now. The rules never change and go first, so the provider can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
-        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.HowMuch, Fields.HowHeavy, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
+        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.HowMuch, Fields.HowHeavy, Fields.Loves, Fields.Hates, Fields.Priority, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
         |TREINO: ${session.title}, ${(now - session.startedAt) / 60_000} de uns ${session.minutes} minutos. ${if (session.finished) "Já fez tudo que tinha." else if (session.restUntil > now) "Está no descanso." else "Está fazendo o exercício."}
         |${list(floor)}

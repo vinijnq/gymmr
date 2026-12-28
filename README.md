@@ -242,6 +242,16 @@ A IA monta um mês de cada vez, semana por semana, e quem decide tudo é ela: di
 - **Histórico por músculo**: séries, volume e a melhor força estimada por semana, na tabela `muscle_week`, com os nomes do enum `Muscle`. É o que um ranking vai precisar.
 - Sem academia registrada não tem treino. Com sinal de alerta (`NeedsDoctor`) também não, até a pessoa dizer que o médico liberou.
 
+### Conversa com o treinador
+
+Nas abas Hoje, Treino e Dieta, toque no balão para falar ou escrever. Arraste para cima ou para baixo se ele estiver cobrindo algo. Ao abrir a conversa, o treinador pergunta pelo último treino sem registro nos sete dias anteriores. Pula a adaptação e o treino em andamento e só pergunta uma vez por data.
+
+- “Não consegui ir ontem. Passa o treino para quinta?” O treinador pode mover e inverter treinos da semana atual. O servidor confere todos os dias antes de salvar e mantém os registros anteriores.
+- “Só hoje, troca o cardio por abdômen.” O ajuste vale só para esse dia. O servidor respeita dores, restrições e o volume de abdômen da semana. A duração pode diminuir.
+- “Não quero mais cardio, prefiro abdômen.” O ajuste vale para os treinos disponíveis até o fim do plano. O perfil guarda os gostos para os próximos planos, a revisão de domingo e o treinador durante o treino.
+
+As últimas 80 mensagens ficam no celular, separadas por conta. A IA recebe até 20 mensagens anteriores, os dados de treino relevantes e a semana atual. Apagar os dados da conta também apaga a conversa. Para salvar mudanças no plano, o servidor precisa da rota `POST /v1/training/week`.
+
 ### Treino rodando
 
 `training/SessionScreen.kt` é a tela, `Session.kt` é o estado e `Changer.kt` é tudo que pode mudar nele.

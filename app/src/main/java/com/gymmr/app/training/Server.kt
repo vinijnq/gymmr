@@ -29,6 +29,15 @@ class Kept(
     val making: Boolean = false,
 )
 
+@Serializable
+internal data class WorkoutMove(val id: String, val from: Int, val to: Int)
+
+@Serializable
+internal data class Change(
+    val month: String, val start: String, val moves: List<WorkoutMove>, val cardio: String, val scope: String,
+    val workout: String? = null, val active: String? = null,
+)
+
 /** How far a month being made is. @param exercises the ids of what is in a week that was just finished. */
 @Serializable
 class Step(val step: String, val week: Int = 0, val text: String = "", val error: String = "", val exercises: List<String> = emptyList())
@@ -40,6 +49,9 @@ class TrainingServer(internal val backend: Backend) {
     suspend fun read(): Kept = backend.decode(Kept.serializer(), backend.text(backend.request("/v1/training")))
     suspend fun tell(athlete: Athlete) = backend.tell(athlete)
     suspend fun send(logs: List<Log>) = backend.text(backend.request("/v1/training/logs") { post(backend.json(Logs.serializer(), Logs(logs))) })
+    internal suspend fun change(change: Change): Month = backend.decode(
+        Month.serializer(), backend.text(backend.request("/v1/training/week") { post(backend.json(Change.serializer(), change)) }),
+    )
     suspend fun erase() = backend.text(backend.request("/v1/training") { delete() })
 
     /** How many frames there are of each exercise. */

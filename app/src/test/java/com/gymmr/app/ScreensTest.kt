@@ -35,6 +35,7 @@ import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.coach.Ai
 import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.NOTICE
+import com.gymmr.app.coach.WeekChat
 import com.gymmr.app.food.DietScreen
 import com.gymmr.app.food.FoodActions
 import com.gymmr.app.food.FoodChat
@@ -154,7 +155,7 @@ class ScreensTest {
         compose.setContent {
             CompositionLocalProvider(LocalSprites provides Sprites(File(compose.activity.noBackupFilesDir, "exercises"), null)) {
                 val nowhere = FoodActions({}, {}, {}, {}, {})
-                HomeScreen(today.workout?.scene(catalog) ?: Scene.Beach, food = { FoodTab(store, kitchen, null, day, nowhere) }) { tab, onFood ->
+                HomeScreen(today.workout?.scene(catalog) ?: Scene.Beach, food = { FoodTab(store, kitchen, null, day, nowhere, it) }, onCoach = {}) { tab, onFood ->
                     if (tab == Tab.Today) TodayTab(today, going, catalog, account, {}, {}, {}, {}) {
                         WeightCard(store.pantry.scale, day, {}, {})
                         FoodCard(store, day, onFood)
@@ -263,6 +264,48 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Conta de Rafa").performClick()
         compose.onNodeWithText("Sair da conta").performClick()
         compose.onNodeWithText("Continuar com o Google").assertIsDisplayed()
+    }
+
+    @Test
+    fun coachBubbleReturnsToTheSameTabAndAsksBeforeSendingAnything() {
+        val door = object : Door {
+            override val url = "http://127.0.0.1"
+            override suspend fun token(): String = error("No network before consent or for emergency advice")
+        }
+        store.stage = Stage.Done
+        store.profile = Sample.Athlete
+        val session = SessionStore(compose.activity).apply { signIn(this@ScreensTest.account) }
+        compose.setContent { GymmrApp(session, GoogleAuth(webClientId = ""), Ai(door = door)) }
+        val bubble = compose.onNodeWithContentDescription("Conversar com o treinador")
+        bubble.assertIsDisplayed()
+        tap("Treino")
+        bubble.assertIsDisplayed()
+        tap("Dieta")
+        bubble.assertIsDisplayed().performClick()
+        tap("Aceitar e conversar")
+        compose.onNodeWithText("Treinador").assertIsDisplayed()
+        snap("week-chat")
+        compose.onNodeWithContentDescription("Escreva uma mensagem").performTextInput("Tô com dor no peito")
+        compose.onNodeWithContentDescription("Enviar").performClick()
+        compose.onNodeWithText("Fala com um médico primeiro").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Diário alimentar").assertExists()
+        bubble.performClick()
+        compose.onNodeWithText("Fala com um médico primeiro").assertExists()
+    }
+
+    @Test
+    fun coachShowsTheCurrentWeekAndChecksInOnAMissedWorkout() {
+        val door = object : Door {
+            override val url = "http://127.0.0.1"
+            override suspend fun token(): String = error("The check-in stays local")
+        }
+        store.book = Sample.book(Sample.Day.minusDays(1))
+        val catalog = Catalog.of(compose.activity)
+        val trainer = Trainer(store, null, Sprites(compose.activity.cacheDir, null), CoroutineScope(Dispatchers.Unconfined))
+        compose.setContent { WeekChat(store, trainer, door, null, catalog, Sample.Day) {} }
+        compose.onNodeWithText("Costas e bíceps de ontem", substring = true).assertIsDisplayed()
+        snap("week-check-in")
     }
 
     @Test

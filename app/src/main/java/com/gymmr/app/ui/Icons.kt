@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 
 /** Line drawings on a grid of 24, all with the same stroke. */
 object Icons {
+    val Chat = lines("M21 11.5 C21 16.3 17 20 12 20 C10.4 20 9 19.7 7.8 19 L3 21 L4.3 16.2 C3.4 14.9 3 13.3 3 11.5 C3 6.7 7 3 12 3 C17 3 21 6.7 21 11.5 Z M8 11.5 H8.1 M12 11.5 H12.1 M16 11.5 H16.1")
     val Heart = lines("M12 19 C6 15 4 12 4 9.2 C4 6.9 5.8 5 8 5 C9.8 5 11.3 6.2 12 7.6 C12.7 6.2 14.2 5 16 5 C18.2 5 20 6.9 20 9.2 C20 12 18 15 12 19 Z")
     val Back = lines("M15 5 L8 12 L15 19")
     val Close = lines("M6 6 L18 18 M18 6 L6 18")
