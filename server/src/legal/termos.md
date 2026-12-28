@@ -1,8 +1,8 @@
 # gymmr | Termos de Uso
 
-Minuta brasileira • Versão 1.0 • Vigência [data]
+Versão 1.0 • Vigência a partir de 27/12/2026
 
-O serviço gymmr é oferecido por [razão social, CNPJ, endereço], doravante “gymmr”. Para suporte, cancelamento ou reclamações, use [e-mail]. Estes Termos abrangem o site, o app Android e os painéis, inclusive quando o acesso vem de uma academia.
+O serviço gymmr é oferecido por Vinícius Junqueira Duarte, pessoa física, doravante “gymmr”. Para suporte, cancelamento ou reclamações, use [vinicius.junqueira@vendua.com.br](mailto:vinicius.junqueira@vendua.com.br). Estes Termos abrangem o site, o app Android e os painéis, inclusive quando o acesso vem de uma academia.
 
 ## 1. Antes de começar
 
