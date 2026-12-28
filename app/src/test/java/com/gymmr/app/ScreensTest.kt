@@ -61,6 +61,7 @@ import com.gymmr.app.home.TodayTab
 import com.gymmr.app.home.TrainingTab
 import com.gymmr.app.notify.TrainingInvitation
 import com.gymmr.app.notify.Reminders
+import com.gymmr.app.notify.Release
 import com.gymmr.app.notify.UpdateNotice
 import com.gymmr.app.notify.Updates
 import com.gymmr.app.onboarding.Stage
@@ -260,10 +261,10 @@ class ScreensTest {
         val app = compose.activity.application
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val next = BuildConfig.VERSION_CODE + 1
-        runBlocking { assertEquals(next, Updates.check(app) { next }) }
+        runBlocking { assertEquals(next, Updates.check(app) { Release(next) }) }
         val session = SessionStore(compose.activity).apply { markLandingSeen() }
         compose.setContent {
-            UpdateNotice { GymmrApp(session, GoogleAuth(webClientId = ""), Ai()) }
+            UpdateNotice(fetch = { Release(next) }) { GymmrApp(session, GoogleAuth(webClientId = ""), Ai()) }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Nova versão disponível").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Baixar").assertIsDisplayed()
@@ -272,7 +273,40 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Dispensar atualização").performClick()
         compose.onNodeWithText("Nova versão disponível").assertDoesNotExist()
         compose.onNodeWithText("Continuar com o Google").assertIsDisplayed()
-        runBlocking { assertNull(Updates.check(app) { error("cached") }) }
+        runBlocking { assertNull(Updates.check(app) { Release(next) }) }
+    }
+
+    @Test
+    fun updateCheckedAgainOnResumeEvenAfterAnOptionalNoticeWasDismissed() {
+        val app = compose.activity.application
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val next = BuildConfig.VERSION_CODE + 1
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        compose.setContent {
+            UpdateNotice(fetch = {
+                if (calls.incrementAndGet() == 1) Release(next) else Release(next + 1, next + 1)
+            }) { com.gymmr.app.ui.Text("Conteúdo do app") }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Nova versão disponível").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Dispensar atualização").performClick()
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Atualização obrigatória").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Conteúdo do app").assertDoesNotExist()
+        assertEquals(2, calls.get())
+    }
+
+    @Test
+    fun updateRequiredSurvivesOfflineAndHidesSignIn() {
+        val app = compose.activity.application
+        val next = BuildConfig.VERSION_CODE + 1
+        runBlocking { Updates.check(app) { Release(next, next) } }
+        compose.setContent {
+            UpdateNotice(fetch = { null }) { error("Blocked content must not be composed") }
+        }
+        compose.onNodeWithText("Atualização obrigatória").assertIsDisplayed()
+        compose.onNodeWithText("Baixar atualização").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dispensar atualização").assertDoesNotExist()
     }
 
     @Test
