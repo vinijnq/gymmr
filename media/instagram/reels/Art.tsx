@@ -383,35 +383,34 @@ export function Bro({ t, talk = false }: { t: number; talk?: boolean }) {
             strokeWidth="2"
           />
         </g>
-        <g transform={`translate(0 ${swipe * 3})`}>
-          <path
-            d="M-110 8 Q-98 -8 -67 -3 L-45 -28 Q-23 -38 -29 7 Q-31 43 -92 45 Q-119 39 -110 8"
-            fill={skin}
-          />
-          <g transform="translate(-37 -20) rotate(-13)">
-            <rect x="-24" y="-43" width="50" height="86" rx="9" fill="#332b3c" />
-            <rect x="-19" y="-38" width="20" height="21" rx="6" fill="#71647a" strokeWidth="2" />
-            <circle cx="-13" cy="-32" r="3" />
-            <circle cx="-5" cy="-24" r="3" />
-            <path d={star} fill={gold} transform="translate(0 7) scale(.36)" stroke="none" />
-          </g>
-          {[0, 1, 2].map((i) => (
-            <rect
-              key={i}
-              x={-72 + i * 3}
-              y={-23 + i * 12}
-              width="27"
-              height="14"
-              rx="7"
-              fill={skin}
-              strokeWidth="3"
+        {/* The camera faces the viewer. Both thumbs work on the far side of the
+            phone. The curled fingertips and the wrists stay fixed to its edges. */}
+        <g fill={skin}>
+          <path d="M-110 8 Q-98 -8 -69 -3 L-55 -14 L-39 20 Q-48 43 -92 45 Q-119 39 -110 8Z" />
+          <path d="M65 -62 Q106 -61 105 -23 Q130 31 84 44 Q51 56 6 26 L-6 13 L9 -15 L28 -4 L55 5 Q50 -16 61 -30" />
+          <path d="M58 6q22 -16 39 -7 M65 -25q19 -12 33 -2" fill="none" strokeWidth="3" />
+          <g transform="translate(-32 -17) rotate(-10)">
+            {/* Palms and thumbs behind the screen */}
+            <path d="M-60 21 Q-51 5 -41 1 Q-38 -22 -28 -23 L-17 -16 L-12 28 Q-25 46 -51 46" />
+            <path
+              d={`M54 28 Q43 15 39 5 C35 -4 37 ${-21 + swipe * 10} 25 ${-24 + swipe * 10} L9 -7 L9 29 Q19 48 45 47`}
             />
-          ))}
-          <path
-            d={`M65 -62Q106 -61 105 -23 Q130 31 84 44 Q48 59 6 23 Q-27 27 -29 3 L-25 -8 Q-30 ${-46 + swipe * 11} -16 ${-43 + swipe * 11} Q-7 ${-46 + swipe * 11} 1 -13 Q7 -24 17 -6 L55 5Q50 -16 61 -30`}
-            fill={skin}
-          />
-          <path d="M58 6q22 -16 39 -7M65 -25q19 -12 33 -2M-25 -8l10 10" fill="none" strokeWidth="3" />
+            <rect x="-26" y="-43" width="52" height="86" rx="9" fill="#332b3c" />
+            <rect x="-21" y="-38" width="20" height="21" rx="6" fill="#71647a" strokeWidth="2" />
+            <circle cx="-15" cy="-32" r="3" fill={ink} />
+            <circle cx="-7" cy="-24" r="3" fill={ink} />
+            <path d={star} fill={gold} transform="translate(0 7) scale(.36)" stroke="none" />
+            {/* Index to little finger, seen wrapping around the two edges */}
+            {[-1, 1].map((side) => (
+              <g key={side} transform={`scale(${side} 1) translate(0 ${side === 1 ? 3 : 0})`}>
+                <path
+                  d="M41 9 Q40 -7 32 -10 L16 -13 C6 -15 5 -3 12 0 C4 2 5 11 13 13 C6 16 10 24 17 25 C10 30 16 37 22 37 Q32 40 40 36 L49 29"
+                  strokeWidth="3.4"
+                />
+                <path d="M12 0 Q23 2 31 4 M13 13 L30 16 M17 25 L30 27" strokeWidth="3.2" fill="none" />
+              </g>
+            ))}
+          </g>
         </g>
       </g>
     </g>
