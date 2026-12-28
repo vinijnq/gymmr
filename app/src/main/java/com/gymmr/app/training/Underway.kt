@@ -113,7 +113,7 @@ class Underway private constructor(context: Context, private val store: AthleteS
         if (hasty || session.stopped || session.doneSets != sets || move !in session.board(coach.catalog, now).moves) return
         touched = now
         when (move) {
-            Move.Easy, Move.Good, Move.Hard -> move.feel?.let(coach::complete)
+            Move.Easy, Move.Good, Move.Hard -> move.feel?.let { coach.complete(it, seen = false) }
             Move.Start -> coach.start()
             Move.Ready -> coach.skipRest()
             Move.More -> coach.moreRest()

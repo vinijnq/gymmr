@@ -258,8 +258,8 @@ class Trainer(
     }
 
     /** Puts a workout away, here at once and on the server when it can be. */
-    fun finish(session: Session, now: Long) {
-        if (session.doneSets > 0 || session.stopped) store.book = store.book.with(session.log(now))
+    fun finish(session: Session, now: Long, catalog: Catalog) {
+        if (session.doneSets > 0 || session.stopped) store.book = store.book.with(session.log(now, catalog))
         store.going = Going()
         store.memory = Memory()
         scope.launch { sync() }

@@ -95,6 +95,15 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         }
     }
 
+    /** Both numbers at once, or neither. */
+    fun dose(session: Session, id: String, dose: Dose): Outcome {
+        val block = session.find(id) ?: return session.no("$id não está no que falta do treino.")
+        val steps = listOfNotNull<(Session) -> Outcome>({ now: Session -> load(now, id, dose.kg) }.takeIf { dose.kg != block.kg }, { now: Session -> reps(now, id, dose.reps) }.takeIf { dose.reps != block.reps })
+        if (steps.isEmpty()) return session.no("Já está assim.")
+        val after = steps.fold(session) { now, step -> step(now).also { if (!it.changed) return session.no(it.text) }.session }
+        return Outcome(after.asOneSince(session), true, after.changes.drop(session.changes.size).joinToString(". "))
+    }
+
     private fun most(exercise: Exercise) = if (exercise.cardio) 60 else if (exercise.timed) 300 else 50
 
     fun sets(session: Session, id: String, sets: Int) = session.on(id) { block, exercise ->
@@ -280,9 +289,20 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         return Outcome(after.asOneSince(session), true, "Tirei uma série de ${long.map(::name).listed()}")
     }
 
-    /** Writes it down for Sunday, and nothing else that forces the place stays in the workout. */
-    fun hurts(session: Session, place: String): Outcome {
-        val hurt = session.hurts(place)
+    /** Why the person did an exercise their own way, in their words. */
+    fun reason(session: Session, id: String, why: String): Outcome {
+        val block = session.blocks.lastOrNull { it.id == id && it.hands.isNotEmpty() } ?: return session.no("Ela não mudou nada na mão em ${name(id)}.")
+        if (why.isBlank()) return session.no("Falta o motivo.")
+        return Outcome(session.answered(block.key, why.trim().take(LONGEST_REASON)), true, "Anotei o motivo em ${name(id)}. Os números ficaram como estavam.")
+    }
+
+    /**
+     * Writes it down for Sunday, and nothing else that forces the place stays in the workout.
+     *
+     * @param exercise what made it hurt.
+     */
+    fun hurts(session: Session, place: String, exercise: String? = session.current?.id): Outcome {
+        val hurt = session.hurts(place, exercise)
         val after = checked(hurt)
         val what = after.changes.drop(hurt.changes.size)
         return Outcome(after.asOneSince(session), true, if (what.isEmpty()) "Anotei a dor: ${place.lowercase()}. O que falta não força aí" else what.joinToString(". "))
@@ -309,7 +329,8 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
     private fun replace(session: Session, block: Block, other: Pair<Exercise, Double>): Outcome {
         val (exercise, kg) = other
         val old = catalog[block.id]
-        val reps = if (old?.timed == exercise.timed && old.cardio == exercise.cardio) block.reps else if (exercise.cardio) 10 else if (exercise.timed) 30 else 10
+        // Its load was made for what the plan asked for, and not for what the person made of the other one.
+        val reps = if (old?.timed == exercise.timed && old.cardio == exercise.cardio) block.from?.reps ?: block.reps else if (exercise.cardio) 10 else if (exercise.timed) 30 else 10
         val sets = if (exercise.cardio) 1 else (block.sets - block.done.size).coerceAtLeast(1)
         return did(session.swap(block, exercise.id, sets, reps, kg, "${name(block)} → ${exercise.name}, ${exercise.say(sets, reps, kg)}"))
     }
@@ -321,6 +342,7 @@ class Changer(private val catalog: Catalog, private val gym: Gym, private val pr
         /** Of what somebody weighs, for one dumbbell once. The server has the same number. */
         private const val MOST_IN_A_HAND = 0.75
         private const val MOST_REST = 90
+        private const val LONGEST_REASON = 300
     }
 }
 

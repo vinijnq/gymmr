@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -161,7 +162,7 @@ fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, o
     LaunchedEffect(unknown) { if (unknown) coach.check() }
 
     fun finish() {
-        trainer.finish(session, System.currentTimeMillis())
+        trainer.finish(session, System.currentTimeMillis(), catalog)
         onClose()
     }
     when {
@@ -183,8 +184,8 @@ fun SessionScreen(store: AthleteStore, trainer: Trainer, ai: Ai, scene: Scene, o
                         when (sheet) {
                             Sheet.List -> ListSheet(session, catalog, scene, onPick = { coach.first(it); sheet = Sheet.None }, onEnd = { sheet = Sheet.None; ending = true })
                             Sheet.Pain -> PainSheet(
-                                catalog[session.current?.id.orEmpty()],
-                                onPlace = { place -> sheet = Sheet.None; coach.quick { hurts(it, place.label) } },
+                                catalog[(coach.question ?: session.current)?.id.orEmpty()],
+                                onPlace = { sheet = Sheet.None; coach.hurts(it) },
                                 onAlarm = { sheet = Sheet.None; coach.stop() },
                             )
                             Sheet.None -> Unit
@@ -237,6 +238,8 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
     val block = session.current ?: return
     val exercise = coach.catalog[block.id] ?: return
     val rest = rememberRest(session.restUntil)
+    val question = session.question.takeIf { rest > 0 }
+    val hint = coach.hint.takeIf { rest > 0 }
     val typing = WindowInsets.isImeVisible
     val sun by animateFloatAsState(session.doneSets / session.totalSets.toFloat(), tween(1200), label = "sun")
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -257,13 +260,13 @@ private fun Exercising(coach: SessionCoach, session: Session, scene: Scene, onli
                     TopBar(coach, session, online, muted, Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp), onClose, onList = { onSheet(Sheet.List) })
                 }
                 Column(Modifier.column().padding(top = 8.dp, bottom = 16.dp).animateContentSize(tween(220))) {
-                    Naming(exercise, block, resting = rest > 0, cue = !tight && coach.note == null && !typing, scene.accent)
+                    Naming(exercise, block, resting = rest > 0, cue = !tight && coach.note == null && question == null && hint == null && !typing, scene.accent)
                     if (!typing) {
                         Spacer(Modifier.height(14.dp))
-                        if (exercise.cardio && rest == 0) Moving(session, exercise, block, coach, scene.accent) else if (rest > 0) Resting(rest, session, exercise, block, coach, scene.accent) else Working(session, exercise, block, coach)
+                        if (exercise.cardio && rest == 0) Moving(session, exercise, block, coach, scene.accent) else if (rest > 0) Resting(rest, session, exercise, block, coach, scene.accent) else Working(session, exercise, block, coach, scene.accent)
                     }
                     Spacer(Modifier.height(14.dp))
-                    Asking(coach, scene.accent, session, onPain = { onSheet(Sheet.Pain) })
+                    Asking(coach, scene.accent, session, exercise, block, hint, question, onPain = { onSheet(Sheet.Pain) })
                 }
             },
         ) { (art, body), limits ->
@@ -324,27 +327,29 @@ private fun Naming(exercise: Exercise, block: Block, resting: Boolean, cue: Bool
 
 private val Figures = Type.Display.copy(fontSize = 42.sp, lineHeight = 46.sp, textAlign = TextAlign.Center)
 private val PanelHeight
-    @Composable get() = 80.dp + 68.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    @Composable get() = LocalDensity.current.fontScale.coerceAtLeast(1f).let { maxOf(90.dp + 68.dp * it, 60.dp + 88.dp * it) }
 
 @Composable
-private fun Working(session: Session, exercise: Exercise, block: Block, coach: SessionCoach) {
-    val reps = session.repsNow ?: block.reps
+private fun Working(session: Session, exercise: Exercise, block: Block, coach: SessionCoach, accent: Color) {
+    val plan = block.planned
     val few = if (exercise.timed) 5 else 1
     Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(12.dp)) {
         if (exercise.load != Load.Body) {
             val step = exercise.load.step
             Dial(
                 block.kg.formatted(), "kg ${exercise.load.each}", "carga",
-                onLess = { coach.session.current?.let { coach.adjust((it.kg - step).coerceAtLeast(0.0), coach.session.repsNow ?: it.reps) } },
-                onMore = { coach.session.current?.let { coach.adjust(it.kg + step, coach.session.repsNow ?: it.reps) } },
-                Modifier.weight(1f),
+                onLess = { coach.session.current?.let { coach.adjust((it.kg - step).coerceAtLeast(0.0), it.reps) } },
+                onMore = { coach.session.current?.let { coach.adjust(it.kg + step, it.reps) } },
+                Modifier.weight(1f), accent, plan = kilos(plan.kg).takeIf { plan.kg != block.kg },
+                onPlan = { coach.session.current?.let { coach.adjust(it.planned.kg, it.reps) } },
             )
         }
         Dial(
-            reps.toString(), if (exercise.timed) "segundos" else "repetições", if (exercise.timed) "segundos" else "repetições",
-            onLess = { coach.session.current?.let { coach.adjust(it.kg, ((coach.session.repsNow ?: it.reps) - few).coerceAtLeast(1)) } },
-            onMore = { coach.session.current?.let { coach.adjust(it.kg, (coach.session.repsNow ?: it.reps) + few) } },
-            Modifier.weight(1f),
+            block.reps.toString(), if (exercise.timed) "segundos" else "repetições", if (exercise.timed) "segundos" else "repetições",
+            onLess = { coach.session.current?.let { coach.adjust(it.kg, (it.reps - few).coerceAtLeast(1)) } },
+            onMore = { coach.session.current?.let { coach.adjust(it.kg, it.reps + few) } },
+            Modifier.weight(1f), accent, plan = exercise.count(plan.reps).takeIf { plan.reps != block.reps },
+            onPlan = { coach.session.current?.let { coach.adjust(it.kg, it.planned.reps) } },
         )
     }
     Spacer(Modifier.height(14.dp))
@@ -354,16 +359,17 @@ private fun Working(session: Session, exercise: Exercise, block: Block, coach: S
 /** Minutes on a machine: how many, and then a clock that counts them down. */
 @Composable
 private fun Moving(session: Session, exercise: Exercise, block: Block, coach: SessionCoach, accent: Color) {
-    val minutes = session.repsNow ?: block.reps
+    val minutes = block.reps
     val since = session.since
     val left = rememberRest(since?.plus(minutes * 60_000L) ?: 0)
     if (since == null) {
         Row(Modifier.fillMaxWidth().height(PanelHeight), Arrangement.spacedBy(12.dp)) {
             Dial(
                 minutes.toString(), "minutos", "minutos",
-                onLess = { coach.session.current?.let { coach.adjust(it.kg, ((coach.session.repsNow ?: it.reps) - 1).coerceAtLeast(1)) } },
-                onMore = { coach.session.current?.let { coach.adjust(it.kg, (coach.session.repsNow ?: it.reps) + 1) } },
-                Modifier.weight(1f),
+                onLess = { coach.session.current?.let { coach.adjust(it.kg, (it.reps - 1).coerceAtLeast(1)) } },
+                onMore = { coach.session.current?.let { coach.adjust(it.kg, it.reps + 1) } },
+                Modifier.weight(1f), accent, plan = exercise.count(block.planned.reps).takeIf { block.planned.reps != minutes },
+                onPlan = { coach.session.current?.let { coach.adjust(it.kg, it.planned.reps) } },
             )
             Box(
                 Modifier.weight(1f).fillMaxHeight().pressable(label = "Começar a contar ${exercise.count(minutes)}", shape = CardShape, onClick = coach::start).background(accent),
@@ -425,13 +431,35 @@ private fun SmallUndo(text: String, onClick: () -> Unit) {
     }
 }
 
-/** A number with a big minus and a big plus under it. Holding one keeps going. */
+private val PlanInset = 6.dp
+
+/** What the plan was, there for as long as the numbers are something else, whoever changed them. A tap goes back to it. */
 @Composable
-private fun Dial(value: String, unit: String, what: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier) {
+private fun Planned(plan: String, accent: Color, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.pressable(label = "Voltar pro plano", shape = CircleShape, onClick = onBack).padding(horizontal = PlanInset),
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Undo, color = accent, size = 13.dp)
+        FitText("Plano: $plan", Type.Small.copy(fontSize = 13.sp, lineHeight = 18.sp, color = accent))
+    }
+}
+
+/**
+ * A number with a big minus and a big plus under it. Holding one keeps going.
+ *
+ * @param plan what it was going to be, or null if that is what it is.
+ */
+@Composable
+private fun Dial(
+    value: String, unit: String, what: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier,
+    accent: Color, plan: String?, onPlan: () -> Unit,
+) {
     Column(modifier.fillMaxHeight().clip(CardShape).background(Colors.Card).border(1.dp, Colors.Border, CardShape)) {
         Column(Modifier.fillMaxWidth().weight(1f).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             FitText(value, Figures)
             FitText(unit, Type.Small)
+            if (plan != null) Planned(plan, accent, onPlan)
         }
         Divider()
         Row(Modifier.height(54.dp)) {
@@ -486,7 +514,7 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Text("Descansa", style = Type.Small)
+                FitText("Descansa", Type.Small)
                 FitText(clock(rest), Type.Display.copy(fontSize = 56.sp, lineHeight = 60.sp))
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -495,13 +523,14 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
                 if (exercise.load.each.isNotEmpty() && exercise.load != Load.Added) Text(exercise.load.each, style = Type.Small)
             }
         }
+        exercise.planned(block)?.let { plan -> Planned(plan, accent, { coach.adjust(block.planned.kg, block.planned.reps) }, Modifier.align(Alignment.End).offset(x = PlanInset)) }
         Spacer(Modifier.height(8.dp))
         val left by animateFloatAsState(rest / session.restFor.coerceAtLeast(1).toFloat(), tween(900), label = "rest")
         Bar(left, accent)
     }
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Aviso no fim do descanso", Modifier.weight(1f), Type.Small)
+        Text(if (coach.looking) "Vendo a próxima série" else "Aviso no fim do descanso", Modifier.weight(1f), Type.Small)
         SmallUndo("Desfazer série", coach::undoSet)
     }
     Spacer(Modifier.height(8.dp))
@@ -514,16 +543,23 @@ private fun Resting(rest: Int, session: Session, exercise: Exercise, block: Bloc
 /** What the coach did and said, the quick buttons, and the ways to talk to it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Asking(coach: SessionCoach, accent: Color, session: Session, onPain: () -> Unit) {
+private fun Asking(coach: SessionCoach, accent: Color, session: Session, exercise: Exercise, block: Block, hint: Hint?, question: Block?, onPain: () -> Unit) {
     coach.talk.ear?.let { return Listening(it, accent, onCancel = coach.talk::cancel, onSend = coach.talk::finish) }
 
     val note = coach.note
     if (note != null) {
         NoteCard(note, coach, session, accent)
+    } else if (hint != null) {
+        NextSet(hint, exercise, coach, accent)
+    } else if (question != null) {
+        coach.talk.deaf?.let { Text(it, Modifier.padding(bottom = 8.dp), Type.Small) }
+        Why(question, coach, session, onPain)
     } else {
         coach.talk.deaf?.let { Text(it, Modifier.padding(bottom = 8.dp), Type.Small) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-            Chip("Tá pesado", { coach.quick(Changer::easier) })
+            // It says what it does, because saying how a set felt is what the big buttons are for.
+            if (exercise.cardio) Chip("Ritmo forte demais", { coach.quick(Changer::easier) })
+            else if (block.lightKg < block.kg) Chip("Carga leve: ${kilos(block.lightKg)}", { coach.quick(Changer::easier) })
             Chip("Aparelho ocupado", { coach.quick(Changer::busy) })
             Chip("Tá doendo", onPain)
             Chip("Menos repetições", { coach.quick(Changer::fewer) })
@@ -533,12 +569,38 @@ private fun Asking(coach: SessionCoach, accent: Color, session: Session, onPain:
     }
     if (!coach.canTalk) return
     Spacer(Modifier.height(10.dp))
-    Writing(coach, accent)
+    Writing(coach, accent, if (note == null && hint == null && question != null) "Outro motivo" else "Fala com o coach")
+}
+
+/** What the coach would do in the next set, with the numbers on the button that takes them. */
+@Composable
+private fun NextSet(hint: Hint, exercise: Exercise, coach: SessionCoach, accent: Color) {
+    val news = exercise.apart(hint.to, hint.from)
+    Notice(accent, onClose = coach::forget, action = news?.let { "Usar $it" }, icon = Icons.Check, onAction = coach::take) {
+        if (news == null) Text("Mantém ${exercise.say(hint.to)}", style = Type.Strong)
+        Text(hint.why)
+    }
+}
+
+/** Asks once why an exercise was done another way. It is only there while the rest lasts, and nothing waits for it. */
+@Composable
+private fun Why(block: Block, coach: SessionCoach, session: Session, onPain: () -> Unit) {
+    val exercise = coach.catalog[block.id] ?: return
+    val hand = block.hands.last()
+    val which = if (block.key == session.current?.key) "Por que" else "${exercise.name}: por que"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$which mudou pra ${exercise.say(hand.to)}?", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, Type.Strong)
+        Box(Modifier.size(48.dp).pressable(onClick = coach::ignore).semantics { contentDescription = "Não responder" }, Alignment.Center) { Icon(Icons.Close, color = Colors.Gray, size = 20.dp) }
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        hand.reasons.forEach { reason -> Chip(reason.label, { coach.answer(reason) }) }
+        if (hand.eased) Chip("Senti dor", onPain)
+    }
 }
 
 /** Apart from everything else, so that a letter only draws this again. */
 @Composable
-private fun Writing(coach: SessionCoach, accent: Color) {
+private fun Writing(coach: SessionCoach, accent: Color, hint: String) {
     var text by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val microphone = rememberMicrophone(coach::listen)
@@ -549,7 +611,7 @@ private fun Writing(coach: SessionCoach, accent: Color) {
         focus.clearFocus()
     }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextInput(text, { text = it }, "Fala com o coach", Modifier.weight(1f), singleLine = false, action = ImeAction.Send, onDone = ::send)
+        TextInput(text, { text = it }, hint, Modifier.weight(1f), singleLine = false, action = ImeAction.Send, onDone = ::send)
         if (text.isBlank() && coach.talk.able) {
             IconButton(Icons.Mic, "Falar com o coach", microphone, size = 56.dp, color = accent, iconColor = Colors.Black, enabled = !coach.thinking)
         } else {
@@ -560,28 +622,42 @@ private fun Writing(coach: SessionCoach, accent: Color) {
 
 @Composable
 private fun NoteCard(note: Note, coach: SessionCoach, session: Session, accent: Color) {
+    LaunchedEffect(note) {
+        if (!note.passing) return@LaunchedEffect
+        delay(NOTE_MILLIS)
+        coach.dismiss()
+    }
+    Notice(accent, onClose = coach::dismiss, action = "Desfazer".takeIf { note.undo && session.canUndo && !coach.thinking }, icon = Icons.Undo, onAction = coach::undo) {
+        note.changes.forEach { change ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Check, Modifier.padding(top = 3.dp), accent, 18.dp)
+                Text(change, style = Type.Strong)
+            }
+        }
+        if (note.say != null) Text(note.say) else if (coach.thinking) Thinking(accent)
+    }
+}
+
+/** Something the coach has to say, with a way to put it away and at most one thing to do about it. */
+@Composable
+private fun Notice(accent: Color, onClose: () -> Unit, action: String?, icon: ImageVector, onAction: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(CardShape).background(accent.copy(alpha = 0.13f)).border(1.dp, accent.copy(alpha = 0.55f), CardShape)) {
         Row(Modifier.padding(start = 16.dp)) {
-            Column(Modifier.weight(1f).padding(vertical = 13.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(5.dp)) {
-                note.changes.forEach { change ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Check, Modifier.padding(top = 3.dp), accent, 18.dp)
-                        Text(change, style = Type.Strong)
-                    }
-                }
-                if (note.say != null) Text(note.say) else if (coach.thinking) Thinking(accent)
-            }
-            Box(Modifier.size(48.dp).pressable(onClick = coach::dismiss).semantics { contentDescription = "Fechar" }, Alignment.Center) { Icon(Icons.Close, color = Colors.Gray, size = 20.dp) }
+            Column(Modifier.weight(1f).padding(vertical = 13.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(5.dp), content = content)
+            Box(Modifier.size(48.dp).pressable(onClick = onClose).semantics { contentDescription = "Fechar" }, Alignment.Center) { Icon(Icons.Close, color = Colors.Gray, size = 20.dp) }
         }
-        if (note.undo && session.canUndo && !coach.thinking) {
+        if (action != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha = 0.3f)))
-            Row(Modifier.fillMaxWidth().pressable(onClick = coach::undo).height(48.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                Icon(Icons.Undo, size = 18.dp)
-                Text("Desfazer", style = Type.Strong)
+            Row(Modifier.fillMaxWidth().pressable(onClick = onAction).height(48.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                Icon(icon, size = 18.dp)
+                Text(action, style = Type.Strong)
             }
         }
     }
 }
+
+/** Long enough to read one line, twice. */
+private const val NOTE_MILLIS = 4_000L
 
 // --- Sheets ---
 
@@ -665,7 +741,7 @@ private fun Stopped(onEnd: () -> Unit, onSlip: () -> Unit) = SceneScreen(
 
 @Composable
 private fun Summary(session: Session, coach: SessionCoach, catalog: Catalog, scene: Scene, online: Boolean, onEnd: () -> Unit, onUndo: () -> Unit) {
-    val log = remember(session) { session.log(System.currentTimeMillis()) }
+    val log = remember(session) { session.log(System.currentTimeMillis(), catalog) }
     val done = session.blocks.filter { it.done.isNotEmpty() }
     SceneScreen(
         scene, Actor.Dog, sun = if (session.finished) 1f else session.doneSets / session.totalSets.coerceAtLeast(1).toFloat(),
@@ -699,12 +775,13 @@ private fun Summary(session: Session, coach: SessionCoach, catalog: Catalog, sce
                 gain(coach.book.best(block.id), block.done.maxOf { it.kg })?.let { Text("+${kilos(it)}", style = Type.Strong.copy(color = scene.accent)) }
             }
         }
-        if (session.changes.isNotEmpty()) {
+        val changes = session.changes + session.byHand(catalog)
+        if (changes.isNotEmpty()) {
             Spacer(Modifier.height(18.dp))
             Card {
                 Column(Modifier.padding(16.dp, 14.dp), Arrangement.spacedBy(4.dp)) {
                     Text("O que mudou no caminho", style = Type.Strong)
-                    session.changes.forEach { Text(it, style = Type.Small) }
+                    changes.forEach { Text(it, style = Type.Small) }
                     Text("Domingo eu leio isso pra ajustar a semana que vem.", style = Type.Small.copy(color = Colors.White))
                 }
             }

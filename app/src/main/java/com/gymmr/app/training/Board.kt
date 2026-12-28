@@ -15,7 +15,7 @@ enum class Move(val label: String, val feel: Feel? = null) {
  * @param until what a clock counts down to, or 0 without one.
  * @param moves the buttons.
  * @param brief what fits under [title] in a closed notification.
- * @param kicker goes over [name] in an open one, and [aim] under it.
+ * @param kicker goes over [name] in an open one, and [aim] under it, with what the plan was if that is something else.
  * @param done how many of the [sets] of this exercise are.
  */
 data class Board(
@@ -34,21 +34,22 @@ data class Board(
 private val Feels = listOf(Move.Easy, Move.Good, Move.Hard)
 
 /** When the minutes of the cardio going on are over, or 0. */
-val Session.cardioUntil: Long get() = since?.let { it + (repsNow ?: current?.reps ?: 0) * 60_000L } ?: 0
+val Session.cardioUntil: Long get() = since?.let { it + (current?.reps ?: 0) * 60_000L } ?: 0
 
 fun Session.board(catalog: Catalog, now: Long): Board {
     val block = current ?: return Board("Treino feito", "Toque para salvar.", kicker = "Treino feito", name = title)
     val exercise = catalog[block.id] ?: return Board(title, "Toque para continuar.")
     val set = "série ${block.done.size + 1} de ${block.sets}"
     val aim = aim(exercise, block)
-    val few = few(exercise, block)
+    val few = exercise.say(block.dose)
+    val whole = few + exercise.planned(block)?.let { " (plano: $it)" }.orEmpty()
     val board = when {
         restUntil > now -> Board(
             "Descanso", "Depois: ${exercise.name}, ${if (exercise.cardio) "" else "$set, "}$aim.", restUntil, listOf(Move.Ready, Move.More, Move.Undo),
-            brief = exercise.name, kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = few,
+            brief = exercise.name, kicker = if (exercise.cardio) "Descanso, depois cardio" else "Descanso, depois $set", aim = whole,
         )
         !exercise.cardio -> set.replaceFirstChar(Char::uppercase).let {
-            Board(exercise.name, "$it, $aim. Como foi a série?", moves = Feels, brief = "$it, $few", kicker = it, aim = "$few. Como foi a série?")
+            Board(exercise.name, "$it, $aim. Como foi a série?", moves = Feels, brief = "$it, $few", kicker = it, aim = "$whole. Como foi a série?")
         }
         since == null -> Board(exercise.name, "$aim. Toque em Começar para iniciar o cronômetro.", moves = listOf(Move.Start), brief = aim, kicker = "Cardio")
         cardioUntil > now -> Board(exercise.name, "Como foi até aqui?.", cardioUntil, Feels, brief = "Cardio em andamento", kicker = "Cardio em andamento")
@@ -72,21 +73,15 @@ fun Session.call(catalog: Catalog): Pair<String, String> {
 fun Session.ringing(catalog: Catalog, now: Long): Board {
     val (title, body) = call(catalog)
     val exercise = current?.let { catalog[it.id] }
-    val aim = current?.takeIf { since == null }?.let { block -> exercise?.let { few(it, block) } }
+    val aim = current?.takeIf { since == null }?.let { block -> exercise?.say(block.dose) }
     return board(catalog, now).copy(
         title = title, text = body, moves = emptyList(), kicker = title,
         brief = if (aim != null && exercise != null) "$aim, ${exercise.name}" else body, aim = aim ?: "Diz como foi.",
     )
 }
 
-/** "8 com 62 kg", for where there is little room. */
-private fun Session.few(exercise: Exercise, block: Block): String {
-    val reps = repsNow ?: block.reps
-    return if (exercise.load == Load.Body || block.kg == 0.0) exercise.spelled(reps) else "${exercise.count(reps)} com ${kilos(block.kg)}"
-}
-
 /** "8 repetições com 62 kg" */
-private fun Session.aim(exercise: Exercise, block: Block): String {
+private fun aim(exercise: Exercise, block: Block): String {
     val load = if (exercise.load == Load.Body || block.kg == 0.0) "" else " com ${kilos(block.kg)}"
-    return exercise.spelled(repsNow ?: block.reps) + load + if (load.isNotEmpty() && exercise.load == Load.Each) " em cada mão" else ""
+    return exercise.spelled(block.reps) + load + if (load.isNotEmpty() && exercise.load == Load.Each) " em cada mão" else ""
 }

@@ -53,6 +53,18 @@ data class Exercise(
     /** The same, for where there is room to say what it counts. */
     fun spelled(reps: Int) = if (cardio || timed) count(reps) else "$reps repetições"
 
+    /** "8 com 62 kg", for where there is little room. */
+    fun say(dose: Dose) = if (load == Load.Body || dose.kg == 0.0) spelled(dose.reps) else "${count(dose.reps)} com ${kilos(dose.kg)}"
+
+    /** Only what [dose] has that [other] has not. Null if they are the same. */
+    fun apart(dose: Dose, other: Dose): String? {
+        val load = load != Load.Body && dose.kg != other.kg
+        return if (load && dose.reps != other.reps) say(dose) else if (load) say(dose.kg) else if (dose.reps != other.reps) spelled(dose.reps) else null
+    }
+
+    /** What the plan had for [block], as far as that is not what it is now, whoever changed it. Null if it still is. */
+    fun planned(block: Block) = apart(block.planned.let { Dose(it.kg, it.reps) }, block.dose)
+
     /** Roughly how long that takes. The same as `pace` in `server/src/numbers.ts`. */
     fun seconds(reps: Int) = reps * if (cardio) 60 else if (timed) 1 else 4
 

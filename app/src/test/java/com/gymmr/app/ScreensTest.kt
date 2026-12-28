@@ -19,8 +19,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymmr.app.athlete.AthleteStore
@@ -73,6 +75,8 @@ import com.gymmr.app.training.Book
 import com.gymmr.app.training.Catalog
 import com.gymmr.app.training.DoneSet
 import com.gymmr.app.training.End
+import com.gymmr.app.training.Advice
+import com.gymmr.app.training.Dose
 import com.gymmr.app.training.Exchange
 import com.gymmr.app.training.Feel
 import com.gymmr.app.training.Floor
@@ -936,7 +940,7 @@ class ScreensTest {
     fun quickButtonsChangeTheWorkoutWithoutAnInternet() {
         openSession(online = false)
         compose.onNodeWithText("Sem internet. O treino continua salvo neste celular.").assertIsDisplayed()
-        tap("Tá pesado")
+        tap("Carga leve: 55\u00A0kg")
         assertEquals(55.0, now.current!!.kg, 0.0)
         snap("session-changed")
         compose.onNodeWithText("Supino reto com barra: 62\u00A0kg → 55\u00A0kg").assertIsDisplayed()
@@ -945,6 +949,94 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Fechar").performClick()
         tap("Aparelho ocupado")
         assertEquals("db-bench-press", now.current!!.id)
+    }
+
+    private fun press(button: String, times: Int = 1) = repeat(times) { compose.onNodeWithContentDescription(button).performClick() }
+
+    @Test
+    fun whatIsSetByHandShowsThePlanStaysAndIsAskedAbout() {
+        openSession(brain = object : GymBrain {
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit) = "Boa."
+        })
+        compose.onNodeWithText("Plano", substring = true).assertDoesNotExist()
+        press("Mais carga")
+        press("Mais repetições", 2)
+        compose.onNodeWithText("Plano: 62\u00A0kg").assertIsDisplayed()
+        compose.onNodeWithText("Plano: 8").assertIsDisplayed()
+        snap("session-off-plan")
+        tap("Plano: 8")
+        assertEquals(Dose(64.0, 8), now.current!!.dose)
+        compose.onNodeWithText("Plano: 8").assertDoesNotExist()
+        press("Mais repetições", 2)
+        tap("Na medida")
+
+        compose.onNodeWithText("10 repetições").assertIsDisplayed()
+        compose.onNodeWithText("Plano: 8 com 62\u00A0kg").assertIsDisplayed()
+        compose.onNodeWithText("Por que mudou pra 10 com 64\u00A0kg?").assertIsDisplayed()
+        compose.onNodeWithText("Continuar treino").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Outro motivo").assertIsDisplayed()
+        snap("session-why")
+        tap("Tava leve")
+        compose.onNodeWithText("Anotado", substring = true).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("Aparelho ocupado").assertIsDisplayed()
+        tap("Continuar treino")
+        compose.onNodeWithText("Série 2 de 4").assertIsDisplayed()
+        assertEquals("Both stay", Dose(64.0, 10), now.current!!.dose)
+        tap("Na medida")
+        compose.onNodeWithText("Por que", substring = true).assertDoesNotExist()
+        tap("Plano: 8 com 62\u00A0kg")
+        assertEquals("All of it at once", Dose(62.0, 8), now.current!!.dose)
+    }
+
+    @Test
+    fun anEasySetGetsASuggestionForTheNextOne() {
+        val answers = ArrayDeque(listOf(Advice(Dose(66.0, 8), "Você fez as oito sobrando, dá pra subir um passo."), Advice(Dose(66.0, 8), "Você fechou todas. Pesar no fim é o certo.")))
+        openSession(brain = object : GymBrain {
+            override suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit, onSay: (String) -> Unit) = "Boa."
+            override suspend fun next(floor: Floor, feel: Feel) = answers.removeFirst()
+        })
+        tap("Fácil")
+        compose.onNodeWithText("Você fez as oito sobrando", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Continuar treino").assertIsDisplayed()
+        snap("session-next")
+        tap("Usar 66\u00A0kg")
+        assertEquals(66.0, now.current!!.kg, 0.0)
+        compose.onNodeWithText("Plano: 62\u00A0kg").assertIsDisplayed()
+        tap("Desfazer")
+        assertEquals(62.0, now.current!!.kg, 0.0)
+        compose.onNodeWithContentDescription("Fechar").performClick()
+        compose.onNodeWithText("Aparelho ocupado").assertIsDisplayed()
+        tap("Continuar treino")
+        press("Mais carga", 2)
+        tap("Pesado")
+        compose.onNodeWithText("Mantém 8 com 66\u00A0kg").assertIsDisplayed()
+        compose.onNodeWithText("Por que mudou", substring = true).assertDoesNotExist()
+        snap("session-next-keep")
+    }
+
+    @Test
+    fun theReasonIsThereAtTheEnd() {
+        val changed = Sample.session().adjust(84.0, 10).complete(84.0, 10, Feel.Good, 0).let { it.answered(it.question!!.key, "tava leve") }
+        openSession((1..<changed.totalSets).fold(changed) { now, _ -> now.complete(now.current!!.kg, now.current!!.reps, Feel.Good, 0) }, Scene.Dusk)
+        compose.onNodeWithText("Agachamento livre: 8 com 80\u00A0kg → 10 com 84\u00A0kg (ajuste manual. Motivo: tava leve)").performScrollTo().assertIsDisplayed()
+        tap("Salvar treino")
+        assertTrue(store.book.logs.last().changes.single().endsWith("Motivo: tava leve)"))
+    }
+
+    @Test
+    fun aQuestionCanBeLeftAlone() {
+        openSession()
+        press("Menos carga")
+        tap("Na medida")
+        compose.onNodeWithText("Senti dor").performScrollTo().performClick()
+        compose.onNodeWithText("Onde sente dor?").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        press("Não responder")
+        compose.onNodeWithText("Por que", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Aparelho ocupado").assertIsDisplayed()
+        compose.onNodeWithText("Descansa").assertIsDisplayed()
     }
 
     @Test
@@ -1219,6 +1311,12 @@ class ScreensTest {
         compose.onNodeWithText("Na medida").assertIsDisplayed()
         compose.onNodeWithContentDescription("Falar com o coach").assertDoesNotExist()
         snap("small-session")
+        press("Menos carga", 2)
+        press("Mais repetições", 3)
+        tap("Na medida")
+        compose.onNodeWithText("Continuar treino").assertIsDisplayed()
+        compose.onNodeWithText("Prefiro mais repetições").assertIsDisplayed()
+        snap("small-session-why")
     }
 
     @Test
@@ -1227,6 +1325,17 @@ class ScreensTest {
         openSession()
         compose.onNodeWithText("Na medida").performScrollTo().assertIsDisplayed()
         snap("large-text-session")
+        compose.onNodeWithContentDescription("Mais carga").performScrollTo()
+        press("Mais carga", 3)
+        press("Mais repetições", 4)
+        snap("large-text-session-off-plan")
+        compose.onNodeWithText("Na medida").performScrollTo().performClick()
+        compose.onNodeWithText("Plano: 8 com 62\u00A0kg").performScrollTo().assertIsDisplayed()
+        snap("large-text-session-rest")
+        compose.onNodeWithText("Por que mudou", substring = true).performScrollTo()
+        compose.onNode(isRoot()).performTouchInput { swipeUp() }
+        compose.onNodeWithText("Tava leve").assertIsDisplayed()
+        snap("large-text-session-why")
     }
 
     @Test
