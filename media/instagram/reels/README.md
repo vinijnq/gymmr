@@ -2,11 +2,11 @@
 
 Episódio 1 dos [Reels do gymmr](../ideias.md). O título de capa é “O dono do supino”. O vídeo dura 30 segundos em 1080 × 1920, 30 fps. As legendas ficam no próprio vídeo. O SRT é opcional.
 
-O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. As falas foram geradas com Fish Audio S3 Pro gratuito, com uma voz feminina para o mascote e uma voz masculina grave para o dono do supino. O som ambiente de academia e o violão foram gerados no Sound. Não é preciso usar uma chave para renderizar.
+O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. A dublagem usa Inworld TTS-2 Realtime em português do Brasil, com Enzo como mascote e Leandro como dono do supino. O som ambiente de academia e o violão foram gerados no Sound. Não é preciso usar uma chave para renderizar.
 
 ## Downloads
 
-[Vídeo em MP4](Gymmr-01.mp4) · [Pacote em ZIP](Gymmr-Reel-01.zip) · [Capa](Capa-01.png) · [Texto do post](Legenda-01.txt) · [Legendas](episodio-01.srt)
+[Vídeo em MP4](Gymmr-01.mp4) · [Ouvir a mixagem](public/som.mp3) · [Pacote em ZIP](Gymmr-Reel-01.zip) · [Capa](Capa-01.png) · [Texto do post](Legenda-01.txt) · [Legendas](episodio-01.srt)
 
 No GitHub, abra o MP4 e use **Download raw file**. O ZIP reúne o vídeo, a capa, o texto do post, as legendas e as três ideias da série.
 
@@ -39,7 +39,9 @@ Em outra máquina, ajuste o caminho do Chromium ou remova a opção para o Remot
 
 ## Áudio editável
 
-A pasta `audio` inclui oito falas, o ambiente da academia e o violão. O script opcional `python audio/vozes.py tomadas` pede uma chave da OpenRouter no terminal e grava novas tomadas em outra pasta, caso o modelo gratuito esteja disponível. Ao substituir uma fala, confira a duração e as pausas. A pausa antes de “e bora treinar” está ajustada à gravação de `final.wav`.
+A pasta `audio` inclui oito falas, o ambiente da academia e o violão. O script opcional `python audio/vozes.py tomadas` usa NumPy, SciPy e `websockets>=14`. Ele pede uma chave da OpenRouter no terminal e grava novas tomadas em uma pasta separada. Usa o mesmo modelo gratuito do app, `inworld/inworld-tts-2-realtime:free`, e encerra em caso de erro. Não troca de provedor ou de voz.
+
+A duração das tomadas varia. Nos arquivos incluídos, os silêncios foram ajustados para acompanhar os cortes sem acelerar a fala. Ao trocar uma gravação, confira as pausas, os tempos de entrada em `audio/mix.py`, os cortes em `Room.tsx` e as legendas em `index.tsx` e `episodio-01.srt` antes de renderizar novamente.
 
 Para refazer a mixagem, use NumPy, SciPy e FFmpeg. O script gera `audio/mix.wav`, o MP3 de prévia e `bocas.json`. Este último arquivo controla a abertura da boca de cada personagem a 30 quadros por segundo. Se já tiver gerado as capturas, atualize o MP3 da pasta externa.
 

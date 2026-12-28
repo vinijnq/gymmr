@@ -14,14 +14,14 @@ mix = np.zeros((LENGTH, 2))
 seconds = np.arange(LENGTH) / S
 voices = np.zeros((2, LENGTH))
 cues = [
-    ("inicio", 0.10, 0),
+    ("inicio", 0.04, 0),
     ("duas", 2.42, 1),
-    ("boa", 3.97, 0),
-    ("agora", 12.47, 0),
-    ("ainda", 15.18, 1),
-    ("reels", 16.58, 1),
-    ("suspiro", 20.33, 0),
-    ("final", 22.85, 0),
+    ("boa", 4.12, 0),
+    ("agora", 12.39, 0),
+    ("ainda", 15.12, 1),
+    ("reels", 16.46, 1),
+    ("suspiro", 20.19, 0),
+    ("final", 22.73, 0),
 ]
 
 
@@ -39,19 +39,17 @@ def rms(x):
     return np.sqrt(np.mean(x**2))
 
 
-for n, t, character in cues:
-    x = filt(load(n), 78 if character else 108, 12600)
+for i, (n, t, character) in enumerate(cues):
+    x = filt(load(n), 62 if character else 76, 11500)
     # Mild compression. Preserve syllables and breaths.
-    x = np.tanh(x * 0.155 / rms(x))
-    x *= 0.129 / rms(x) * (0.79 if n == "suspiro" else 1)
-    if n == "final":
-        # Hold after "Gymmr" so "e bora treinar" lands on the end card.
-        cut = round(4.812 * S)
-        fade = round(0.008 * S)
-        x[cut - fade : cut] *= np.linspace(1, 0, fade)
-        x[cut : cut + fade] *= np.linspace(0, 1, fade)
-        x = np.concatenate((x[:cut], np.zeros(round(0.61 * S)), x[cut:]))
+    x = np.tanh(x * 0.111 / rms(x))
+    x *= 0.129 / rms(x) * (0.92 if n == "suspiro" else 1)
     start = round(t * S)
+    limit = round(cues[i + 1][1] * S) if i + 1 < len(cues) else LENGTH
+    if start + len(x) > LENGTH or np.any(np.abs(x[limit - start :]) > 0.011):
+        raise ValueError(
+            f"Ajuste a duração de {n}.wav antes de mixar (máximo de {(limit - start) / S:.2f} s)."
+        )
     voices[character, start : start + len(x)] = x
     balance = 0.046 if character else (-0.046 if n != "final" else 0)
     mix[start : start + len(x)] += x[:, None] * [1 - balance, 1 + balance]
@@ -74,7 +72,21 @@ g = filt(load("score"), 75, 7000)
 g *= 0.054 / rms(g)
 gain = np.interp(
     seconds,
-    [0, 4.95, 5.51, 11.58, 12.49, 20.9, 21.86, 22.58, 22.86, 28.36, 28.8, 29.48, 29.98],
+    [
+        0,
+        4.95,
+        5.51,
+        11.58,
+        12.49,
+        20.9,
+        21.86,
+        22.48,
+        22.71,
+        29.05,
+        29.25,
+        29.48,
+        29.98,
+    ],
     [0, 0, 0.88, 0.88, 0, 0, 0.82, 0.82, 0.39, 0.39, 0.83, 0.78, 0],
 )
 mix += g * gain[:, None]
