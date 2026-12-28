@@ -1,6 +1,6 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { Round, SceneScreen, Thumb, useLook } from "./parts";
-import { exercises, kilos, number } from "./plan";
+import { useContext, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { Brand, Round, SceneScreen, Thumb, useLook } from "./parts";
+import { exercises, kilos, number, standIn, stepOf } from "./plan";
 
 /** Four months of made-up workouts, one a week, the last one two days before the Wednesday of the site. */
 const DAY = 86_400_000;
@@ -14,20 +14,41 @@ const history: [id: string, loads: number[], reps: number][] = [
   ["incline-db-press", [18, 18, 18, 20, 16, 20, 20, 20, 20, 18, 22, 22, 22, 22, 20, 22, 22], 10],
 ];
 type Mark = { at: number; kg: number };
-export const progress = history.map(([id, loads, reps]) => {
+const progressOf = ([id, loads, reps]: (typeof history)[number]) => {
   const marks: Mark[] = loads.map((kg, i) => ({ kg, at: LAST - (loads.length - 1 - i) * 7 * DAY }));
   // A light day in between is not a step back, so it is the best of the last three.
   const now = Math.max(...loads.slice(-3));
   return { id, reps, marks, now, top: Math.max(...loads), change: now - loads[0]! };
-});
-type Progress = (typeof progress)[number];
-const star = [...progress].sort((a, b) => b.change / b.marks[0]!.kg - a.change / a.marks[0]!.kg)[0]!;
+};
+type Progress = ReturnType<typeof progressOf>;
+/** What went up, with what the gym has. */
+export function progressIn(room: readonly string[] | null): Progress[] {
+  const taken = room ? history.map(([id]) => id).filter((id) => standIn(id, room)?.[0] === id) : [];
+  const there = history.flatMap(([id, loads, reps]): typeof history => {
+    if (!room || taken.includes(id)) return [[id, loads, reps]];
+    const [other, share] = standIn(id, room, taken) ?? [];
+    if (!other || !share) return [];
+    taken.push(other);
+    const step = stepOf(other);
+    const own = loads.map((kg) => Math.max(step, Math.round((kg * share) / step) * step));
+    return own.at(-1)! > own[0]! ? [[other, own, reps]] : [];
+  });
+  return (there.length < 2 ? history : there).map(progressOf);
+}
 const short = (at: number) => `${new Date(at).getUTCDate()} de ${months[new Date(at).getUTCMonth()]!.slice(0, 3)}`;
-const words = `${exercises[star.id]!.name} foi o que mais subiu: +${kilos(star.change)} desde ${short(star.marks[0]!.at)}.`;
+function useProgress() {
+  const room = useContext(Brand)?.room ?? null;
+  return useMemo(() => {
+    const progress = progressIn(room);
+    const star = [...progress].sort((a, b) => b.change / b.marks[0]!.kg - a.change / a.marks[0]!.kg)[0]!;
+    return { progress, words: `${exercises[star.id]!.name} foi o que mais subiu: +${kilos(star.change)} desde ${short(star.marks[0]!.at)}.` };
+  }, [room]);
+}
 
 /** The way in, from the plan. */
 export function Growth({ onOpen }: { onOpen: () => void }) {
   const { style } = useLook("valley");
+  const { words } = useProgress();
   return (
     <button className="growth" style={style} onClick={onOpen}>
       <b>Evolução</b>
@@ -38,7 +59,10 @@ export function Growth({ onOpen }: { onOpen: () => void }) {
 
 /** How every exercise is going, and one of them up close. See ProgressScreen.kt. */
 export function ProgressScreen({ onBack }: { onBack?: () => void }) {
-  const [picked, setPicked] = useState<Progress | null>(null);
+  const { progress, words } = useProgress();
+  const [open, setPicked] = useState<Progress | null>(null);
+  // The gym may lose the equipment of the one that is open.
+  const picked = open && progress.includes(open) ? open : null;
   const back = picked ? () => setPicked(null) : onBack;
   return (
     <SceneScreen

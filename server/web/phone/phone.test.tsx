@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { snack } from "./Food";
-import { chestDay, exercises, legDay, number, weeks } from "./plan";
+import { progressIn } from "./Growth";
+import { Launch } from "./Launch";
+import { Brand } from "./parts";
+import { chestDay, exercises, fitted, lastOf, legDay, number, weeks, weeksIn } from "./plan";
+import { newGym, type Gym } from "../theme";
+import { equipment } from "../equipment";
 import { Setup } from "./Setup";
 import { AppScreens } from "./Tabs";
 import { adjust, answer, asks, busy, complete, current, doneSets, easier, fewer, first, hurry, hurts, start, totalSets, undo, undoSet } from "./session";
@@ -72,4 +77,52 @@ test("every screen can be drawn, and says numbers as in Brazil", () => {
   expect(diary).not.toContain("Anotar e conversar");
   expect(renderToStaticMarkup(<AppScreens going />)).toContain("Tá pesado");
   for (const from of ["pain", "week", "gym"] as const) expect(renderToStaticMarkup(<Setup from={from} />)).toContain("<h4");
+});
+
+test("a gym only trains with what it has, and nobody does the same exercise twice", () => {
+  const every = equipment.map(({ id }) => id);
+  expect(weeksIn(every)).toEqual(weeks);
+  expect(weeksIn(null)).toEqual(weeks);
+  // Every room there can be, out of what these workouts use.
+  const used = ["Dumbbells", "Barbell", "Bench", "SquatRack", "CableCrossover", "LatPulldown", "LegPress", "LegExtension", "LegCurl"];
+  for (let bits = 0; bits < 2 ** used.length; bits++) {
+    const room = used.filter((_, at) => (bits >> at) & 1);
+    for (const { workouts } of weeksIn(room))
+      for (const { items, day } of workouts) {
+        expect(new Set(items.map(({ id }) => id)).size).toBe(items.length);
+        expect(items.length).toBeGreaterThan(1);
+        const sample = weeks.some((week) => week.workouts.some((one) => one.day === day && one.items === items));
+        for (const item of items) {
+          expect(item.kg).toBeGreaterThan(0);
+          expect(item.light).toBeLessThanOrEqual(item.kg);
+          if (!sample) for (const id of [item.id, item.swap?.id ?? item.id]) expect(exercises[id]!.needs.every((need) => room.includes(need))).toBe(true);
+        }
+      }
+    expect(progressIn(room).length).toBeGreaterThan(1);
+  }
+  const small = fitted(chestDay, ["Dumbbells", "Bench"]).items;
+  expect(small.map(({ id }) => id)).toEqual(["db-bench-press", "incline-db-press", "db-fly", "overhead-tricep-extension"]);
+  expect([small[0]!.kg, lastOf(small[0]!)]).toEqual([24, 22]);
+});
+
+test("with a gym around it, the app says nothing of ours, on any screen", () => {
+  const gym: Gym = { ...newGym, name: "Vértice", coach: "Bia", phrase: "Bora, hoje é dia de peito." };
+  const own = (screen: React.ReactNode, as = gym) => renderToStaticMarkup(<Brand value={as}>{screen}</Brand>);
+  for (const cover of ["sala", "cor", "ilustracao"] as const)
+    for (const light of [false, true]) {
+      const as = { ...gym, cover, light };
+      for (const tab of ["Hoje", "Treino", "Dieta"] as const) expect(own(<AppScreens tab={tab} />, as)).not.toContain("gymmr");
+      expect(own(<AppScreens going />, as)).not.toContain("gymmr");
+      for (const moment of ["home", "opening"] as const) {
+        const outside = own(<Launch moment={moment} opened={false} go={() => {}} />, as);
+        expect(outside).toContain("Vértice");
+        expect(outside).not.toContain("gymmr");
+      }
+    }
+  const today = own(<AppScreens day={0} />);
+  expect(today).toContain("<b>Bia:</b> Bora, hoje é dia de peito.");
+  expect(own(<Launch moment="home" opened={false} go={() => {}} />)).toContain("Bia: Bora, hoje é dia de peito.");
+  // Ours stays as it was.
+  expect(renderToStaticMarkup(<AppScreens />)).toContain("gymmr");
+  expect(renderToStaticMarkup(<AppScreens />)).not.toContain("class=\"cover");
 });

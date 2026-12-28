@@ -45,12 +45,12 @@ export const scenes = {
 export type SceneName = keyof typeof scenes;
 
 /** The app's scenery in the colors of a gym. */
-export function sceneOf(color: string): Scene {
+export function sceneOf(color: string, ground: string): Scene {
   const dark = (share: number) => number(tint(color, "#120a1c", share));
   const light = (share: number) => number(tint(color, "#fff3d0", share));
   return {
     ...scenes.sunset, sky: [dark(0.86), dark(0.7), dark(0.42), dark(0.08), light(0.4)], sun: light(0.85),
-    hills: [dark(0.3), dark(0.58)], water: dark(0.62), front: dark(0.92), cloud: dark(0.5),
+    hills: [dark(0.3), dark(0.58)], water: dark(0.62), front: number(ground), cloud: dark(0.5),
   };
 }
 

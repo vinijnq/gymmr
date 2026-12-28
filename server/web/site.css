@@ -449,7 +449,15 @@ html[data-way="plano"] a[data-way]:not([data-way="plano"]) {
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }
-.extras p:empty {
+.extras a.link {
+  display: grid;
+  align-items: center;
+}
+.extras p {
+  order: 1;
+}
+.extras p:empty,
+.aside:empty {
   display: none;
 }
 .hero figure {
@@ -845,6 +853,251 @@ html[data-way="plano"] a[data-way]:not([data-way="plano"]) {
   }
   .group [aria-checked="true"] i::before {
     translate: 20px;
+  }
+}
+
+/* ---- everything a gym can change, next to a phone ---- */
+
+.studio {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 1.6rem clamp(40px, 9vw, 180px);
+  padding: var(--gap) var(--edge);
+}
+.studio figure {
+  --phone: clamp(270px, 25vw, 400px);
+  display: grid;
+  grid-area: 1 / 1 / span 2;
+  align-self: center;
+  justify-items: center;
+  gap: 1.2rem;
+  margin-left: clamp(0px, 6vw, 120px);
+}
+.studio h2,
+.choices {
+  grid-column: 2;
+}
+.choices {
+  grid-row: 2;
+  max-width: 44rem;
+}
+.studio h2 {
+  grid-row: 1;
+}
+.choice {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.choice h3 {
+  font-size: 1rem;
+  line-height: 2.5rem;
+}
+.choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  min-height: 2.5rem;
+}
+.choice .colors {
+  margin-left: -7px;
+  padding: 0;
+}
+.choice .colors > * {
+  height: 40px;
+}
+.aside {
+  flex-basis: 100%;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #45484c;
+}
+.aside.strong {
+  font-weight: 560;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.moments {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e6e6e4;
+}
+.moments button {
+  min-height: 38px;
+  padding-inline: 1.1em;
+  border-radius: 7px;
+  font-size: 0.95rem;
+  font-weight: 540;
+  color: #45484c;
+}
+.moments [aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #14151633;
+}
+.covers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  width: 100%;
+}
+.covers button {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  color: #45484c;
+}
+.covers [aria-pressed="true"] {
+  font-weight: 580;
+  color: var(--ink);
+}
+.sample {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ececeb;
+}
+.sample > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[aria-pressed="true"] > .sample {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.sample.flat {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.sample .add {
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(currentColor 0 0) center / 22px 2px no-repeat, linear-gradient(currentColor 0 0) center / 2px 22px no-repeat;
+}
+.sample.hills {
+  background: color-mix(in srgb, var(--accent), #1a1218 45%);
+}
+.hills svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hills .far {
+  fill: color-mix(in srgb, var(--accent), #1a1218 68%);
+}
+.hills .sun {
+  fill: color-mix(in srgb, var(--accent), #fff3d0 80%);
+}
+.hills .close {
+  fill: #1a1218;
+}
+.words-of {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: 0.2rem;
+}
+.words-of ~ .words-of {
+  flex: 2 1 14rem;
+}
+.words-of span {
+  font-size: 0.85rem;
+  color: var(--soft);
+}
+.words-of input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4em 0.75em;
+  border: 1px solid #a9adb1;
+  border-radius: 8px;
+  background: #fff;
+  font-size: max(16px, 1rem);
+}
+.send {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 899px) {
+  .studio {
+    display: block;
+    padding-bottom: 3rem;
+  }
+  /* The phone stays in sight while the choices go by under it. What changes the most is in its upper half. */
+  .studio figure {
+    --phone: clamp(200px, 60vw, 300px);
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-content: start;
+    height: clamp(260px, 46svh, 460px);
+    margin: 1.4rem calc(-1 * var(--edge)) 0;
+    padding-top: 14px;
+    overflow: hidden;
+    background: var(--paper);
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .studio figure::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 84px;
+    background: linear-gradient(#fff0, #fff 82%);
+    pointer-events: none;
+  }
+  .studio figure .moments {
+    position: absolute;
+    bottom: 10px;
+    z-index: 1;
+  }
+  /* A keyboard leaves no room for the phone and for what is being written. */
+  .studio:has(input[type="text"]:focus) figure {
+    position: relative;
+  }
+  .choice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .choice:first-child {
+    border-top: 0;
+  }
+  .choice h3 {
+    line-height: 2rem;
+  }
+  .choice .colors {
+    width: 100%;
+    max-width: 22rem;
+    border: 0;
+  }
+  .choice .colors > * {
+    height: 44px;
+  }
+  .covers {
+    gap: 0.6rem;
+  }
+  .covers button {
+    font-size: 0.84rem;
+  }
+  .choice .moments button {
+    min-height: 42px;
   }
 }
 

@@ -7,6 +7,7 @@ import type { Athlete, Log, Month } from "./data";
 import { Gyms } from "./gyms";
 import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
+import { Previews } from "./preview";
 
 /** Where the things of a person are. Erasing goes through all of them. */
 const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet", "month_before"] as const;
@@ -23,6 +24,7 @@ export class Store {
   private readonly db: Database;
   readonly accounts: Accounts;
   readonly gyms: Gyms;
+  readonly previews: Previews;
 
   constructor(file: string) {
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
@@ -51,6 +53,7 @@ export class Store {
     }
     this.accounts = new Accounts(this.db);
     this.gyms = new Gyms(this.db);
+    this.previews = new Previews(this.db);
   }
 
   saveContact(audience: string, name: string, email: string, gym: string | null) {

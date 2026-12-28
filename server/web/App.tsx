@@ -6,55 +6,31 @@ import { Room } from "./Room";
 import { Students } from "./Students";
 import { Way } from "./Way";
 import type { Page } from "./pages";
-import { accent, cleanName, type Gym, GymContext, isColor, newGym } from "./theme";
-
-const KEY = "gymmr.site.academia";
-
-function remember({ name, color }: Gym) {
-  try {
-    // The logo stays in this tab.
-    localStorage.setItem(KEY, JSON.stringify({ name, color }));
-  } catch {
-    /* Storage may be unavailable. */
-  }
-}
-
-/** What the gym looks like comes from a shared link first, and from the last visit after that. */
-function remembered(): Partial<Gym> {
-  const link = new URLSearchParams(location.search);
-  let saved: Partial<Gym> = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
-  } catch {
-    /* The page also works without browser storage. */
-  }
-  const name = link.get("academia") ?? saved.name;
-  const color = link.has("cor") ? "#" + link.get("cor") : saved.color;
-  return {
-    ...(typeof name === "string" && { name: cleanName(name) }),
-    ...(typeof color === "string" && isColor(color) && { color: color.toLowerCase() }),
-  };
-}
+import { found, remember } from "./look";
+import { accent, type Gym, GymContext, newGym } from "./theme";
 
 export function App({ page }: { page: Page }) {
   const [gym, setGym] = useState(newGym);
+  const [gone, setGone] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    const found = { ...newGym, ...remembered() };
-    setGym(found);
+    const { gym, linked, gone } = found();
+    setGym(gym);
+    setGone(gone);
     // The other pages keep the gym of a shared link.
-    if (location.search) remember(found);
+    if (linked) remember(gym);
   }, []);
   const value = useMemo(
     () => ({
       gym,
+      gone,
       change(next: Partial<Gym>) {
         const all = { ...gym, ...next };
         setGym(all);
         remember(all);
       },
     }),
-    [gym],
+    [gym, gone],
   );
   const ask = () => setAsking(true);
   return (

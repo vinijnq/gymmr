@@ -6,7 +6,9 @@ import { App } from "./App";
 import { equipment, possible, survey, total } from "./equipment";
 import layers from "./layers.json";
 import { pages, type Page } from "./pages";
-import { cleanName, INK, inkOn, NAME_LENGTH, WHITE } from "./theme";
+import { linkTo, pack, unpack } from "./look";
+import { measure } from "./picture";
+import { cleanName, contrast, type Gym, initials, INK, inkOn, type Logo, NAME_LENGTH, newGym, palette, plate, WHITE } from "./theme";
 
 test("every page links to the others, and nothing links to an id that is not there", () => {
   const html = Object.fromEntries((Object.keys(pages) as Page[]).map((page) => [page, renderToStaticMarkup(<App page={page} />)]));
@@ -79,4 +81,54 @@ test("a name that is too long loses whole words", () => {
 test("words stay readable on any color", () => {
   expect(inkOn("#ffffff")).toBe(INK);
   expect(inkOn("#000000")).toBe(WHITE);
+  const steps = ["00", "33", "66", "99", "cc", "ff"];
+  for (const r of steps)
+    for (const g of steps)
+      for (const b of steps)
+        for (const light of [false, true]) {
+          const { ground, strong, onStrong, words, flat, onFlat } = palette({ color: "#" + r + g + b, light });
+          expect(contrast(light ? INK : "#f7f7f7", ground)).toBeGreaterThan(12);
+          expect(contrast(words, ground)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(onStrong, strong)).toBeGreaterThanOrEqual(4.2);
+          expect(contrast(onFlat, flat)).toBeGreaterThanOrEqual(4.2);
+          expect(contrast(strong, ground)).toBeGreaterThanOrEqual(light ? 1.4 : 1.7);
+        }
+});
+
+test("a link says the whole look, old links still open, and odd ones do no harm", async () => {
+  const gym: Gym = { ...newGym, name: "CT Leão & Filhos", color: "#d9b400", light: true, cover: "cor", coach: "Bia", phrase: "Bora, 100% hoje?", room: ["Dumbbells", "Rower"] };
+  const params = new URLSearchParams(new URLSearchParams(pack(gym)).toString());
+  expect({ ...newGym, ...unpack((key) => params.get(key)) }).toEqual(gym);
+  const old = new URLSearchParams("academia=CT%20Le%C3%A3o&cor=1f56b3");
+  expect({ ...newGym, ...unpack((key) => old.get(key)) }).toEqual({ ...newGym, name: "CT Leão", color: "#1f56b3" });
+  const odd = new URLSearchParams("cor=red&visual=x&fundo=foto&aparelhos=zz&treinador=" + "a".repeat(99));
+  expect({ ...newGym, ...unpack((key) => odd.get(key)) }).toEqual({ ...newGym, coach: "a".repeat(18) });
+  globalThis.location ??= { href: "https://example.org/sala" } as Location;
+  expect(await linkTo(gym)).toStartWith("https://example.org/academias?academia=CT+Le%C3%A3o+%26+Filhos&cor=d9b400&");
+});
+
+/** A picture of one color with a box of another in the middle. */
+function drawn(w: number, h: number, back: number[], front: number[]) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) data.set(x >= w * 0.25 && x < w * 0.75 && y >= h * 0.25 && y < h * 0.75 ? front : back, (y * w + x) * 4);
+  return data;
+}
+test("a logo loses its margin, says its color, and never disappears", () => {
+  const clear = measure(drawn(40, 20, [0, 0, 0, 0], [31, 86, 179, 255]), 40, 20)!;
+  expect(clear).toMatchObject({ edge: "", box: [10, 5, 29, 14], color: "#1f56b3", dark: 0, light: 0, ratio: 2 });
+  expect(measure(drawn(40, 20, [255, 255, 255, 255], [20, 20, 20, 255]), 40, 20)).toMatchObject({ edge: "#ffffff", box: [10, 5, 29, 14], color: "", dark: 1 });
+  expect(measure(drawn(40, 20, [180, 20, 30, 255], [255, 255, 255, 255]), 40, 20)).toMatchObject({ edge: "#b4141e", color: "#b4141e", light: 1 });
+  expect(measure(drawn(8, 8, [255, 255, 255, 255], [255, 255, 255, 255]), 8, 8)).toBeNull();
+  const logo = (rest: Partial<Logo>): Logo => ({ src: "", edge: "", dark: 0, light: 0, color: "", ratio: 1, ...rest });
+  expect(plate(logo({ dark: 1 }), "#1a1a1c")).toBe(WHITE);
+  expect(plate(logo({ dark: 1 }), "#ffffff")).toBe("");
+  expect(plate(logo({ light: 1 }), "#ffffff")).toBe(INK);
+  expect(plate(logo({ light: 1 }), "#1a1a1c")).toBe("");
+  expect(plate(logo({ color: "#1f56b3" }), "#1f56b3")).toBe(WHITE);
+  expect(plate(logo({ edge: "#b4141e" }), "#1a1a1c")).toBe("#b4141e");
+});
+
+test("a gym with no logo has its letters", () => {
+  expect(["Academia Corpo em Forma", "CT Leão", "Vértice", "Academia", "", "  ", "🏋️ 24h Fit"].map(initials)).toEqual(["CF", "CL", "V", "A", "SA", "SA", "2F"]);
 });

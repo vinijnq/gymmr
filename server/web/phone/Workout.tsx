@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { adjust, answer, asks, busy, complete, current, doneSets, easier, fewer, first, hurry, hurts, moreRest, over, placesAround, skipRest, totalSets, undo, undoSet, type Feel, type Session } from "./session";
-import { best, clock, eachOf, exercises, kilos, number, stepOf } from "./plan";
-import { Bar, Body, Button, Care, Chip, Icon, Round, Scene, SceneScreen, Thinking, Thumb, useLook } from "./parts";
+import { clock, eachOf, exercises, kilos, lastOf, number, stepOf } from "./plan";
+import { Bar, Body, Brand, Button, Care, Chip, Icon, Round, Scene, SceneScreen, Thinking, Thumb, useLook } from "./parts";
 
 const feels: Feel[] = ["Fácil", "Na medida", "Pesado"];
 
@@ -251,6 +251,7 @@ function Asking({ session, change, onPain, hint }: { session: Session; change: (
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const ask = asks[asked];
+  const coach = useContext(Brand)?.coach.trim();
   const { note } = session;
   function send() {
     if (!ask || thinking) return;
@@ -273,6 +274,7 @@ function Asking({ session, change, onPain, hint }: { session: Session; change: (
                   <b>{words}</b>
                 </p>
               ))}
+            {coach && (thinking || note!.say) && <small className="who">{coach}</small>}
             {thinking ? <Thinking /> : note!.say && <p>{note!.say}</p>}
           </div>
           {!thinking && (
@@ -301,7 +303,7 @@ function Asking({ session, change, onPain, hint }: { session: Session; change: (
       )}
       <div className="talk">
         <button className="says" data-empty={!ask} disabled={!ask || thinking} onClick={send}>
-          {thinking || !ask ? "Fala com o coach" : ask}
+          {thinking || !ask ? `Fala com ${coach || "o coach"}` : ask}
         </button>
         <Round icon="send" label="Enviar" className={"big accent" + (hint === "talk" ? " nudge" : "")} disabled={!ask || thinking} onClick={send} />
       </div>
@@ -346,7 +348,7 @@ function Summary({ session, onEnd, onBack }: { session: Session; onEnd: (saved: 
         {session.blocks
           .filter((block) => block.done.length)
           .map((block) => {
-            const up = Math.max(...block.done.map(({ kg }) => kg)) - (best[block.id] ?? Infinity);
+            const up = Math.max(...block.done.map(({ kg }) => kg)) - (lastOf(block) ?? Infinity);
             return (
               <li key={block.key}>
                 <Thumb id={block.id} />
