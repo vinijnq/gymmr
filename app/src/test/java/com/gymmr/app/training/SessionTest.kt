@@ -56,17 +56,94 @@ class SessionTest {
         val all = legs.did(legs.totalSets)
         assertTrue(all.finished)
         assertEquals(0, all.restUntil)
-        assertEquals(End.Done, all.log(5_000).end)
-        assertEquals(legs.totalSets, all.log(5_000).entries.sumOf { it.sets.size })
+        assertEquals(End.Done, all.log(5_000, catalog).end)
+        assertEquals(legs.totalSets, all.log(5_000, catalog).entries.sumOf { it.sets.size })
     }
 
     @Test
-    fun aHandOnTheNumbersKeepsTheLoadButNotTheAim() {
-        val after = legs.adjust(82.0, 6).complete(82.0, 6, Feel.Hard, 0)
-        assertEquals(82.0, after.current!!.kg, 0.0)
-        assertEquals(8, after.current!!.reps)
-        assertNull(after.repsNow)
-        assertEquals(Planned(4, 8, 80.0), after.log(0).entries.first().planned)
+    fun whatIsSetByHandStaysForTheSetsToCome() {
+        val after = legs.adjust(82.0, 6).did()
+        assertEquals(Dose(82.0, 6), after.current!!.dose)
+        assertEquals(Dose(82.0, 6), after.did().current!!.dose)
+        assertEquals("Undoing the set leaves what it was going to be", Dose(82.0, 6), after.undoSet().current!!.dose)
+        assertEquals("Coming back to it later too", Dose(82.0, 6), after.first(after.find("leg-curl")!!).find("squat")!!.dose)
+        val log = after.log(0, catalog)
+        assertEquals(Planned(4, 8, 80.0), log.entries.first().planned)
+        assertEquals(listOf("Agachamento livre: 8 com 80\u00A0kg → 6 com 82\u00A0kg (ajuste manual)"), log.changes)
+        assertEquals("The other exercises are as they were", legs.blocks.drop(1), after.blocks.drop(1))
+    }
+
+    @Test
+    fun theScreenSaysWhatThePlanWasForAsLongAsItIsSomethingElse() {
+        fun Session.plan() = catalog[current!!.id]!!.planned(current!!)
+        assertNull(legs.plan())
+        assertEquals("80\u00A0kg", legs.adjust(82.0, 8).plan())
+        assertEquals("8 repetições", legs.adjust(80.0, 9).plan())
+        assertEquals("8 com 80\u00A0kg", legs.adjust(82.0, 9).plan())
+        assertNull("Back on it", legs.adjust(82.0, 9).adjust(80.0, 8).plan())
+        assertEquals("Whoever changed it", "80\u00A0kg", changer.easier(legs).session.plan())
+        assertNull("Another exercise has a plan of its own", changer.busy(push).session.plan())
+    }
+
+    @Test
+    fun theCoachAndTheHandDoNotUndoEachOther() {
+        val lighter = changer.easier(legs.adjust(80.0, 10)).session
+        assertEquals("A lighter load keeps the repetitions", Dose(70.0, 10), lighter.current!!.dose)
+        assertEquals(Dose(80.0, 10), lighter.undo().current!!.dose)
+        assertEquals("And so does undoing it after them", Dose(80.0, 12), changer.easier(legs).session.adjust(70.0, 12).undo().current!!.dose)
+        assertEquals("What it changed itself does go back", Dose(80.0, 8), changer.easier(legs).session.adjust(72.0, 8).undo().current!!.dose)
+        assertEquals(6, changer.fewer(legs).session.current!!.reps)
+        assertEquals("Fewer than there are now", 9, changer.fewer(legs.adjust(80.0, 11)).session.current!!.reps)
+        // Where the numbers come from is what the hand found there, and not what it once was.
+        assertEquals(listOf(ByHand(Dose(70.0, 8), Dose(70.0, 10))), lighter.did().current!!.hands)
+        assertNull("The coach put it where the hand had it", changer.load(legs.adjust(82.0, 8), "squat", 80.0).session.current!!.from)
+        assertEquals("The load of the other one was made for what the plan asked", 8, changer.busy(push.adjust(62.0, 15)).session.current!!.reps)
+    }
+
+    @Test
+    fun whyIsAskedOnceForEachExerciseAndOnlyOfAHand() {
+        fun Session.change() = adjust(current!!.kg, current!!.reps + 1).did()
+        assertNull("Nothing was changed", legs.did().question)
+        assertNull("The coach knows why", changer.easier(legs).session.did().question)
+        assertNull("Nothing came of it", legs.adjust(82.0, 8).adjust(80.0, 8).did().question)
+        assertNull("Not before the set is done", legs.adjust(82.0, 8).question)
+
+        val asked = legs.change()
+        assertEquals("squat", asked.question!!.id)
+        assertNull("Not again for the next set", asked.did().question)
+        assertNull("Nor for another change", asked.change().question)
+        assertEquals(2, asked.change().find("squat")!!.hands.size)
+        assertNull(asked.skipRest().question)
+        assertNull(asked.hushed().question)
+        assertEquals("A set taken back takes the question with it, and not for good", "squat", asked.undoSet().also { assertNull(it.question) }.did().question!!.id)
+
+        val answered = asked.answered(asked.question!!.key, "tava leve")
+        assertNull(answered.question)
+        assertEquals("tava leve", answered.did(4).blocks.first { it.id == "squat" }.hands.single().why)
+        assertEquals("Agachamento livre: 8 com 80\u00A0kg → 9 com 80\u00A0kg (ajuste manual. Motivo: tava leve)", answered.log(0, catalog).changes.single())
+        assertEquals("tava leve", changer.easier(asked).session.answered(asked.question!!.key, "tava leve").undo().current!!.hands.single().why)
+
+        fun Session.other(id: String) = first(find(id)!!).change()
+        val twice = asked.other("leg-press")
+        assertEquals("leg-press", twice.question!!.id)
+        assertNull("Two without an answer are enough", twice.other("leg-curl").question)
+        assertEquals("leg-curl", twice.answered(twice.question!!.key, "quis testar").other("leg-curl").question!!.id)
+        assertNull("There is no rest after the last one", (1..legs.totalSets).fold(legs) { now, _ -> now.change() }.question)
+    }
+
+    @Test
+    fun whatWasTakenBackIsNotForSunday() {
+        val slip = legs.adjust(82.0, 8).did().undoSet().adjust(80.0, 8).did()
+        assertEquals(emptyList<String>(), slip.log(0, catalog).changes)
+    }
+
+    @Test
+    fun aWorkoutLeftByAnOlderVersionOpensWithItsNumbers() {
+        val old = Json.encodeToString(legs.did()).replace("\"day\":", "\"repsNow\":11,\"day\":")
+        val opened = Json.decodeFromString<Session>(old).settled()
+        assertEquals(Dose(80.0, 11), opened.current!!.dose)
+        assertEquals(legs.did().adjust(80.0, 11), opened)
+        assertTrue("Only once", opened.settled() === opened)
     }
 
     @Test
@@ -206,7 +283,7 @@ class SessionTest {
         assertTrue(over.finished)
         val again = changer.add(over, "hammer-curl", Turn.Last, 2, 12, 10.0).session
         assertEquals("A workout that was over goes on", "hammer-curl", again.current!!.id)
-        val log = again.did().log(0)
+        val log = again.did().log(0, catalog)
         assertEquals("One of two sets", End.Partial, log.end)
         assertEquals(Entry("hammer-curl", Planned(2, 12, 10.0), listOf(DoneSet(10.0, 12, Feel.Good))), log.entries.last())
         assertTrue("For Sunday", log.changes.single().startsWith("Incluí"))
@@ -245,7 +322,7 @@ class SessionTest {
 
     @Test
     fun anOldPainFadesAndARecentOneCounts() {
-        fun log(day: String) = push.log(0).copy(day = day, pains = listOf(Pain("Joelho")))
+        fun log(day: String) = push.log(0, catalog).copy(day = day, pains = listOf(Pain("Joelho")))
         fun allowed(day: String) = Changer(catalog, Sample.Gym, Sample.Athlete, listOf(log(day))).allowed(push).any { it.id == "squat" }
         assertFalse(allowed(Sample.Day.minusDays(3).toString()))
         assertTrue(allowed(Sample.Day.minusDays(30).toString()))
@@ -275,7 +352,7 @@ class SessionTest {
         val sunday = Today.of(book, start.minusDays(1))!!
         assertFalse(sunday.missed(practice))
         assertNull(sunday.workout)
-        val log = Session.of(practice, saturday.week, saturday.day, 0).did().log(1000)
+        val log = Session.of(practice, saturday.week, saturday.day, 0).did().log(1000, catalog)
         assertEquals(zero.start, log.week)
         val monday = Today.of(book.with(log), start)!!
         assertEquals(first, monday.week)

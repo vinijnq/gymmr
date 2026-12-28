@@ -67,6 +67,10 @@ class AthleteStore(context: Context, private val email: String) {
     /** The last [NOTICE] the person said yes to. */
     var noticed by Saved("noticed", Int.serializer()) { 0 }
 
+    init {
+        going.session?.let { old -> old.settled().let { if (it !== old) going = Going(it) } }
+    }
+
     /** They said yes to the AI, but the data goes somewhere else now. */
     val outdated get() = noticed < NOTICE && (conversation.accepted || book.agreed || pantry.agreed)
 

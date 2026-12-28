@@ -138,7 +138,7 @@ O app diz isso antes do "Aceito" (`AI_NOTICE` em `coach/Ai.kt`). Se os dados pas
 
 - Nada é pedido por via das dúvidas, e um pedido que falhou não se repete sozinho. Se o modelo principal recusa ou não dá sinal em 20 segundos, a pergunta vai uma vez pra reserva.
 - Quando o limite do dia do OpenRouter acaba, o servidor sabe até quando e nem pergunta de novo (`Ai` em `server/src/ai.ts`). O app diz que acabou e quando volta.
-- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, e um pedido no meio do treino gasta 2. O mês inteiro gasta de 4 a uns 12, e leva de 3 a 7 minutos.
+- Uma mensagem escrita gasta 2 pedidos no cadastro, um toque gasta 1, um pedido no meio do treino gasta 2, e uma série marcada como Fácil ou Pesado gasta no máximo 1. O mês inteiro gasta de 4 a uns 12, e leva de 3 a 7 minutos.
 
 O app só fala com o nosso servidor, configurado no `local.properties`:
 
@@ -280,6 +280,9 @@ As últimas 80 mensagens ficam no celular, separadas por conta. A IA recebe até
 `training/SessionScreen.kt` é a tela, `Session.kt` é o estado e `Changer.kt` é tudo que pode mudar nele.
 
 - Dizer como foi a série já marca ela como feita. Cada mudança é salva na hora, então fechar o app ou ficar sem internet não perde nada, e o treino vai pro servidor quando a conexão volta.
+- **O que a pessoa muda na mão fica**: peso e repetições valem pras séries que faltam do exercício (`Session.adjust`). Enquanto estiver diferente do plano, por ela ou pelo coach, aparece "Plano: 8 com 62 kg" no mostrador, no descanso e na notificação aberta. Um toque ali volta pro plano.
+- **Por que mudou**: no descanso depois da série mudada, a tela pergunta uma vez por exercício, com respostas de um toque que não chamam a IA e funcionam sem internet. Falando ou escrevendo, a IA lê a resposta e guarda com `anotar_motivo`. Depois de duas perguntas sem resposta, não pergunta mais naquele treino. O motivo vai em `changes` do treino salvo, que a revisão de domingo já lê.
+- **Fácil e Pesado** pedem à IA uma sugestão pra próxima série (`GymBrain.next`), enquanto o descanso corre. Aparece com um botão pra aceitar, ou dizendo pra manter. É um pedido curto, só se ainda falta série desse exercício e com o app na tela. Quem não aceita não recebe outra igual no mesmo exercício. "Na medida" não chama a IA. Uma coisa de cada vez: com sugestão, a pergunta do motivo fica pra outro descanso.
 - **Tela apagada**: com o celular bloqueado ou outro app na frente, o treino segue (ver [Tela apagada](#tela-apagada)).
 - **Exercício a mais**: "bora mais um" chama `incluir_exercicio`, que põe um exercício sem tirar nenhum (`Changer.add`). Vale a mesma conferência das trocas: catálogo, aparelhos, dores e o que a pessoa evita, e a carga não pode passar de longe do que ela já fez. Dá pra pedir também na tela de treino feito. O exercício vai no treino salvo como qualquer outro, e em "o que mudou" aparece como "Incluí", que a revisão de domingo sabe ler.
 - **O coach muda de verdade** (`GymBrain.kt`): a primeira resposta tem que ser uma ferramenta, o `Changer` aplica ou recusa, e só depois a IA fala, a partir do que as ferramentas disseram que aconteceu. A tela mostra o que mudou e um toque desfaz tudo daquela vez, sem perder as séries feitas.

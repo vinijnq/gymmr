@@ -4,12 +4,28 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
+/** How much to lift, and how many times. */
+@Serializable
+data class Dose(val kg: Double, val reps: Int)
+
+/**
+ * Sets that the person did their own way.
+ *
+ * @param from what they would have been.
+ * @param why the reason they gave, or null while there is none.
+ */
+@Serializable
+data class ByHand(val from: Dose, val to: Dose, val why: String? = null)
+
 /**
  * One exercise of the workout going on.
  *
  * @param key stays the same whatever changes about it, so that undoing finds it again.
  * @param planned what the AI had in mind before the workout.
  * @param insteadOf the exercise this one took the place of.
+ * @param from what it would be without the person's own hand on the numbers, or null if that is what it is.
+ * @param hands what they did their own way, the last one at the end.
+ * @param asked whether they were asked why, which happens once.
  */
 @Serializable
 data class Block(
@@ -26,8 +42,21 @@ data class Block(
     val planned: Planned,
     val done: List<DoneSet> = emptyList(),
     val insteadOf: String? = null,
+    val from: Dose? = null,
+    val hands: List<ByHand> = emptyList(),
+    val asked: Boolean = false,
 ) {
     val finished get() = done.size >= sets
+    val dose get() = Dose(kg, reps)
+
+    /** The person's numbers, which stay for the sets to come. */
+    internal fun byHand(to: Dose) = copy(kg = to.kg, reps = to.reps, from = (from ?: dose).takeIf { it != to })
+
+    /** Somebody else's. What the person did to the other number is still their doing. */
+    internal fun given(kg: Double = this.kg, reps: Int = this.reps) = copy(
+        kg = kg, reps = reps,
+        from = from?.let { Dose(if (kg == this.kg) it.kg else kg, if (reps == this.reps) it.reps else reps) }.takeIf { it != Dose(kg, reps) },
+    )
 }
 
 /** Something counted in minutes that is being done right now. [key] is the [Block.key] it belongs to. */
@@ -40,11 +69,12 @@ data class Running(val key: String, val since: Long)
  *
  * Every change is a new value, saved as it happens, so closing the app or losing the connection costs nothing.
  *
- * @param repsNow how many repetitions the person set by hand for the set to come, which is not the aim for the others.
+ * @param repsNow only in a workout started by an older version, which kept it apart from the exercise. See [settled].
  * @param order the [Block.key] of every set done, in the order they were.
  * @param restUntil when the rest is over, in milliseconds, or 0.
  * @param changes what changed, in words, for the coach to read on Sunday.
  * @param past how it was before each change, the last one at the end.
+ * @param asking the [Block.key] of the exercise that the person changed by hand and is being asked about.
  */
 @Serializable
 data class Session(
@@ -56,7 +86,7 @@ data class Session(
     val startedAt: Long,
     val minutes: Int,
     val blocks: List<Block>,
-    val repsNow: Int? = null,
+    private val repsNow: Int? = null,
     private val order: List<String> = emptyList(),
     val restUntil: Long = 0,
     val restFor: Int = 0,
@@ -65,6 +95,7 @@ data class Session(
     val stopped: Boolean = false,
     private val running: Running? = null,
     private val past: List<Session> = emptyList(),
+    private val asking: String? = null,
 ) {
     val current: Block? get() = blocks.firstOrNull { !it.finished }
     val next: Block? get() = blocks.filterNot { it.finished }.getOrNull(1)
@@ -72,6 +103,12 @@ data class Session(
     val doneSets get() = blocks.sumOf { it.done.size }
     val finished get() = current == null
     val canUndo get() = past.isNotEmpty()
+
+    /** What the person changed by hand and the app would like to know the reason for. */
+    val question: Block? get() = blocks.find { it.key == asking && it.hands.isNotEmpty() }
+
+    /** Repetitions set by hand used to be apart from the exercise. */
+    fun settled() = if (repsNow == null) this else (current?.let { adjust(it.kg, repsNow) } ?: this).copy(repsNow = null)
 
     fun find(exercise: String): Block? = blocks.find { it.id == exercise && !it.finished }
 
@@ -83,25 +120,61 @@ data class Session(
     fun start(now: Long) = current?.let { copy(running = Running(it.key, now)) } ?: this
     fun cancel() = copy(running = null)
 
-    fun complete(kg: Double, reps: Int, feel: Feel, now: Long): Session {
+    /** @param ask whether the app may ask about it right away, if there is something to ask. See [wonder]. */
+    fun complete(kg: Double, reps: Int, feel: Feel, now: Long, ask: Boolean = true): Session {
         val block = current ?: return this
-        // The bar stays loaded the way it was, but one bad set does not lower the aim.
-        val after = with(block.copy(kg = kg, done = block.done + DoneSet(kg, reps, feel))).copy(order = order + block.key, repsNow = null, running = null)
-        return if (after.finished) after.copy(restUntil = 0) else after.copy(restUntil = now + block.rest * 1000L, restFor = block.rest)
+        val hand = block.from?.let { ByHand(it, block.dose) }
+        val news = hand != null && block.hands.none { it.from == hand.from && it.to == hand.to }
+        val set = block.copy(done = block.done + DoneSet(kg, reps, feel), hands = if (news) block.hands + hand else block.hands)
+        val after = with(set).copy(order = order + block.key, running = null, asking = null)
+        if (after.finished) return after.copy(restUntil = 0)
+        val resting = after.copy(restUntil = now + block.rest * 1000L, restFor = block.rest)
+        return if (ask) resting.wonder() else resting
+    }
+
+    /** Asks why the last set was done by the person's own numbers, if it was and that was never asked. */
+    fun wonder(): Session {
+        val block = blocks.find { it.key == order.lastOrNull() } ?: return this
+        // Whoever keeps leaving it without an answer would rather not be asked.
+        val ask = block.from != null && !block.asked && block.rest > 0 && !finished && blocks.count { it.asked && it.hands.none { one -> one.why != null } } < PATIENCE
+        return if (ask) with(block.copy(asked = true)).copy(asking = block.key) else this
     }
 
     /** Takes back the last set, wherever it was. */
     fun undoSet(): Session {
         val block = blocks.find { it.key == order.lastOrNull() } ?: return this
-        // It comes first again, or the next set would go to another exercise.
-        return first(block.copy(done = block.done.dropLast(1))).copy(order = order.dropLast(1))
+        // It comes first again, or the next set would go to another exercise. A question about that set was for nothing.
+        return first(block.copy(done = block.done.dropLast(1), asked = block.asked && asking != block.key)).copy(order = order.dropLast(1))
     }
 
-    fun skipRest() = copy(restUntil = 0)
+    fun skipRest() = copy(restUntil = 0, asking = null)
     fun moreRest(seconds: Int) = copy(restUntil = restUntil + seconds * 1000L, restFor = restFor + seconds)
 
-    /** The person's own hand on the numbers. Not something to undo. */
-    fun adjust(kg: Double, reps: Int): Session = current?.let { with(it.copy(kg = kg)).copy(repsNow = reps) } ?: this
+    /**
+     * The person's own hand on the numbers, for this set and the ones after it. Not something to undo, and undoing
+     * what the coach did before leaves it alone too, unless it is the same number.
+     */
+    fun adjust(kg: Double, reps: Int): Session {
+        val block = current ?: return this
+        var load = true
+        var count = true
+        val before = past.reversed().map { old ->
+            val was = old.blocks.find { it.key == block.key } ?: return@map old
+            load = load && was.kg == block.kg
+            count = count && was.reps == block.reps
+            old.with(was.byHand(Dose(if (load) kg else was.kg, if (count) reps else was.reps)))
+        }
+        return with(block.byHand(Dose(kg, reps))).copy(past = before.reversed())
+    }
+
+    /** The reason for what the person last did by hand to the exercise with this [key]. */
+    fun answered(key: String, why: String) = copy(
+        blocks = blocks.map { if (it.key != key || it.hands.isEmpty()) it else it.copy(hands = it.hands.dropLast(1) + it.hands.last().copy(why = why), asked = true) },
+        asking = asking.takeIf { it != key },
+    )
+
+    /** Asks nothing any more about the exercise with this [key]. */
+    fun hushed(key: String? = asking) = if (asking == null || asking != key) this else copy(asking = null)
 
     // --- Changing it ---
 
@@ -109,12 +182,12 @@ data class Session(
 
     /** Keeps how it was, and says in [words] what is different now. */
     private fun changed(words: String, blocks: List<Block> = this.blocks) =
-        copy(blocks = blocks, repsNow = null, changes = changes + words, past = (past + copy(past = emptyList())).takeLast(MEMORY))
+        copy(blocks = blocks, changes = changes + words, past = (past + copy(past = emptyList())).takeLast(MEMORY))
 
     private fun changed(words: String, block: Block) = changed(words, blocks.map { if (it.key == block.key) block else it })
 
-    fun load(block: Block, kg: Double, words: String) = changed(words, block.copy(kg = kg))
-    fun reps(block: Block, reps: Int, words: String) = changed(words, block.copy(reps = reps))
+    fun load(block: Block, kg: Double, words: String) = changed(words, block.given(kg = kg))
+    fun reps(block: Block, reps: Int, words: String) = changed(words, block.given(reps = reps))
     fun sets(block: Block, sets: Int, words: String) = changed(words, block.copy(sets = sets.coerceAtLeast(block.done.size))).trimmed()
     fun rest(seconds: Int, words: String) = changed(words, blocks.map { if (it.finished || it.rest == 0) it else it.copy(rest = seconds) })
 
@@ -130,8 +203,7 @@ data class Session(
     /** One more, that the plan did not have, so that it comes at [at] in the list. The rest and the set going on stay as they are. */
     fun add(id: String, at: Int, sets: Int, reps: Int, kg: Double, rest: Int, words: String): Session {
         val extra = Block(UUID.randomUUID().toString(), id, sets, reps, kg, lightKg = kg, rest, essential = false, why = "", swaps = emptyList(), planned = Planned(sets, reps, kg))
-        val after = changed(words, blocks.take(at) + extra + blocks.drop(at))
-        return if (after.current?.key == current?.key) after.copy(repsNow = repsNow) else after
+        return changed(words, blocks.take(at) + extra + blocks.drop(at))
     }
 
     fun drop(gone: List<Block>, words: String) =
@@ -148,10 +220,11 @@ data class Session(
     fun first(block: Block): Session {
         val others = blocks.filter { it.key != block.key }
         val at = others.indexOfFirst { !it.finished }.let { if (it < 0) others.size else it }
-        return copy(blocks = others.take(at) + block + others.drop(at), repsNow = null, restUntil = 0)
+        return copy(blocks = others.take(at) + block + others.drop(at), restUntil = 0, asking = null)
     }
 
-    fun hurts(place: String) = if (pains.any { it.place == place }) this else changed("Dor: ${place.lowercase()}").copy(pains = pains + Pain(place, current?.id))
+    /** @param exercise which one made it hurt. */
+    fun hurts(place: String, exercise: String? = current?.id) = if (pains.any { it.place == place }) this else changed("Dor: ${place.lowercase()}").copy(pains = pains + Pain(place, exercise))
 
     /** Not a change like the others: there is no going on as if nothing happened. */
     fun stop() = copy(stopped = true, restUntil = 0)
@@ -161,10 +234,10 @@ data class Session(
     fun undo(): Session {
         val before = past.lastOrNull() ?: return this
         val now = blocks.associateBy { it.key }
-        val back = before.blocks.map { block -> now[block.key]?.let { block.copy(done = it.done) } ?: block }
+        val back = before.blocks.map { block -> now[block.key]?.let { block.copy(done = it.done, hands = it.hands, asked = it.asked) } ?: block }
         val since = blocks.filter { block -> block.done.isNotEmpty() && back.none { it.key == block.key } }.mapNotNull { it.closed() }
         return copy(
-            blocks = since + back.map { if (it.done.size > it.sets) it.copy(sets = it.done.size) else it }, repsNow = null,
+            blocks = since + back.map { if (it.done.size > it.sets) it.copy(sets = it.done.size) else it },
             changes = before.changes, pains = before.pains, past = past.dropLast(1),
         )
     }
@@ -177,15 +250,25 @@ data class Session(
     private fun Block.closed() = if (done.isEmpty()) null else copy(sets = done.size)
     private fun trimmed() = if (current == null) copy(restUntil = 0) else this
 
-    fun log(now: Long) = Log(
+    /** What the person did their own way, in words for Sunday, as long as there is a set to show for it. */
+    fun byHand(catalog: Catalog): List<String> = blocks.flatMap { block ->
+        val exercise = catalog[block.id] ?: return@flatMap emptyList()
+        block.hands.filter { hand -> block.done.any { it.kg == hand.to.kg && it.reps == hand.to.reps } }
+            .map { "${exercise.name}: ${exercise.say(it.from)} → ${exercise.say(it.to)} (ajuste manual${it.why?.let { why -> ". Motivo: $why" }.orEmpty()})" }
+    }
+
+    fun log(now: Long, catalog: Catalog) = Log(
         id, workout, week, day, title, ((now - startedAt) / 60_000).toInt().coerceIn(0, 600),
         end = if (stopped) End.Stopped else if (finished) End.Done else End.Partial,
         entries = blocks.map { Entry(it.id, it.planned, it.done, it.insteadOf) },
-        pains, changes.takeLast(500).map { it.take(2_000) },
+        pains, (changes + byHand(catalog)).takeLast(500).map { it.take(2_000) },
     )
 
     companion object {
         private const val MEMORY = 12
+
+        /** How many questions may go without an answer before there are no more of them in this workout. */
+        private const val PATIENCE = 2
 
         fun of(workout: Workout, week: Week, today: LocalDate, now: Long) = Session(
             UUID.randomUUID().toString(), workout.id, week.start, today.toString(), workout.title, now, workout.minutes,

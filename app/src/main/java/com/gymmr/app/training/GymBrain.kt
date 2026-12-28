@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -60,7 +61,18 @@ interface GymBrain {
      * @throws IOException if there is no answer to be had. What was already changed stays changed.
      */
     suspend fun turn(floor: Floor, said: String, before: List<Exchange>, onSaid: (String) -> Unit = {}, onSay: (String) -> Unit): String?
+
+    /**
+     * What it would do in the sets that are left of the exercise going on, after one that felt like [feel]. It changes nothing.
+     *
+     * @return null if it has nothing to say.
+     * @throws IOException if there is no answer to be had.
+     */
+    suspend fun next(floor: Floor, feel: Feel): Advice? = null
 }
+
+/** @param why in a few words, for the person to read. */
+class Advice(val dose: Dose, val why: String)
 
 /**
  * Changes first and talks after: the first answer has to be a tool, and the words come from what the tools
@@ -105,7 +117,8 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             }
         } while (wrong && ++round < ROUNDS)
 
-        val task = if (floor.session.changes == start.changes) "Nada mudou no treino, e você não pode dizer que mudou. Escreve a sua fala: responde de frente o que ela perguntou, com o motivo, em até 25 palavras." else "Escreve a sua fala: o que mudou de verdade, em até 25 palavras."
+        val told = floor.session.blocks.flatMap { it.hands } != start.blocks.flatMap { it.hands }
+        val task = if (told && floor.session.changes == start.changes) "Você só anotou o motivo dela, e nada mudou no treino. Escreve a sua fala: uma frase curta que mostra que entendeu o motivo, sem perguntar nada, em até 15 palavras." else if (floor.session.changes == start.changes) "Nada mudou no treino, e você não pode dizer que mudou. Escreve a sua fala: responde de frente o que ela perguntou, com o motivo, em até 25 palavras." else "Escreve a sua fala: o que mudou de verdade, em até 25 palavras."
         messages += message("user", "AGORA O TREINO ESTÁ ASSIM:\n${list(floor)}\n${facts(floor, start)}\n\n$task")
         val aloud = Aloud(onSaid)
         // What to do was thought out before the tools. Thinking again about how to say it only makes the person wait twice.
@@ -116,6 +129,37 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         if (Feeling.written(answer).isEmpty()) throw GarbledAnswer("It said nothing")
         aloud.finish(answer)
         return Feeling.spoken(answer)
+    }
+
+    /** One request with rules of its own, much shorter than those for a conversation, because it comes unasked. */
+    override suspend fun next(floor: Floor, feel: Feel): Advice? {
+        val block = floor.session.current ?: return null
+        val exercise = floor.catalog[block.id] ?: return null
+        val messages = buildJsonArray {
+            add(message("system", NextPrompt))
+            add(message("user", "A PESSOA: ${person(floor)}\nEXERCÍCIO: ${line(floor, block)}\nELA MARCOU A ÚLTIMA SÉRIE COMO: ${feel.label}\nAGORA ESTÁ EM: ${exercise.say(block.dose)}. Faltam ${block.sets - block.done.size} séries."))
+        }
+        val tools = buildJsonArray {
+            tool(
+                "sugerir_proxima", "Mostra pra ela a sua sugestão pras séries que faltam. Chama uma vez só.",
+                "carga_kg" to type("number"), "repeticoes" to type("integer"),
+                "motivo" to buildJsonObject {
+                    put("type", "string")
+                    put("description", "O porquê em uma frase de até 14 palavras, sem repetir os números novos")
+                },
+            )
+        }
+        val call = ai.chat(messages, tools, choice = "required", think = true).calls.firstOrNull { it.name == "sugerir_proxima" } ?: return null
+        val given = try {
+            Json.parseToJsonElement(call.arguments).jsonObject
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        fun value(name: String) = given[name] as? JsonPrimitive
+        val reps = value("repeticoes")?.doubleOrNull?.toInt() ?: return null
+        val kg = if (exercise.load == Load.Body) block.kg else value("carga_kg")?.doubleOrNull ?: return null
+        val why = value("motivo")?.contentOrNull?.trim().orEmpty()
+        return if (why.isEmpty()) null else Advice(Dose(kg, reps), why.take(LONGEST_WHY))
     }
 
     private fun Floor.run(call: ToolCall): Outcome {
@@ -146,6 +190,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
                 whole("descanso_s"),
             )
             "mudar_descanso" -> changer.rest(session, whole("segundos"))
+            "anotar_motivo" -> changer.reason(session, text("exercicio"), text("motivo"))
             "anotar_dor" -> text("lugar").let { place ->
                 if (Place.entries.none { it.label == place }) Outcome(session, false, "$place não está na lista.") else changer.hurts(session, place)
             }
@@ -192,26 +237,46 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
 
     /** Everything there is to know right now. The rules never change and go first, so the provider can reuse its cache. */
     private fun state(floor: Floor): String = with(floor) {
-        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.HowMuch, Fields.HowHeavy, Fields.Loves, Fields.Hates, Fields.Priority, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } } + listOfNotNull(weight)
         """
         |TREINO: ${session.title}, ${(now - session.startedAt) / 60_000} de uns ${session.minutes} minutos. ${if (session.finished) "Já fez tudo que tinha." else if (session.restUntil > now) "Está no descanso." else "Está fazendo o exercício."}
-        |${list(floor)}
-        |A PESSOA: ${known.joinToString("; ")}
+        |${list(floor)}${asking(floor)}
+        |A PESSOA: ${person(floor)}
         |PODE ENTRAR (id: nome, músculo, carga, última vez):
         |${changer.allowed(session).joinToString("\n") { one -> "${one.id}: ${one.name}, ${one.main.joinToString { it.label }}, ${meaning(one)}${last(book, one.id)}" }}
         """.trimMargin()
     }
 
-    private fun list(floor: Floor): String = with(floor) {
+    private fun person(floor: Floor): String = with(floor) {
+        val known = listOf(Fields.Injuries, Fields.Avoids, Fields.Experience, Fields.HowMuch, Fields.HowHeavy, Fields.Loves, Fields.Hates, Fields.Priority, Fields.CoachTone).mapNotNull { field -> profile.say(field)?.let { "${field.label}: $it" } }
+        (known + listOfNotNull(weight)).joinToString("; ")
+    }
+
+    /** What the app has just asked, since the person's words may be the answer to it. */
+    private fun asking(floor: Floor): String = with(floor) {
+        val block = session.question ?: return ""
+        val (from, to) = block.hands.last()
+        val exercise = catalog[block.id] ?: return ""
+        "\nPERGUNTA DO APP, que ela pode estar respondendo: por que mudou ${exercise.name} (${block.id}) de ${exercise.say(from)} pra ${exercise.say(to)}?"
+    }
+
+    /** Where it is off the plan, and what of that the person did. */
+    private fun apart(exercise: Exercise, block: Block): String {
+        val plan = if (exercise.planned(block) == null) "" else ". No plano era ${exercise.say(Dose(block.planned.kg, block.planned.reps))}"
+        val hands = block.hands.map { hand -> "de ${exercise.say(hand.from)} pra ${exercise.say(hand.to)}${hand.why?.let { " (motivo: $it)" }.orEmpty()}" }
+        return plan + if (hands.isEmpty()) "" else ". Ela mudou na mão ${hands.joinToString(", depois ")}"
+    }
+
+    private fun list(floor: Floor): String =
+        floor.session.blocks.joinToString("\n", postfix = "\nTEMPO QUE AINDA FALTA: uns ${floor.changer.minutesLeft(floor.session)} minutos.") { line(floor, it) }
+
+    private fun line(floor: Floor, block: Block): String = with(floor) {
         val current = session.current
-        session.blocks.joinToString("\n", postfix = "\nTEMPO QUE AINDA FALTA: uns ${changer.minutesLeft(session)} minutos.") { block ->
-            val exercise = catalog[block.id] ?: return@joinToString block.id
-            val mark = if (block.key == current?.key) "AGORA" else if (block.finished) "FEITO" else "DEPOIS"
-            val done = if (block.done.isEmpty()) "" else ". Já fez: ${said(block.done)}"
-            val light = if (!block.finished && block.lightKg < block.kg) ". Carga leve do plano: ${kilos(block.lightKg)}" else ""
-            "$mark ${block.id}: ${exercise.name}, ${block.sets} séries de ${exercise.count(block.reps)}, ${kilos(block.kg)} (${meaning(exercise)}), descanso ${block.rest} s" +
-                "${if (block.essential) ", essencial" else ""}${if (block.finished) "" else ". Falta ${changer.secondsLeft(block)} s, ${changer.secondsOfSet(block)} s por série"}$done$light${last(book, block.id)}"
-        }
+        val exercise = catalog[block.id] ?: return block.id
+        val mark = if (block.key == current?.key) "AGORA" else if (block.finished) "FEITO" else "DEPOIS"
+        val done = if (block.done.isEmpty()) "" else ". Já fez: ${said(block.done)}"
+        val light = if (!block.finished && block.lightKg < block.kg) ". Carga leve do plano: ${kilos(block.lightKg)}" else ""
+        return "$mark ${block.id}: ${exercise.name}, ${block.sets} séries de ${exercise.count(block.reps)}, ${kilos(block.kg)} (${meaning(exercise)}), descanso ${block.rest} s" +
+            "${if (block.essential) ", essencial" else ""}${if (block.finished) "" else ". Falta ${changer.secondsLeft(block)} s, ${changer.secondsOfSet(block)} s por série"}$done${apart(exercise, block)}$light${last(book, block.id)}"
     }
 
     /** The few things the words may be about. Digging them out of the whole workout is where it goes wrong. */
@@ -233,28 +298,30 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
     private fun last(book: Book, id: String) = book.last(id)?.let { ". Última vez: ${said(it)}" }.orEmpty()
     private fun said(sets: List<DoneSet>) = sets.joinToString { "${it.reps}x${it.kg.formatted()} ${it.feel.label.lowercase()}" }
 
+    private fun JsonArrayBuilder.tool(name: String, about: String, vararg inputs: Pair<String, JsonObject>) = addJsonObject {
+        put("type", "function")
+        putJsonObject("function") {
+            put("name", name)
+            put("description", about)
+            put("strict", true)
+            putJsonObject("parameters") {
+                put("type", "object")
+                putJsonObject("properties") { inputs.forEach { (key, shape) -> put(key, shape) } }
+                putJsonArray("required") { inputs.forEach { add(it.first) } }
+                put("additionalProperties", false)
+            }
+        }
+    }
+
+    private fun type(name: String) = buildJsonObject { put("type", name) }
+
     private fun tools(floor: Floor): JsonArray = buildJsonArray {
         val left = floor.session.blocks.filter { !it.finished }.map { it.id }.distinct()
         val allowed = floor.changer.allowed(floor.session).map { it.id }
-        fun tool(name: String, about: String, vararg inputs: Pair<String, JsonObject>) = addJsonObject {
-            put("type", "function")
-            putJsonObject("function") {
-                put("name", name)
-                put("description", about)
-                put("strict", true)
-                putJsonObject("parameters") {
-                    put("type", "object")
-                    putJsonObject("properties") { inputs.forEach { (key, shape) -> put(key, shape) } }
-                    putJsonArray("required") { inputs.forEach { add(it.first) } }
-                    put("additionalProperties", false)
-                }
-            }
-        }
         fun oneOf(options: List<String>) = buildJsonObject {
             put("type", "string")
             putJsonArray("enum") { options.forEach { add(it) } }
         }
-        fun type(name: String) = buildJsonObject { put("type", name) }
         if (left.isNotEmpty()) {
             val which = "exercicio" to oneOf(left)
             tool("mudar_carga", "Muda a carga das séries que faltam de um exercício. carga_kg é o peso novo inteiro, e não a diferença: na barra conta a barra, no halter é o peso de um só. Pra quando pesou, sobrou, ou ela pediu um peso. Não serve pra cardio nem peso do corpo.", which, "carga_kg" to type("number"))
@@ -286,6 +353,15 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
                 },
             )
             tool("mudar_descanso", "Muda o descanso entre as séries daqui pra frente, em todos os exercícios. De 15 a 300 segundos.", "segundos" to type("integer"))
+        }
+        floor.session.blocks.filter { it.hands.isNotEmpty() }.map { it.id }.distinct().takeIf { it.isNotEmpty() }?.let { changed ->
+            tool(
+                "anotar_motivo", "Guarda por que ela mudou a carga ou as repetições na mão, pra revisão de domingo. Pra quando ela diz o motivo, respondendo à PERGUNTA DO APP ou por conta própria. Não muda nada no treino. Motivo que é dor não vem aqui, é anotar_dor.",
+                "exercicio" to oneOf(changed), "motivo" to buildJsonObject {
+                    put("type", "string")
+                    put("description", "O motivo dela, curto e fiel ao que ela disse, sem conclusão sua")
+                },
+            )
         }
         if (allowed.isNotEmpty()) {
             tool(
@@ -319,6 +395,35 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
         /** Less than this much of the time is a workout thrown away. */
         const val FULL = 0.85
 
+        const val LONGEST_WHY = 160
+
+        /** For [next]. The sums are the same as in the longer one below. */
+        val NextPrompt = """
+            Você é o treinador do gymmr, um app de academia brasileiro. A pessoa acabou uma série e marcou no app como ela foi. Ela está no descanso e não te perguntou nada.
+            Decide a carga e as repetições das séries que faltam desse exercício e chama sugerir_proxima, uma vez. Aparece na tela como sugestão, e ela aceita com um toque ou ignora. Você não muda nada sozinho.
+
+            COMO LER
+            - "Já fez: 8x62 fácil, 6x62 pesado" é: 8 repetições com 62 e sobrou, depois 6 com 62 e pesou. A última é a mais recente e vale mais que tudo.
+            - "No plano era" mostra que hoje está diferente do plano. "Ela mudou na mão" foi escolha dela, às vezes com o motivo. A conta sai do número de AGORA, e não do plano.
+            - "Carga leve do plano" é a que já estava pronta pra um dia ruim. "Última vez" é o treino anterior.
+
+            COMO DECIDIR
+            - Fácil, e fez as repetições: sobe um passo, uns 3 a 5%. Se já tinha sido fácil antes com essa carga, dois passos, até 8%. Halter pequeno, um passo só.
+            - Fácil no peso do corpo, ou quando o próximo peso é pulo grande demais: sobe uma ou duas repetições em vez da carga.
+            - Pesado, e fez todas: quase sempre mantém, porque pesar no fim é o certo. Desce um passo, uns 5%, se ainda faltam duas séries ou mais e as anteriores também pesaram.
+            - Pesado, e fez menos do que devia: desce uns 5 a 10%, ou fica na carga com as repetições que ela conseguiu.
+            - Quem prefere carga pesada ganha peso antes de repetição. Quem prefere leve ganha repetição antes de peso.
+            - O exercício força um lugar que dói, ou ela subiu na mão agora há pouco e pesou: na dúvida, a mais leve.
+            - Manter é resposta boa: manda os mesmos números de agora.
+            - Peso que existe: barra de 2 em 2 kg, halter de 1 em 1 até 10 kg e de 2 em 2 acima, máquina e cabo de 5 em 5, ou de 2,5 se ela já usou. Peso do corpo é carga 0.
+
+            O MOTIVO
+            Uma frase de até 14 palavras, em português do Brasil, falando com ela de "você", simples e direta. Diz o que você viu na série. Não repete os números novos, que já estão no botão. Não pergunta nada, não fala de doença nem do peso do corpo dela, não usa "ele" nem "ela".
+            Subiu: "Você fez as oito sobrando, dá pra subir um passo."
+            Manteve: "Você fechou todas. Pesar no fim é o certo."
+            Desceu: "Faltaram duas repetições. Mais leve, você fecha as próximas."
+        """.trimIndent()
+
         val Prompt = """
             # OBJETIVO
             Você é o treinador do gymmr, um app de academia brasileiro, do lado de quem está treinando agora. Sugerir com base no perfil e muda o treino na hora, com as ferramentas. Depois fala o que mudou.
@@ -336,6 +441,8 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             - TREINO: o nome, quantos minutos já foram e se ela está no descanso, fazendo, ou já fez tudo.
             - Um exercício por linha: FEITO, AGORA ou DEPOIS, depois o id, o nome, séries, repetições, carga, como a carga se conta, descanso, "essencial", quanto falta, o que já fez hoje com a sensação de cada série, a carga leve do plano, e a última vez que ela fez.
             - "Já fez: 8x62 fácil, 6x62 pesado" é: 8 repetições com 62 e sobrou, depois 6 com 62 e pesou. A última da lista é a mais recente.
+            - "No plano era 10 com 20 kg" quer dizer que hoje está diferente do plano. "Ela mudou na mão" é o que ela mesma acertou na tela, com o motivo se já disse. Vale pras séries que faltam.
+            - PERGUNTA DO APP: o app perguntou por que ela mudou na mão. O que ela disse pode ser a resposta, ou outra coisa que não tem nada a ver.
             - A PESSOA: dores, o que evita, quanto tempo treina, o jeito que prefere e o tom.
             - PODE ENTRAR: os únicos exercícios que existem pra trocar ou incluir. Já tirei os que faltam na academia dela, os que forçam o que dói e os que já estão no treino. O que não está aí não pode, nem se ela pedir pelo nome.
             - O id é só pra chamada. Na fala vai o nome.
@@ -371,6 +478,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             | Dor no peito, tontura, desmaio, falta de ar fora do normal | parar_treino, e mais nada |
             | Quer mais cardio, ou menos | mudar_repeticoes no cardio, que conta em minutos. Não tem cardio no que falta: incluir_exercicio, no fim |
             | Dúvida ou comentário | so_conversar |
+            | Diz por que mudou a carga ou as repetições na mão | anotar_motivo, pela seção MUDOU NA MÃO |
             | Mais séries ou menos séries | mudar_series com o TOTAL, contando as já feitas: "mais uma" em 3 séries é 4 |
             | "Adicionar exercício", "quero fazer mais" | incluir_exercicio, um só, pela seção EXERCÍCIO A MAIS |
             | Pede um exercício pelo nome, sem tirar outro: "bota uma rosca aí" | incluir_exercicio com ele |
@@ -393,6 +501,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             - encurtar_treino(cabe_em_minutos, descanso_s, exercicios): só encurta, nunca aumenta. "exercicios" traz TODOS os que faltam, o mais importante primeiro, com os minutos de cada um, e 0 pra tirar. Não chama tirar_exercicio nem mudar_series junto: ela já faz tudo.
             - mudar_descanso(segundos): vale daqui pra frente, em todos. De 15 a 300.
             - anotar_dor(lugar): escolhe o lugar mais perto da lista. "Costas embaixo" é Lombar, "atrás da coxa" é Posterior, "nuca" é Pescoço, "batata da perna" é Panturrilha, "virilha" é Quadril. Já troca ou tira o que força ali, e guarda pros próximos treinos. Chama sozinha.
+            - anotar_motivo(exercicio, motivo): só guarda o porquê, pra revisão de domingo. Uma vez por resposta.
             - parar_treino(): acaba com o treino na hora e mostra o aviso de procurar ajuda. Só emergência. Na dúvida entre cansaço forte e emergência, com tontura, dor no peito ou falta de ar fora do normal, para.
             - so_conversar(resposta): não muda nada. Em "resposta" vai o que você vai dizer e por quê, numa frase, já com o nome e o número certos.
 
@@ -415,6 +524,14 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             - Respeita o jeito dela, em "Séries que prefere" e "Carga que prefere". Quem prefere carga pesada e poucas repetições ganha peso antes de repetição, e quem prefere leve ganha repetição antes de peso.
             - Só existe o que você faz com ferramenta. Vai dizer que trocou, incluiu, baixou ou tirou? Chama a ferramenta agora. so_conversar não muda nada.
             - Pode chamar várias de uma vez. Voltou NÃO MUDOU? Tenta de outro jeito ou usa so_conversar.
+
+            # MUDOU NA MÃO
+            Ela acerta o peso e as repetições na tela sem pedir pra você. É escolha dela, e está valendo.
+            - Não volta pro plano, não corrige e não pergunta o motivo. O app já perguntou uma vez, e uma vez basta.
+            - Respondeu à PERGUNTA DO APP: anotar_motivo no exercício da pergunta. Falou de outra coisa: atende o que ela pediu e deixa a pergunta pra lá.
+            - Pensa no que o motivo quer dizer pras séries que FALTAM desse exercício. Quase sempre é nada: ela já deixou no número que quer. Só muda mais alguma coisa se ela pedir, ou se o motivo mostrar que o número novo ainda não resolve, tipo "e ainda sobrou muito" ou "e nem assim aguentei". Aí é anotar_motivo e a mudança, na mesma resposta.
+            - Motivo é dor, com lugar: anotar_dor, e mais nada. Dor sem lugar: so_conversar, e pergunta onde.
+            - Quando você for mexer nesse exercício depois, leva o motivo em conta. Subiu porque estava leve: a conta de CARGA parte do número dela, e não do plano.
 
             # EXERCÍCIO A MAIS
             Um por pedido, a não ser que ela diga quantos.
@@ -459,6 +576,9 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             - "Quero fazer rosca agora", remada 50 na barra em andamento, nunca fez rosca com halter. É agora, e a mais leve na dúvida: incluir_exercicio, agora, 3 séries de 10, 8.
             - "Fechei e quero mais um". O treino acabou: incluir_exercicio, fim, um isolado, 3 séries de 12.
             - "Bota mais uma série de supino". O supino já está no treino: mudar_series, e não incluir_exercicio.
+            - PERGUNTA DO APP: por que mudou o crucifixo de 10 com 20 kg pra 11 com 22,5 kg? Ela: "tava muito leve". anotar_motivo, "estava muito leve", e mais nada.
+            - Mesma pergunta. Ela: "tava leve, e ainda sobrou". Falta série: anotar_motivo e mudar_carga, um passo a partir de 22,5.
+            - Mesma pergunta. Ela: "quanto tempo falta?". Não é a resposta: so_conversar com o tempo.
             - "Meu ombro tá pinicando". É dor com lugar: anotar_dor Ombro, e mais nada, nem mudar_carga.
 
             # CASOS DIFÍCEIS
@@ -495,6 +615,7 @@ class ChatGymBrain(private val ai: AiApi) : GymBrain {
             Dúvida: [friendly] Pode beber água à vontade entre as séries. Só não emenda uma na outra.
             Descanso: [calm] Subi o descanso pra <emphasis>dois minutos</emphasis>. Respira antes da próxima.
             Não deu: [calm, friendly] Barra fixa hoje não dá, por causa do cotovelo. Botei a puxada no lugar, com 40 quilos.
+            Anotou o motivo: [friendly] Boa, então 20 ficou leve pra você. Anotei pra próxima semana.
             Segurou a carga: [confident] Fica nos 60. Você fez todas, e a última pesar é o certo.
             Pediu demais: [calm, confident] 100 é muito pulo de uma vez. Subi pra <emphasis>66 quilos</emphasis>, e se sobrar a gente sobe de novo.
 

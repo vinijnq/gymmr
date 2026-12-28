@@ -88,10 +88,13 @@ class NoticeTest {
         wall.captureRoboImage("src/test/screenshots/$name.png")
     }
 
+    /** In the middle of an exercise with other numbers than the plan had. */
+    private fun changed(resting: Boolean) = at(0, 1).adjust(67.5, 10).complete(67.5, 10, Feel.Good, now - 32_000).let { if (resting) it else it.skipRest() }
+
     private val everyState by lazy {
         val pull = at(1, 3)
         val ride = pull.first(pull.find("stationary-bike")!!)
-        listOf(at(0, 1), at(0, 1, resting = true), at(2, 5, resting = true), at(1, 6), ride, ride.start(now - 60_000), ride.start(now - 3_600_000), at(2, 15))
+        listOf(at(0, 1), at(0, 1, resting = true), at(2, 5, resting = true), at(1, 6), ride, ride.start(now - 60_000), ride.start(now - 3_600_000), at(2, 15), changed(resting = false), changed(resting = true))
     }
 
     private fun height(view: View, width: Int): Float {
@@ -114,19 +117,21 @@ class NoticeTest {
     private fun places(name: String) = snap(name, framed(notice(at(1, 6, resting = true)), open = true), framed(notice(at(2, 9)), open = true))
     private fun ending(name: String) = snap(name, *listOf(4, 5, 7).map { framed(notice(everyState[it]), open = true) }.toTypedArray())
 
+    private fun offThePlan(name: String) = snap(name, framed(notice(changed(resting = false)), open = true), framed(notice(changed(resting = true)), open = true))
+
     /** The end of a rest is no service, so Android keeps its own color around it. */
     private fun ringing(name: String) = notice(at(0, 1), ring = true).let { snap(name, framed(it, open = false), framed(it, open = true)) }
 
     @Test
     fun inTheLight() {
         fits(width = 319)
-        open("notice-open"); closed("notice-closed"); places("notice-places"); ringing("notice-rest-over")
+        open("notice-open"); closed("notice-closed"); places("notice-places"); ringing("notice-rest-over"); offThePlan("notice-changed")
     }
 
     @Test
     @Config(qualifiers = "+night")
     fun inTheDark() {
-        open("notice-open-dark"); closed("notice-closed-dark"); places("notice-places-dark"); ringing("notice-rest-over-dark"); ending("notice-cardio-dark")
+        open("notice-open-dark"); closed("notice-closed-dark"); places("notice-places-dark"); ringing("notice-rest-over-dark"); offThePlan("notice-changed-dark"); ending("notice-cardio-dark")
     }
 
     @Test
@@ -134,6 +139,13 @@ class NoticeTest {
     fun smallScreenAndLargeText() {
         fits(width = 220)
         snap("large-text-notice", framed(notice(at(0, 1, resting = true)), open = false), framed(notice(at(0, 1)), open = true), framed(notice(at(0, 1, resting = true)), open = true))
+    }
+
+    @Test
+    fun itSaysWhatThePlanWas() {
+        assertEquals("10 com 67,5\u00A0kg (plano: 8 com 62\u00A0kg). Como foi a série?", changed(resting = false).board(catalog, now).aim)
+        assertEquals("10 com 67,5\u00A0kg (plano: 8 com 62\u00A0kg)", changed(resting = true).board(catalog, now).aim)
+        assertEquals("8 com 62\u00A0kg", at(0, 1, resting = true).board(catalog, now).aim)
     }
 
     /** Android's own margins are not the same on both sides. */

@@ -105,7 +105,7 @@ class TrainerTest {
     fun whatWasTrainedOfflineGoesOnceThereIsALine() = runBlocking {
         store.book = Sample.book()
         status = 503
-        store.book = store.book.with(trained().log(0))
+        store.book = store.book.with(trained().log(0, Catalog.of(context)))
         trainer.sync()
         assertEquals(1, store.book.unsent.size)
         status = 200
@@ -337,6 +337,53 @@ class GymBrainTest {
         assertTrue("incluir_exercicio" in tools && "mudar_carga" !in tools)
         val rules = asked.said().first()["content"]!!.jsonPrimitive.content
         assertTrue("incluir_exercicio(" in rules && "Não tem ferramenta" !in rules)
+    }
+
+    @Test
+    fun theReasonForAChangeByHandIsKeptAndTheNumbersStay() = runBlocking {
+        val asked = Sample.session().adjust(84.0, 9).let { it.complete(84.0, 9, Feel.Good, System.currentTimeMillis()) }
+        val floor = TestFloor(asked)
+        calls("anotar_motivo" to """{"exercicio":"squat","motivo":"estava leve"}""")
+        words("[friendly] Boa, então 80 ficou leve pra você.")
+        assertNotNull(brain.turn(floor, "tava leve demais", emptyList()) {})
+        assertEquals("estava leve", floor.session.current!!.hands.single().why)
+        assertEquals(Dose(84.0, 9), floor.session.current!!.dose)
+        assertEquals("It is no change to undo", asked.changes, floor.session.changes)
+        val first = sent().said().last()["content"]!!.jsonPrimitive.content
+        assertTrue(first, "PERGUNTA DO APP" in first && "No plano era 8 com 80" in first && "de 8 com 80\u00A0kg pra 9 com 84\u00A0kg" in first)
+        val second = sent().said().last()["content"]!!.jsonPrimitive.content
+        assertTrue(second, "motivo: estava leve" in second && "só anotou o motivo" in second && "PERGUNTA" !in second)
+    }
+
+    @Test
+    fun theNextSetIsOneShortRequestThatChangesNothing() = runBlocking {
+        val floor = TestFloor(Sample.session().complete(80.0, 8, Feel.Easy, System.currentTimeMillis()))
+        val before = floor.session
+        calls("sugerir_proxima" to """{"carga_kg":84,"repeticoes":8,"motivo":"Você fez as oito sobrando."}""")
+        val advice = brain.next(floor, Feel.Easy)!!
+        assertEquals(Dose(84.0, 8), advice.dose)
+        assertEquals("Você fez as oito sobrando.", advice.why)
+        assertEquals(before, floor.session)
+        assertEquals(1, web.requestCount)
+        val body = sent()
+        assertEquals(1, body["tools"]!!.jsonArray.size)
+        val told = body.said().last()["content"]!!.jsonPrimitive.content
+        assertTrue(told, "8x80 fácil" in told && "COMO: Fácil" in told && "Faltam 3" in told && "Punho" in told && "leg-press" !in told)
+        assertTrue("A fraction of a conversation", body.toString().length < 7_000)
+        calls("sugerir_proxima" to """{"carga_kg":84}""")
+        assertNull(brain.next(floor, Feel.Easy))
+    }
+
+    @Test
+    fun withoutAChangeByHandThereIsNoReasonToKeep() = runBlocking {
+        val floor = TestFloor(Sample.session())
+        calls("so_conversar" to "{}")
+        words("Vai firme.")
+        brain.turn(floor, "tava leve", emptyList()) {}
+        val body = sent()
+        assertTrue(body["tools"]!!.jsonArray.none { it.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content == "anotar_motivo" })
+        assertTrue("No plano era" !in body.said().last()["content"]!!.jsonPrimitive.content)
+        assertFalse(floor.changer.reason(floor.session, "squat", "leve").changed)
     }
 
     @Test
