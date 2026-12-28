@@ -26,7 +26,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Only main publishes version.txt, with the same versionCode as the signed APK beside it. */
+internal data class Release(val latest: Int, val minimum: Int = 0)
+
+/** The APK and both version numbers come from the same release. */
 internal object Updates {
     private const val RELEASE = "https://github.com/vinijnq/gymmr/releases/latest/download/"
     private const val JOB_ID = 1041
@@ -47,17 +49,20 @@ internal object Updates {
         }
     }
 
-    // The response is a number, never a URL. No account, credentials or app data go to GitHub.
+    // The response contains two numbers, never a URL. No account, credentials or app data go to GitHub.
     fun download() = Intent(Intent.ACTION_VIEW, (RELEASE + "gymmr-release.apk").toUri())
 
-    internal fun latest(url: String = RELEASE + "version.txt"): Int? {
+    internal fun latest(url: String = RELEASE + "updates.txt"): Release? {
         val request = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
         return try {
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val code = response.peekBody(32).string()
-                if (!Regex("[1-9][0-9]{0,9}\\n?").matches(code)) return null
-                code.trim().toIntOrNull()
+                val body = response.peekBody(32).string()
+                val match = Regex("""([1-9][0-9]{0,9}) (0|[1-9][0-9]{0,9})\n?""").matchEntire(body) ?: return null
+                val latest = match.groupValues[1].toIntOrNull() ?: return null
+                val minimum = match.groupValues[2].toIntOrNull() ?: return null
+                if (minimum > latest) return null
+                Release(latest, minimum)
             }
         } catch (_: IOException) {
             null
@@ -66,28 +71,25 @@ internal object Updates {
 
     private fun prefs(context: Context) = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
-    /** A foreground check and the daily job may coincide. Only one should ever announce a release. */
+    fun required(context: Context, installed: Int = BuildConfig.VERSION_CODE) =
+        installed < prefs(context).getInt("minimum", 0)
+
+    /** Always fetch on resume. Keep the last valid policy for offline starts. */
     suspend fun check(
         context: Context,
         installed: Int = BuildConfig.VERSION_CODE,
-        now: Long = System.currentTimeMillis(),
-        fetch: () -> Int? = { latest() },
+        fetch: () -> Release? = { latest() },
     ): Int? = withContext(Dispatchers.IO) {
         lock.withLock {
             val prefs = prefs(context)
-            var code = prefs.getInt("latest", 0)
-            val interval = if (prefs.getBoolean("failed", false)) 15 * 60_000L else DAY / 2
-            if (!prefs.contains("checked") || now - prefs.getLong("checked", 0) !in 0 until interval) {
-                val fresh = fetch()
+            val fresh = fetch()
+            if (fresh != null && fresh.latest >= prefs.getInt("latest", 0)) {
                 prefs.edit {
-                    putLong("checked", now)
-                    putBoolean("failed", fresh == null)
-                    if (fresh != null) {
-                        code = fresh
-                        putInt("latest", code)
-                    }
+                    putInt("latest", fresh.latest)
+                    putInt("minimum", fresh.minimum)
                 }
             }
+            val code = prefs.getInt("latest", 0)
             val manager = context.getSystemService(NotificationManager::class.java)
             if (code <= installed) {
                 manager.cancel(Notices.UPDATES.hashCode())

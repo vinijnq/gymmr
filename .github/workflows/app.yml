@@ -7,6 +7,11 @@ on:
     branches: [main]
     paths: ["app/**", "!app/src/test/screenshots/**", "server/bank/**", "server/catalog/**", "server/test/limits.json", "gradle/**", "*.gradle.kts", "gradle.properties", "gradlew", ".github/workflows/app.yml"]
   workflow_dispatch:
+    inputs:
+      mandatory:
+        description: "Obrigatória para todas as versões anteriores"
+        type: boolean
+        default: false
 
 # A new push makes the run for the previous one pointless.
 concurrency:
@@ -83,10 +88,27 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.key.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          MANDATORY: ${{ inputs.mandatory || false }}
         run: |
-          # Publish the installed versionCode together with the signed APK.
+          # Carry the last required build across subsequent optional releases.
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")
+          tag=$(jq -er '.tag_name' <<< "$previous")
+          [[ "$tag" =~ ^v0\.1\.([1-9][0-9]*)$ ]]
+          last=${BASH_REMATCH[1]}
+          (( GITHUB_RUN_NUMBER > last )) || { echo "Refusing to publish an older build"; exit 1; }
+          minimum=0
+          if [[ "$MANDATORY" == true ]]; then
+            minimum=$GITHUB_RUN_NUMBER
+          elif jq -e 'any(.assets[]; .name == "updates.txt")' <<< "$previous" >/dev/null; then
+            policy=$(gh release download "$tag" --pattern updates.txt --output -)
+            [[ "$policy" =~ ^([1-9][0-9]*)\ (0|[1-9][0-9]*)$ ]]
+            minimum=${BASH_REMATCH[2]}
+            [[ "${BASH_REMATCH[1]}" == "$last" ]] && (( minimum <= last )) || exit 1
+          fi
+          printf '%s %s\n' "$GITHUB_RUN_NUMBER" "$minimum" > updates.txt
+          # Keep the single number for older installations.
           printf '%s\n' "$GITHUB_RUN_NUMBER" > version.txt
-          gh release create "v0.1.$GITHUB_RUN_NUMBER" gymmr-release.apk version.txt \
+          gh release create "v0.1.$GITHUB_RUN_NUMBER" gymmr-release.apk version.txt updates.txt \
             --target "$GITHUB_SHA" --title "gymmr 0.1.$GITHUB_RUN_NUMBER" --generate-notes
 
   test:

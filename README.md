@@ -55,11 +55,13 @@ O APK do CI é assinado com a chave do secret `SIGNING_KEYSTORE` (um keystore em
 
 ### Atualizações do Android
 
-Ao publicar uma versão assinada na branch `main`, o workflow do app anexa o APK e o arquivo `version.txt` à mesma release pública do GitHub. O arquivo contém o `versionCode` do APK, hoje igual a `github.run_number`. Mantenha esse número crescente. Não é necessário publicar uma versão do servidor.
+A versão de produção consulta `updates.txt` no GitHub sempre que o app abre ou volta ao primeiro plano e também em uma tarefa diária com rede. A consulta não envia dados da conta. O arquivo contém dois números separados por espaço, a versão publicada e a mínima aceita. O APK assinado e o arquivo legado `version.txt` saem na mesma release. O código da versão é o número crescente da execução do workflow App.
 
-O app de produção verifica o número ao voltar ao primeiro plano e em uma tarefa diária do Android, quando houver rede. A consulta não envia dados da conta. Uma resposta válida fica em cache por 12 horas. Se a consulta falhar, a próxima tentativa pode ocorrer após 15 minutos. O app continua funcionando offline.
+**Para exigir uma atualização**, abra GitHub → Actions → App → Run workflow, escolha `main`, marque “Obrigatória para todas as versões anteriores” e execute. Isso publica um novo APK e define essa versão como mínima. Os próximos lançamentos normais mantêm o mínimo anterior. Por exemplo, com `120 118`, quem usa a versão 117 precisa atualizar, enquanto 118 e 119 recebem um aviso opcional. O bloqueio exige que o celular já tenha uma versão com suporte a essa regra. Versões mais antigas recebem apenas o aviso legado.
 
-Uma versão mais nova gera um aviso no canal **Atualizações do app**. Sem permissão de notificações, aparece uma faixa dispensável no app. Dispensar o aviso silencia aquela versão. O botão abre o APK oficial da release mais recente no navegador e a instalação é manual. Versões de depuração não consultam releases. Quem usa uma versão anterior à inclusão do aviso precisa instalar uma versão com esse recurso uma vez para receber os próximos alertas.
+Abaixo do mínimo, o app mostra apenas a tela de atualização. Dispensar uma notificação não remove o bloqueio. Se a consulta falhar, vale a última regra válida salva no aparelho. Sem regra conhecida, o app continua acessível. A verificação é local e não bloqueia a API do servidor.
+
+Para versões opcionais, o canal **Atualizações do app** avisa uma vez por versão. Sem permissão, aparece uma faixa dispensável. O botão abre o APK oficial mais recente no navegador e a instalação é manual. Builds de depuração não consultam releases.
 
 ### Lembretes e mensagens
 

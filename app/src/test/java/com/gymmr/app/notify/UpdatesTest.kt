@@ -38,12 +38,17 @@ class UpdatesTest {
     fun onlyReadsThePublicBuildNumber() {
         MockWebServer().use { server ->
             server.start()
-            val url = server.url("/version.txt").toString()
-            fun reply(body: String, status: Int = 200): Int? {
+            val url = server.url("/updates.txt").toString()
+            fun reply(body: String, status: Int = 200): Release? {
                 server.enqueue(MockResponse.Builder().code(status).body(body).build())
                 return Updates.latest(url)
             }
-            assertEquals(103, reply("103\n"))
+            assertEquals(Release(103, 100), reply("103 100\n"))
+            assertEquals(Release(103), reply("103 0"))
+            assertNull(reply("103 104"))
+            assertNull(reply("103 -1"))
+            assertNull(reply("103 0 extra"))
+            assertNull(reply("9999999999 0"))
             assertNull(server.takeRequest().headers["Authorization"])
             assertNull(reply("999", 404))
             assertNull(reply("0"))
@@ -56,32 +61,49 @@ class UpdatesTest {
     @Test
     fun deniedPermissionFallsBackToTheAppAndRemembersDismissal() = runBlocking {
         shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        assertNull(Updates.check(context, 108, 0) { null })
-        assertNull(Updates.check(context, 108, 1) { error("back off after a failure") })
-        assertEquals(109, Updates.check(context, 108, 900_000) { 109 })
+        assertNull(Updates.check(context, 108) { null })
+        assertNull(Updates.check(context, 108) { null })
+        assertEquals(109, Updates.check(context, 108) { Release(109) })
         assertTrue(notices.activeNotifications.isEmpty())
         Updates.acknowledge(context, 109)
-        assertNull(Updates.check(context, 108, 900_001) { error("cached") })
-        assertEquals(110, Updates.check(context, 108, day) { 110 })
+        assertNull(Updates.check(context, 108) { Release(109) })
+        assertEquals(110, Updates.check(context, 108) { Release(110) })
+    }
+
+    @Test
+    fun everyOpeningChecksAndOfflineDoesNotBypassTheMinimum() = runBlocking {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        var calls = 0
+        Updates.acknowledge(context, 110)
+        Updates.check(context, 108) { calls++; Release(109) }
+        Updates.check(context, 108) { calls++; Release(110, 109) }
+        assertEquals(2, calls)
+        assertTrue(Updates.required(context, 108))
+        Updates.check(context, 108) { null }
+        Updates.check(context, 108) { Release(109) }
+        assertTrue(Updates.required(context, 108))
+        Updates.check(context, 108) { Release(111, 109) }
+        assertTrue(Updates.required(context, 108))
+        assertTrue(!Updates.required(context, 109))
     }
 
     @Test
     fun oneNotificationPerNewerReleaseAndNoneAfterUpdating() = runBlocking {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        assertNull(Updates.check(context, 10, 0) { 9 })
+        assertNull(Updates.check(context, 10) { Release(9) })
         assertTrue(notices.activeNotifications.isEmpty())
-        assertNull(Updates.check(context, 10, day) { 11 })
+        assertNull(Updates.check(context, 10) { Release(11) })
         val notice = notices.activeNotifications.single().notification
         assertEquals(Notices.UPDATES, notice.channelId)
         val intent = shadowOf(notice.contentIntent).savedIntent
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("https://github.com/vinijnq/gymmr/releases/latest/download/gymmr-release.apk", intent.dataString)
         notices.cancelAll()
-        assertNull(Updates.check(context, 10, 2 * day) { 11 })
+        assertNull(Updates.check(context, 10) { Release(11) })
         assertTrue(notices.activeNotifications.isEmpty())
-        Updates.check(context, 10, 3 * day) { 12 }
+        Updates.check(context, 10) { Release(12) }
         assertEquals(1, notices.activeNotifications.size)
-        Updates.check(context, 12, 3 * day + 1) { error("cached") }
+        Updates.check(context, 12) { Release(12) }
         assertTrue(notices.activeNotifications.isEmpty())
     }
 }

@@ -2,6 +2,7 @@ package com.gymmr.app.notify
 
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.gymmr.app.ui.Button
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
@@ -29,15 +34,39 @@ import com.gymmr.app.ui.TextButton
 import com.gymmr.app.ui.Type
 import kotlinx.coroutines.launch
 
-/** No permission prompt, modal or interruption to sign-in and training. */
 @Composable
-internal fun UpdateNotice(content: @Composable () -> Unit) {
+internal fun UpdateNotice(fetch: () -> Release? = { Updates.latest() }, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var available by remember { mutableStateOf<Int?>(null) }
+    var required by remember { mutableStateOf(Updates.required(context)) }
     LifecycleResumeEffect(Unit) {
-        val job = scope.launch { available = Updates.check(context.applicationContext) }
+        required = Updates.required(context)
+        val job = scope.launch {
+            available = Updates.check(context.applicationContext, fetch = fetch)
+            required = Updates.required(context)
+        }
         onPauseOrDispose { job.cancel() }
+    }
+    if (required) {
+        var failed by remember { mutableStateOf(false) }
+        Column(
+            Modifier.fillMaxSize().background(Colors.Black).systemBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        ) {
+            Text("Atualização obrigatória", style = Type.Title)
+            Text("Para continuar usando o gymmr, baixe a nova versão e abra o arquivo APK para instalar. Não precisa desinstalar o aplicativo.")
+            Button("Baixar atualização", {
+                try {
+                    context.startActivity(Updates.download())
+                } catch (_: ActivityNotFoundException) {
+                    failed = true
+                }
+            })
+            if (failed) Text("Abra gymmr.vendua.com.br/app em um navegador para baixar a atualização.")
+        }
+        return
     }
     Column(Modifier.fillMaxSize()) {
         available?.let { code ->
