@@ -14,6 +14,7 @@ import com.gymmr.app.food.Pantry
 import com.gymmr.app.onboarding.Stage
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -117,6 +118,32 @@ class Trainer(
         if (text == store.book.told) return
         server.tell(athlete)
         if (store.book.agreed) store.book = store.book.copy(told = text)
+    }
+
+    /** Send the latest limits and offline logs first. An ordinary sync must never undo a chat edit. */
+    internal suspend fun change(change: Change): Month = line.withLock {
+        val server = server ?: throw OldServer()
+        fun ready() = store.book.agreed && !store.erasing && making == null && store.going.session?.workout == change.active
+        if (!ready()) throw Refused("stale_week")
+        tell(server)
+        store.book.unsent.chunked(MOST_LOGS).forEach { server.send(it) }
+        if (!ready()) throw Refused("stale_week")
+        val month = try {
+            server.change(change)
+        } catch (e: Refused) {
+            if (e.why == "stale_week") scope.launch { sync() }
+            throw e
+        } catch (e: CancellationException) {
+            scope.launch { sync() }
+            throw e
+        } catch (e: IOException) {
+            // A lost response doesn't tell us whether the edit reached the server.
+            scope.launch { sync() }
+            throw e
+        }
+        if (!ready() || month.id != change.month) throw Refused("stale_week")
+        store.book = store.book.copy(months = store.book.months.map { if (it.id == month.id) month else it })
+        month
     }
 
     /** On a new phone, picks up where the old one was, unless the person already started over here. */

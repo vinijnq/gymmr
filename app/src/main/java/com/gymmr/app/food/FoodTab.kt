@@ -111,16 +111,17 @@ class Plate(val pantry: Pantry, val day: LocalDate) {
 
 /** The diet: today's food, how to write more of it down, the menu and the goals. */
 @Composable
-fun FoodTab(store: AthleteStore, kitchen: Kitchen, voice: Voice?, today: LocalDate, actions: FoodActions) {
+fun FoodTab(store: AthleteStore, kitchen: Kitchen, voice: Voice?, today: LocalDate, actions: FoodActions, bubble: @Composable () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val talk = remember(store, voice) { Talk(voice, scope, store) }
     LifecycleStartEffect(talk) { onStopOrDispose { talk.hush() } }
     val off = store.off
-    when {
-        !store.pantry.agreed -> Welcome(store, kitchen, today, actions, off)
-        off == null && store.pantry.needsSetup -> Setup(store, kitchen, today, actions)
-        else -> key(off != null) { Diet(store, kitchen, talk, today, actions, off) }
-    }
+    if (!store.pantry.agreed || (off == null && store.pantry.needsSetup)) {
+        Box(Modifier.fillMaxSize()) {
+            if (!store.pantry.agreed) Welcome(store, kitchen, today, actions, off) else Setup(store, kitchen, today, actions)
+            bubble()
+        }
+    } else key(off != null) { Diet(store, kitchen, talk, today, actions, off, bubble) }
 }
 
 /** The introduction and the initial choices share the same landscape. */
@@ -182,7 +183,7 @@ private enum class Section(val label: String) { Diary("Diário"), Chat("Conversa
 /** Meals, conversation and menu share the selected date. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: LocalDate, actions: FoodActions, off: Off?) {
+private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: LocalDate, actions: FoodActions, off: Off?, bubble: @Composable () -> Unit) {
     val hidden = off != null
     var section by rememberSaveable { mutableStateOf(if (hidden || store.pantry.start == FoodStart.Chat) Section.Chat else Section.Diary) }
     val typing = WindowInsets.isImeVisible
@@ -206,33 +207,39 @@ private fun Diet(store: AthleteStore, kitchen: Kitchen, talk: Talk, today: Local
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!typing) {
-                if (!hidden) FoodTabs(section) { section = it }
-                FoodDate(day, today, ::pick)
-            }
-            if (hidden || section == Section.Chat) {
-                if (!typing) {
-                    Row(Modifier.column(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton("Histórico", { history = true })
-                        Spacer(Modifier.weight(1f))
-                        TextButton("Nova conversa", { chats.new(day, hidden) }, color = accent)
+            // Leave the meal composer and any open sheets above the coach button.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!typing) {
+                        if (!hidden) FoodTabs(section) { section = it }
+                        FoodDate(day, today, ::pick)
                     }
-                    Divider()
-                }
-                Conversation(table, kitchen, store, off, actions)
-            } else {
-                key(section, day) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Column(Modifier.column().padding(top = 4.dp, bottom = 16.dp)) {
-                            kitchen.hitch?.let { if (open == null && !searching) HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
-                            if (section == Section.Diary) {
-                                Diary(store, plate, today, actions, onOpen = { open = it }, onPlan = { section = Section.Plan })
-                            } else {
-                                Plan(plate, today, kitchen, actions)
+                    if (hidden || section == Section.Chat) {
+                        if (!typing) {
+                            Row(Modifier.column(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton("Histórico", { history = true })
+                                Spacer(Modifier.weight(1f))
+                                TextButton("Nova conversa", { chats.new(day, hidden) }, color = accent)
+                            }
+                            Divider()
+                        }
+                        Conversation(table, kitchen, store, off, actions)
+                    } else {
+                        key(section, day) {
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.column().padding(top = 4.dp, bottom = 16.dp)) {
+                                    kitchen.hitch?.let { if (open == null && !searching) HitchCard(it.text, Modifier.padding(bottom = 14.dp)) }
+                                    if (section == Section.Diary) {
+                                        Diary(store, plate, today, actions, onOpen = { open = it }, onPlan = { section = Section.Plan })
+                                    } else {
+                                        Plan(plate, today, kitchen, actions)
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                bubble()
             }
             if (section != Section.Plan) {
                 val diary = section == Section.Diary

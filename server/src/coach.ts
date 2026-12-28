@@ -5,6 +5,7 @@ import { off } from "./health";
 import { Job } from "./job";
 import { evolution, muscleWeek } from "./numbers";
 import { adjustWeek, type Draft, type Facts, firstMonday, makeMonth, noDraft, type Progress, reviewMonth, WEEKS } from "./planner";
+import { type Change, rearrange } from "./rearrange";
 import type { Store } from "./store";
 import { bodyOn } from "./weight";
 
@@ -55,6 +56,21 @@ export class Coach {
       athlete, weights: this.store.weights(person), numbersOff: off(athlete, diet) !== undefined, phase: diet.goals?.fase, today, months: this.store.months(person),
       logs: this.store.logs(person, addDays(today, -180)), muscles: this.store.muscles(person),
     };
+  }
+
+  /** Synchronous with respect to logging, erasure and the Sunday job. */
+  change(person: string, change: Change): Month | string {
+    const missing = this.missing(person);
+    if (missing) return missing;
+    if (this.jobs.has(person)) return "making";
+    const athlete = this.store.athlete(person)!;
+    if (athlete.notice < NOTICE) return "notice";
+    const result = rearrange(this.facts(person, localTime(this.now(), athlete.zone).day), change);
+    if (typeof result !== "string") {
+      this.drafts.delete(person);
+      this.store.saveMonth(person, result);
+    }
+    return result;
   }
 
   /** Saves workouts and counts every muscle again for the weeks they are in. */

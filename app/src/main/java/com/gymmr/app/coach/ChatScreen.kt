@@ -125,7 +125,7 @@ fun ChatScreen(store: AthleteStore, ai: Ai, onBack: () -> Unit, onDone: () -> Un
             val roomy = maxHeight / LocalDensity.current.fontScale > 700.dp
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Header(store, coach, roomy, onBack, onDone, onLeave, onProfile = { showProfile = true })
-                Lines(coach, Modifier.weight(1f))
+                ChatLines(coach.conversation.lines, coach.saying, coach.thinking, Modifier.weight(1f))
                 Column(Modifier.column().padding(bottom = 12.dp).animateContentSize()) { Reply(store.profile, coach, onDone, onLeave) }
             }
         }
@@ -181,26 +181,24 @@ private fun Header(store: AthleteStore, coach: Coach, roomy: Boolean, onBack: ()
 }
 
 @Composable
-private fun Lines(coach: Coach, modifier: Modifier) {
-    val conversation = coach.conversation
+internal fun ChatLines(lines: List<Line>, saying: String?, thinking: Boolean, modifier: Modifier) {
     val scroll = rememberScrollState()
-    LaunchedEffect(conversation.lines.size, coach.saying, coach.thinking, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(lines.size, saying, thinking, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
     Column(modifier.fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.column().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            conversation.lines.forEachIndexed { index, line ->
+            lines.forEachIndexed { index, line ->
                 key(index) {
                     when (line.speaker) {
-                        Speaker.Coach -> Said(line.text, latest = index == conversation.lines.lastIndex && coach.saying == null)
+                        Speaker.Coach -> Said(line.text, latest = index == lines.lastIndex && saying == null)
                         Speaker.Athlete -> Mine(line)
                         Speaker.Care -> CareCard(line.text)
                     }
                 }
             }
-            val saying = coach.saying
             if (saying != null) {
                 // The place the line will have, so that it goes on being written once it becomes one.
-                key(conversation.lines.size) { Said(saying, latest = true, live = true) }
-            } else if (coach.thinking) {
+                key(lines.size) { Said(saying, latest = true, live = true) }
+            } else if (thinking) {
                 Thinking(NightScene.accent)
             }
         }
@@ -302,7 +300,7 @@ private fun ColumnScope.Reply(profile: Profile, coach: Coach, onDone: () -> Unit
             if (conversation.asking.isNotEmpty()) Chip("Deixar pro final", { coach.skip() }, quiet = true)
         }
     }
-    Writing(coach)
+    Writing(coach.thinking, coach.canListen, coach::listen, coach::answer)
 }
 
 /** The answers to [field] that are short enough to tap. Anything else is typed or said. */
@@ -315,26 +313,26 @@ private fun quickAnswers(field: Field<*>, coach: Coach): List<Pair<String, () ->
 }
 
 @Composable
-private fun Writing(coach: Coach) {
+internal fun Writing(thinking: Boolean, canListen: Boolean, listen: () -> Unit, answer: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    val microphone = rememberMicrophone(coach::listen)
+    val microphone = rememberMicrophone(listen)
     fun send() {
-        if (coach.thinking || text.isBlank()) return
-        coach.answer(text)
+        if (thinking || text.isBlank()) return
+        answer(text)
         text = ""
     }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextInput(
-            text, { text = it }, if (coach.canListen) "Escreve ou fala" else "Escreva uma mensagem", Modifier.weight(1f),
+            text, { text = it }, if (canListen) "Escreve ou fala" else "Escreva uma mensagem", Modifier.weight(1f),
             singleLine = false, action = ImeAction.Send, onDone = ::send,
         )
-        if (text.isBlank() && coach.canListen) {
+        if (text.isBlank() && canListen) {
             IconButton(
                 Icons.Mic, "Falar", microphone,
-                size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !coach.thinking,
+                size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !thinking,
             )
         } else {
-            IconButton(Icons.Send, "Enviar", ::send, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !coach.thinking && text.isNotBlank())
+            IconButton(Icons.Send, "Enviar", ::send, size = 52.dp, color = Colors.White, iconColor = Colors.Black, enabled = !thinking && text.isNotBlank())
         }
     }
 }
