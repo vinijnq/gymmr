@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AUDIENCES } from "./profile";
 
 const quota = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
@@ -54,6 +55,8 @@ const Env = z.object({
   DATA_FILE: z.string().default("data/gymmr.db"),
   // Where the image keeps what `art/animate.py` made.
   SPRITES: z.string().default("sprites"),
+  // Who sees what people post: everybody with a profile, or only two people who follow each other.
+  FEED_AUDIENCE: z.enum(AUDIENCES).default("everyone"),
   PORT: z.coerce.number().default(8787),
   // Where the coach's own lines are kept once somebody heard them.
   BANK_FOLDER: z.string().default("data/voice"),

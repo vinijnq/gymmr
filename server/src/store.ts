@@ -8,6 +8,8 @@ import { Gyms } from "./gyms";
 import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
 import { Previews } from "./preview";
+import type { Audience } from "./profile";
+import { Social } from "./social";
 
 /** Where the things of a person are. Erasing goes through all of them. */
 const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet", "month_before"] as const;
@@ -25,6 +27,9 @@ export class Store {
   readonly accounts: Accounts;
   readonly gyms: Gyms;
   readonly previews: Previews;
+  readonly social: Social;
+  /** Set by the app out of its configuration. */
+  audience: Audience = "everyone";
 
   constructor(file: string) {
     if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
@@ -54,6 +59,7 @@ export class Store {
     this.accounts = new Accounts(this.db);
     this.gyms = new Gyms(this.db);
     this.previews = new Previews(this.db);
+    this.social = new Social(this.db, () => this.audience);
   }
 
   saveContact(audience: string, name: string, email: string, gym: string | null) {
@@ -135,6 +141,11 @@ export class Store {
     })();
   }
 
+  log(person: string, id: string): Log | null {
+    const row = this.db.query<{ body: string }, [string, string]>("SELECT body FROM workout WHERE person = ? AND id = ?").get(person, id);
+    return row && JSON.parse(row.body);
+  }
+
   /** From the oldest on. */
   logs(person: string, since = ""): Log[] {
     return this.db.query<{ body: string }, [string, string]>("SELECT body FROM workout WHERE person = ? AND day >= ? ORDER BY day, rowid").all(person, since)
@@ -210,14 +221,25 @@ export class Store {
 
   /** Whether there is anything of theirs to erase. */
   holds(person: string): boolean {
-    return OWN.some((table) => this.db.query(`SELECT 1 FROM ${table} WHERE person = ? LIMIT 1`).get(person) !== null);
+    return this.social.profiles.of(person) !== null || OWN.some((table) => this.db.query(`SELECT 1 FROM ${table} WHERE person = ? LIMIT 1`).get(person) !== null);
   }
 
   erase(person: string) {
     this.db.transaction(() => {
       for (const table of OWN) this.db.query(`DELETE FROM ${table} WHERE person = ?`).run(person);
+      this.social.erase(person);
       this.gyms.forget(person);
     })();
+    this.fold();
+  }
+
+  /** Everything of theirs that others could see, and nothing of what they trained. */
+  eraseSocial(person: string) {
+    this.db.transaction(() => this.social.erase(person))();
+    this.fold();
+  }
+
+  private fold() {
     // The log of changes still has what was erased until it is folded in.
     this.db.run("PRAGMA wal_checkpoint(TRUNCATE)");
   }
