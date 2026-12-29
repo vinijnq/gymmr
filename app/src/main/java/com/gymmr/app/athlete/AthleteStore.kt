@@ -7,14 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.gymmr.app.coach.CoachHistory
 import com.gymmr.app.coach.CoachVoice
 import com.gymmr.app.coach.Conversation
 import com.gymmr.app.coach.NOTICE
-import com.gymmr.app.coach.CoachHistory
 import com.gymmr.app.food.FoodHistory
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.rank.Climb
 import com.gymmr.app.training.Athlete
 import com.gymmr.app.training.Book
 import com.gymmr.app.training.Going
@@ -60,6 +61,9 @@ class AthleteStore(context: Context, private val email: String) {
     /** Weight, meals and diet. */
     var pantry by Saved("pantry", Pantry.serializer(), shelf) { Pantry() }
     var foodHistory by Saved("foodHistory", FoodHistory.serializer(), shelf) { FoodHistory() }
+
+    /** Their division, as the server last had it. */
+    var climb by Saved("climb", Climb.serializer(), shelf) { Climb() }
 
     /** The server still has to forget this account. Nothing else goes there until it has. */
     var erasing by Saved("erasing", Boolean.serializer()) { false }

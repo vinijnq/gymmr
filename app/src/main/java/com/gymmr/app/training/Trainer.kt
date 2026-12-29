@@ -12,6 +12,8 @@ import com.gymmr.app.coach.Silence
 import com.gymmr.app.food.FoodServer
 import com.gymmr.app.food.Pantry
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.rank.Among
+import com.gymmr.app.rank.Board
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -109,7 +111,35 @@ class Trainer(
         val kept = server.read()
         // Another workout may have ended in the meantime, and erasing may have started.
         if (store.book.agreed) store.book = store.book.copy(unsent = store.book.unsent.filter { log -> sending.none { it === log } }).with(kept)
+        climb(server)
         return kept
+    }
+
+    /** The division is worked out over there, out of all there is. Without it everything else goes on as it was. */
+    private suspend fun climb(server: TrainingServer) = try {
+        val rank = server.rank()
+        if (store.book.agreed && !store.erasing) store.climb = store.climb.with(rank)
+        Unit
+    } catch (e: IOException) {
+        Console.i(TAG, "No division yet: ${e.message}")
+        Unit
+    }
+
+    /** Whoever is not on the board yet sees it too, but only once others can see them. Null is no answer. */
+    suspend fun board(among: Among): Result<Board> = try {
+        Result.success((server ?: throw OldServer()).board(among))
+    } catch (e: IOException) {
+        Result.failure(e)
+    }
+
+    /** @return whether it was done. */
+    suspend fun showOnBoard(shown: Boolean): Boolean = try {
+        line.withLock { (server ?: throw OldServer()).showOnBoard(shown) }
+        store.climb = store.climb.copy(rank = store.climb.rank?.copy(shown = shown))
+        true
+    } catch (e: IOException) {
+        Console.w(TAG, "The board did not change: ${e.message}")
+        false
     }
 
     private suspend fun tell(server: TrainingServer) {

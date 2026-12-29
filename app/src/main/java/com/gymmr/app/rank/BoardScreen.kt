@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,18 +52,18 @@ import com.gymmr.app.ui.veil
 
 private val Sky = Color(0xFF110D22)
 
-/** Who to look at. */
-enum class Among(val label: String) { Everyone("Todo mundo"), Gym("Minha academia") }
-
 /**
  * Everybody who wants to be seen, division by division. It says who is above whom, and never by how much: with
  * the loads of somebody and an exact number, anyone could work out how much they weigh.
  *
  * @param people in order, or null while they are on the way.
+ * @param gym whether they show a gym, which is the one to look at.
+ * @param profile whether others can see their profile. Without it there is nothing to see here either, as in the feed.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardScreen(
-    people: List<Climber>?, among: Among, gym: Boolean, shown: Boolean, ranked: Boolean, trouble: Boolean = false,
+    people: List<Climber>?, among: Among, gym: Boolean, shown: Boolean, ranked: Boolean, profile: Boolean, trouble: Boolean = false,
     onAmong: (Among) -> Unit, onShow: (Boolean) -> Unit, onBack: () -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -79,18 +81,22 @@ fun BoardScreen(
                     }
                     Column(Modifier.column().padding(top = 8.dp)) {
                         Text("Quem treinou nos últimos 30 dias e quis aparecer.", style = Type.Muted)
-                        if (gym) Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
-                            Among.entries.forEach { Chip(it.label, { onAmong(it) }, selected = it == among) }
+                        if (profile) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                            Among.entries.filter { gym || it != Among.Gym }.forEach { Chip(it.label, { onAmong(it) }, selected = it == among) }
                         }
-                        if (!shown) Invitation(ranked) { onShow(true) }
+                        if (!shown) Invitation(ranked, profile) { onShow(true) }
                         if (trouble) Text("Não consegui buscar o placar. Verifique a internet e tente de novo.", Modifier.padding(top = 20.dp), Type.Muted)
                         else if (people?.isEmpty() == true) Text(
-                            if (among == Among.Gym) "Ninguém da sua academia apareceu ainda. Alguém tem que ser o primeiro." else "Ninguém apareceu ainda. O primeiro lugar está vago.",
+                            when (among) {
+                                Among.Everyone -> "Ninguém apareceu ainda. O primeiro lugar está vago."
+                                Among.Following -> "Quem você segue ainda não entrou no placar."
+                                Among.Gym -> "Ninguém da sua academia entrou ainda. Alguém tem que ser o primeiro."
+                            },
                             Modifier.padding(top = 20.dp), Type.Muted,
                         )
                     }
                 }
-                people.orEmpty().groupBy { it.standing.division }.forEach { (division, all) ->
+                people.orEmpty().groupBy { it.division }.forEach { (division, all) ->
                     item(key = division) {
                         Row(Modifier.column().padding(top = 26.dp, bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             Emblem(division, 52.dp)
@@ -110,7 +116,7 @@ fun BoardScreen(
 
 /** Nobody is on the board without having asked for it, knowing what others see. */
 @Composable
-private fun Invitation(ranked: Boolean, onShow: () -> Unit) {
+private fun Invitation(ranked: Boolean, profile: Boolean, onShow: () -> Unit) {
     Spacer(Modifier.height(20.dp))
     Card {
         Column(Modifier.padding(18.dp)) {
@@ -118,14 +124,14 @@ private fun Invitation(ranked: Boolean, onShow: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text("Se entrar, os outros veem seu nome, sua foto e sua divisão. Peso, cargas, a divisão de cada músculo e o que dói ficam só com você.", style = Type.Small)
             Spacer(Modifier.height(14.dp))
-            Button(if (ranked) "Aparecer no placar" else "Aparecer quando tiver divisão", onShow, Modifier.fillMaxWidth())
+            Button(if (!profile) "Criar perfil e entrar" else if (ranked) "Aparecer no placar" else "Aparecer quando tiver divisão", onShow, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
 private fun Line(one: Climber) {
-    val light = one.standing.division.light
+    val light = one.division.light
     Box(Modifier.column().padding(vertical = 3.dp)) {
         Row(
             Modifier.fillMaxWidth().then(if (one.me) Modifier.background(light.copy(alpha = 0.14f), LineShape).border(1.dp, light.copy(alpha = 0.6f), LineShape) else Modifier)
@@ -137,7 +143,7 @@ private fun Line(one: Climber) {
                 Text(one.name.take(1).uppercase(), style = Type.Strong.copy(color = light))
             }
             Text(if (one.me) "${one.name} (você)" else one.name, Modifier.weight(1f), Type.Strong)
-            Text(one.standing.label.substringAfter(' ', ""), style = Type.Strong.copy(color = light))
+            Text(one.label.substringAfter(' ', ""), style = Type.Strong.copy(color = light))
         }
     }
 }

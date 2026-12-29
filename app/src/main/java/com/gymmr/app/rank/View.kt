@@ -28,21 +28,26 @@ internal const val FLOOR = 72
 /** The mountain with somebody on it. It is the same picture on every screen, painted once for each width and place. */
 internal class View(val mountain: Mountain, val picture: ImageBitmap, val side: Int)
 
-private var last: Triple<Int, Float, View>? = null
+private data class Asked(val w: Int, val side: Int, val at: Float?)
+
+/** The card, the screens and the board each have their own, and going back to one is not to paint it again. */
+private val views = object : LinkedHashMap<Asked, View>(4, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<Asked, View>) = size > 3
+}
 
 /** @param at how high somebody is, or null for a mountain with nobody on it. */
 @Composable
 internal fun rememberView(width: Int, at: Float?): View? {
     val side = with(LocalDensity.current) { SQUARE.toPx() }.roundToInt().coerceAtLeast(1)
     val w = ceil(width / side.toFloat()).toInt().coerceAtLeast(1)
-    val known = last?.takeIf { it.first == w && it.second == (at ?: -1f) && it.third.side == side }?.third
-    val view by produceState(known, w, at, side) {
-        value = known ?: withContext(painting) {
+    val asked = Asked(w, side, at)
+    val view by produceState(views[asked], asked) {
+        value = views[asked] ?: withContext(painting) {
             val mountain = Mountain(w, FLOOR)
             val pixels = mountain.paint(at ?: 0f)
             if (at != null) drawDog(pixels, w, mountain.path(at).roundToInt(), mountain.rowOf(at) - 1)
             View(mountain, Bitmap.createBitmap(pixels, w, mountain.h, Bitmap.Config.ARGB_8888).asImageBitmap(), side)
-        }.also { last = Triple(w, at ?: -1f, it) }
+        }.also { views[asked] = it }
     }
     return view
 }

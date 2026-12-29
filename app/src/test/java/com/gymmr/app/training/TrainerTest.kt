@@ -6,6 +6,7 @@ import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.Feeling
 import com.gymmr.app.onboarding.Stage
+import com.gymmr.app.rank.Among
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,9 @@ class TrainerTest {
     private var kept = Kept()
     private var status = 200
     private var steps = ""
+    private var rank = "{}"
+    private var board = """{"error":"off"}"""
+    private var boardStatus = 409
     private val context = RuntimeEnvironment.getApplication()
     private val store = AthleteStore(context, "rafa@example.com")
     private val scope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined + Job())
@@ -69,6 +73,8 @@ class TrainerTest {
                     status != 200 -> answer("""{"error":"no_gym"}""")
                     path == "/v1/training" && request.method == "GET" -> answer(Json.encodeToString(kept))
                     path == "/v1/training/month" -> answer(steps).also { kept = Kept(months = Sample.book().months.take(1)) }
+                    path == "/v1/rank" -> answer(rank)
+                    path == "/v1/rank/board" -> answer(board, boardStatus)
                     path == "/v1/exercises" -> answer("""{"sprites":{"squat":9}}""")
                     else -> answer("""{"ok":true}""")
                 }
@@ -120,6 +126,29 @@ class TrainerTest {
         asked.clear()
         trainer.sync()
         assertEquals("What did not change is not sent again", listOf("GET /v1/training"), paths().take(1))
+    }
+
+    @Test
+    fun theDivisionComesWithEverythingElse() = runBlocking {
+        store.book = Sample.book()
+        rank = """{"overall":{"division":"Platinum","step":2,"progress":0.5},"missing":0,"marks":[{"division":"Silver","bench":30,"squat":42,"deadlift":50}],"shown":false,"muscles":[
+            {"muscle":"Chest","standing":{"division":"Platinum","step":1,"progress":0.49},"by":{"exercise":"bench-press","kg":60,"reps":8,"day":"2027-01-05"},"next":{"exercise":"bench-press","kg":64,"reps":8},"once":false,"hurts":false},
+            {"muscle":"Abs","standing":null,"by":null,"next":null,"once":true,"hurts":false}]}"""
+        trainer.sync()
+        val climb = store.climb
+        assertEquals("Platina II", climb.rank!!.overall!!.label)
+        assertEquals(64.0, climb.rank.muscles.first().next!!.kg, 0.0)
+        assertNull(climb.rank.muscles.last().standing)
+        assertEquals("The first one is worth telling", listOf(null), climb.rises.map { it.muscle })
+        assertEquals("Without a profile there is no board", "off", (trainer.board(Among.Everyone).exceptionOrNull() as Refused).why)
+        boardStatus = 200
+        board = """{"count":1,"gym":false,"people":[{"place":1,"id":"x","name":"Rafa","handle":"rafa","photo":null,"division":"Platinum","step":2,"me":true}]}"""
+        assertEquals("Platina II", trainer.board(Among.Gym).getOrThrow().people.single().label)
+        assertTrue(trainer.showOnBoard(true))
+        assertEquals("""{"shown":true}""", asked.last().second)
+        assertTrue(store.climb.rank!!.shown)
+        trainer.erase()
+        assertNull("Nothing of it stays here", store.climb.rank)
     }
 
     @Test

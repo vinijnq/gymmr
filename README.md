@@ -26,6 +26,17 @@ App de academia com IA, em Kotlin. A interface é nossa: Compose só com `founda
 
 Nestes prints quem faz os exercícios é um boneco de teste. No app são os desenhos do [RepDB](https://repdb.co), que a licença não deixa pôr aqui (ver [Animações](#animações)).
 
+## Ranking
+
+Cada músculo tem uma divisão, de Bronze a Deus, com três degraus em cada uma. A conta é toda do servidor (`src/strength.ts` e `src/rank.ts`), e o app só mostra o que ele devolve em `GET /v1/rank`.
+
+- **O que vale:** a melhor série de cada dia, comparada com o peso do corpo e o sexo. Só conta o nível alcançado em dois dias diferentes, então um número digitado errado não dá divisão. O que passa muito do possível é ignorado.
+- **A régua:** Mestre começa no 10º percentil de quem compete, Lendário no 50º e Insano no 90º. Os números vêm de [van den Hoek e outros, 2024](https://doi.org/10.1016/j.jsams.2024.07.005) (CC BY 4.0). O começo do Deus, perto de 1 em 100, é calculado supondo uma curva normal. Abaixo do Mestre são frações dele.
+- **Os outros exercícios** são estimativa nossa, em `src/strength.json`, de quanto eles valem perto do supino, do agachamento e do terra. É o lugar pra mexer quando um deles parecer fácil ou difícil demais.
+- **A divisão geral** é a média dos oito melhores músculos. Quem não pode treinar perna ou braço não fica de fora.
+- **Dor:** descansar não derruba ninguém, exercício que doeu e treino parado por mal-estar não contam, e com dor anotada não aparece meta.
+- **O placar** só tem quem ligou o perfil do feed e também quis aparecer. Ele mostra a posição e a divisão geral, e nunca pontos, cargas ou músculos: com uma carga do lado, o número exato diria quanto a pessoa pesa.
+
 ## Rodar
 
 Abre a pasta no Android Studio, ou:

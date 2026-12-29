@@ -13,6 +13,9 @@ import kotlin.math.roundToInt
 /** How many divisions there are to climb, which is how tall the mountain is. */
 internal const val TOP = 9f
 
+/** How many pixels of woods there are below where everybody starts, for the first steps not to be at the very edge. */
+private const val WOODS = 84
+
 /** Where the rock ends. Whoever is past it is in the sky. */
 private const val SUMMIT = 8.02f
 
@@ -45,9 +48,10 @@ private fun noise(x: Float, y: Float, seed: Int): Float {
  * @param w how many pixels it is across. @param floor how many pixels tall each division is.
  */
 internal class Mountain(val w: Int, val floor: Int) {
-    val h = (TOP * floor).roundToInt()
+    private val start = (TOP * floor).roundToInt()
+    val h = start + WOODS
 
-    fun rowOf(altitude: Float) = (h - altitude * floor).roundToInt()
+    fun rowOf(altitude: Float) = (start - altitude * floor).roundToInt()
     private fun middle(altitude: Float) = w * (0.60f + 0.045f * (noise(altitude * 1.1f, 0f, 5) - 0.5f) * 2)
 
     /** Half of how wide the rock is. */
@@ -77,7 +81,7 @@ internal class Mountain(val w: Int, val floor: Int) {
         val sunY = rowOf(8.52f)
         val sunSize = w * 0.135f
         for (y in 0 until h) {
-            val altitude = (h - y - 0.5f) / floor
+            val altitude = (start - y - 0.5f) / floor
             val left = middle(altitude) - half(altitude, -1)
             val right = middle(altitude) + half(altitude, 1)
             // The edge between the side in the sun and the one in the shade wanders down from the summit.
@@ -150,13 +154,13 @@ internal class Mountain(val w: Int, val floor: Int) {
     }
 
     private fun woods(out: IntArray) {
-        repeat(150) { i ->
-            val altitude = 0.02f + 2.35f * hash(i, 81) * hash(i, 82)
+        repeat(230) { i ->
+            val altitude = -1.2f + 3.6f * hash(i, 81) * (0.35f + 0.65f * hash(i, 82))
             val x = (hash(i, 83) * w).toInt()
             val reach = if (x < middle(altitude)) half(altitude, -1) else half(altitude, 1)
             if (abs(x - middle(altitude)) > reach * 0.93f || abs(x - path(altitude)) < 5) return@repeat
             val foot = rowOf(altitude)
-            val tall = (floor * (0.16f - 0.03f * altitude) * (0.7f + 0.6f * hash(i, 84))).roundToInt().coerceAtLeast(4)
+            val tall = (floor * (0.16f - 0.03f * altitude.coerceAtLeast(0f)) * (0.7f + 0.6f * hash(i, 84))).roundToInt().coerceAtLeast(4)
             for (up in 0 until tall) {
                 val wide = ((tall - up) * 0.26f * (0.6f + 0.4f * ((tall - up) % 3) / 2f)).roundToInt()
                 for (dx in -wide..wide) put(out, x + dx, foot - up, if (dx < 0) 0xFF2F6B5A.toInt() else 0xFF12363A.toInt())
@@ -166,9 +170,9 @@ internal class Mountain(val w: Int, val floor: Int) {
 
     /** The way up. What is done is lit, and what is left is only marked. */
     private fun walk(out: IntArray, reached: Float) {
-        var row = h - 1
+        var row = start
         while (row > rowOf(SUMMIT - 0.02f)) {
-            val altitude = (h - row).toFloat() / floor
+            val altitude = (start - row).toFloat() / floor
             val x = path(altitude).roundToInt()
             val next = path(altitude + 1f / floor).roundToInt()
             val done = altitude <= reached

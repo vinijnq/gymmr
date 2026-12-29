@@ -85,4 +85,38 @@ data class Mark(val division: Division, val bench: Double, val squat: Double, va
 
 /** Somebody on the board. There is nothing about loads, muscles or weight in here on purpose. */
 @Serializable
-data class Climber(val place: Int, val name: String, val standing: Standing, val me: Boolean = false)
+data class Climber(val place: Int, val name: String, val division: Division, val step: Int, val me: Boolean = false) {
+    val label get() = Standing(division, step).label
+}
+
+/** @param count how many there are, since only the first ones come. @param gym whether there is a gym to look at. */
+@Serializable
+data class Board(val count: Int = 0, val gym: Boolean = false, val people: List<Climber> = emptyList())
+
+/** Who to look at. The names go to the server in small letters. */
+enum class Among(val label: String) { Everyone("Todos"), Following("Quem sigo"), Gym("Academia") }
+
+/** Something to be glad about. @param muscle null when it is the whole of them. */
+@Serializable
+data class Rise(val standing: Standing, val muscle: Muscle? = null)
+
+/**
+ * The last the server said about it, which is what shows without a connection.
+ *
+ * @param rises what went up since the person last looked.
+ */
+@Serializable
+data class Climb(val rank: Rank? = null, val rises: List<Rise> = emptyList()) {
+    /** Going down, which only happens when a workout is put right, is nothing to announce. */
+    fun with(now: Rank): Climb {
+        val before = rank
+        val whole = now.overall?.takeIf { it.above(before?.overall ?: return@takeIf true) }?.let { Rise(it) }
+        // The first time everything is new, and the division says it all.
+        val muscles = if (before == null) emptyList() else now.muscles.filter { one ->
+            val was = before.muscles.find { it.muscle == one.muscle }?.standing
+            one.standing != null && (was == null || one.standing.division > was.division)
+        }.map { Rise(it.standing!!, it.muscle) }
+        val fresh = listOfNotNull(whole) + muscles
+        return Climb(now, fresh + rises.filter { old -> fresh.none { it.muscle == old.muscle } })
+    }
+}

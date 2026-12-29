@@ -7,6 +7,9 @@ import com.gymmr.app.coach.AiApi
 import com.gymmr.app.coach.Door
 import com.gymmr.app.coach.ServerDoor
 import com.gymmr.app.gym.Gym
+import com.gymmr.app.rank.Among
+import com.gymmr.app.rank.Board
+import com.gymmr.app.rank.Rank
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -55,6 +58,12 @@ class TrainingServer(internal val backend: Backend) {
         Month.serializer(), backend.text(backend.request("/v1/training/edit") { post(backend.json(Edit.serializer(), edit)) }),
     )
     suspend fun erase() = backend.text(backend.request("/v1/training") { delete() })
+
+    suspend fun rank(): Rank = backend.decode(Rank.serializer(), backend.text(backend.request("/v1/rank")))
+
+    /** Refused with `off` while nobody can see their profile. */
+    suspend fun board(among: Among): Board = backend.decode(Board.serializer(), backend.text(backend.request("/v1/rank/board?among=${among.name.lowercase()}")))
+    suspend fun showOnBoard(shown: Boolean) = backend.text(backend.request("/v1/rank/shown") { put("{\"shown\":$shown}".toRequestBody(AiApi.JsonType)) })
 
     /** How many frames there are of each exercise. */
     suspend fun sprites(): Map<String, Int> = backend.decode(SpriteList.serializer(), backend.text(backend.request("/v1/exercises"))).sprites

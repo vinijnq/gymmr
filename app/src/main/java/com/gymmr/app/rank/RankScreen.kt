@@ -194,7 +194,7 @@ private fun MuscleRow(one: MuscleRank, onClick: () -> Unit) {
         Emblem(standing.division, 44.dp)
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                Text(one.muscle.label, Modifier.weight(1f), Type.Strong)
+                FitText(one.muscle.label, Type.Strong, Modifier.weight(1f))
                 Text(standing.label, style = Type.Strong.copy(color = standing.division.light, textAlign = TextAlign.End))
             }
             Spacer(Modifier.height(7.dp))
@@ -248,7 +248,7 @@ private fun HowItWorks() {
             Text("Como conta", Modifier.semantics { heading() }, Type.Strong)
             Text("Cada músculo vale a melhor série dele, comparada com o seu peso. Só conta o que foi feito em dois treinos diferentes.", style = Type.Small)
             Text("Sua divisão é a média dos seus oito melhores músculos. Ela não cai quando você descansa, e exercício que doeu não conta.", style = Type.Small)
-            Text("Do Lendário pra cima a régua é de quem compete: 809.986 participações em campeonatos de força (van den Hoek e outros, 2024).", style = Type.Small)
+            Text("Do Mestre pra cima a régua é de quem compete: chegar lá é entrar no nível de um campeonato de força. Os números vêm de 809.986 participações (van den Hoek e outros, 2024). Nos exercícios que não são de campeonato, a conta é nossa.", style = Type.Small)
         }
     }
 }

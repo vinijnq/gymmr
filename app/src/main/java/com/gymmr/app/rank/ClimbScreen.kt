@@ -35,13 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.gymmr.app.home.formatted
 import com.gymmr.app.ui.CardShape
 import com.gymmr.app.ui.Colors
+import com.gymmr.app.ui.Divider
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.LocalGround
 import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.column
-import com.gymmr.app.ui.veil
 import kotlin.math.roundToInt
 
 private val Night = Color(0xFF0D0A18)
@@ -61,8 +61,8 @@ fun ClimbScreen(rank: Rank, onBack: () -> Unit) {
             if (view != null) {
                 val side = view.side
                 val whole = with(density) { (view.mountain.h * side).toDp() }
-                LaunchedEffect(view) { scroll.scrollTo((view.mountain.rowOf(at) * side - room * 0.55f).roundToInt().coerceAtLeast(0)) }
-                Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                LaunchedEffect(view) { scroll.scrollTo((view.mountain.rowOf(at) * side - room * 0.5f).roundToInt().coerceAtLeast(0)) }
+                Box(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = statusBar + 58.dp)) {
                     Canvas(Modifier.fillMaxWidth().height(whole)) {
                         drawImage(view.picture, dstOffset = IntOffset.Zero, dstSize = IntSize(view.mountain.w * side, view.mountain.h * side), filterQuality = FilterQuality.None)
                     }
@@ -83,7 +83,19 @@ fun ClimbScreen(rank: Rank, onBack: () -> Unit) {
                     }
                 }
             }
-            Box(Modifier.align(Alignment.TopCenter).column().padding(top = statusBar + 8.dp)) { IconButton(Icons.Back, "Voltar", onBack, color = veil()) }
+            // The plaques go by under this.
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().background(Night).padding(top = statusBar + 8.dp, bottom = 10.dp), Arrangement.Center) {
+                    Row(Modifier.column(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        IconButton(Icons.Back, "Voltar", onBack)
+                        Column {
+                            Text("A montanha", Modifier.semantics { heading() }, Type.Strong)
+                            Text("O que cada divisão pede pro seu peso", style = Type.Small)
+                        }
+                    }
+                }
+                Divider()
+            }
         }
     }
 }
@@ -100,8 +112,11 @@ private fun Plaque(division: Division, mark: Mark?, here: Boolean, modifier: Mod
             Text(if (here) "${division.label}, você está aqui" else division.label, Modifier.semantics { heading() }, Type.Strong.copy(color = division.light))
             if (mark != null) {
                 Text("Supino 8 × ${mark.bench.formatted()} kg", style = Type.Small)
-                Text("Agachamento 8 × ${mark.squat.formatted()} kg", style = Type.Small)
-                Text("Terra 8 × ${mark.deadlift.formatted()} kg", style = Type.Small)
+                // With big letters there is only room for one of them before the next plaque.
+                if (LocalDensity.current.fontScale < 1.25f) {
+                    Text("Agachamento 8 × ${mark.squat.formatted()} kg", style = Type.Small)
+                    Text("Terra 8 × ${mark.deadlift.formatted()} kg", style = Type.Small)
+                }
             } else if (division == Division.Bronze) Text("Todo mundo começa aqui", style = Type.Small)
         }
     }
