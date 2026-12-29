@@ -138,6 +138,8 @@ export function panel(config: Config, sessions: Sessions, store: Store, access: 
     const { person } = c.var.who;
     accounts.revoke(person, now());
     dietitian.forget(person);
+    // What they posted is out of sight with it, until they turn it on again.
+    store.social.profiles.show(person, false);
     stop(person);
     return c.json({ ok: true });
   });

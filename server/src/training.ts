@@ -47,6 +47,7 @@ export function training(store: Store, coach: Coach, plans: Quota, others: { cha
     // A newer app may know exercises that this server does not. The rest of the workout still counts.
     const logs = sent.data.logs.map((log) => ({ ...log, entries: log.entries.filter((entry) => exercise(entry.id)) }));
     coach.record(c.var.person, logs);
+    store.social.corrected(c.var.person, logs, () => store.logs(c.var.person));
     return c.json({ ok: true });
   });
 
