@@ -1,8 +1,11 @@
 package com.gymmr.app.ui
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -412,6 +415,13 @@ internal fun mix(a: Int, b: Int, t: Float): Int {
         return (from + (((b shr shift) and 0xFF) - from) * t).toInt() shl shift
     }
     return (0xFF shl 24) or channel(16) or channel(8) or channel(0)
+}
+
+/** One that never moves, for a picture that is drawn many times over. */
+fun paintScene(scene: Scene, w: Int, h: Int, actor: Actor, sun: Float = 0.6f): ImageBitmap {
+    val pixels = IntArray(w * h)
+    PixelPainter(scene, w, h, actor, ceiling = 0).paint(pixels, 0, sun)
+    return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /**

@@ -48,7 +48,8 @@
             android:exported="false"
             android:foregroundServiceType="health" />
 
-        <!-- Where the camera leaves the photo of a meal, which is erased as soon as it is read. -->
+        <!-- Where the camera leaves the photo of a meal, which is erased as soon as it is read, and where a workout made
+             into a picture waits for the app that the person sends it to. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photos"

@@ -265,6 +265,13 @@ class Trainer(
         scope.launch { sync() }
     }
 
+    /** Puts a workout that is over right. The history, the records and the progress go by it at once, the server when it can. */
+    fun correct(log: Log) {
+        if (store.book.logs.none { it.id == log.id && it != log }) return
+        store.book = store.book.with(log)
+        scope.launch { sync() }
+    }
+
     fun erase() {
         work?.cancel()
         making = null

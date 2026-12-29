@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -169,25 +170,26 @@ fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier, parts: Int
 /** Steps going up, and the sun they go up to. */
 @Composable
 private fun Logo(size: Dp = 28.dp) {
-    Canvas(Modifier.size(size)) {
-        val side = this.size.width
-        val round = side * 0.05f
-        // Drawn slightly small and then outlined with round joins, which is what softens the corners.
-        val steps = Path().apply {
-            moveTo(round, side - round)
-            lineTo(round, side * 0.70f)
-            lineTo(side * 0.37f, side * 0.70f)
-            lineTo(side * 0.37f, side * 0.40f)
-            lineTo(side * 0.69f, side * 0.40f)
-            lineTo(side * 0.69f, side * 0.10f)
-            lineTo(side - round, side * 0.10f)
-            lineTo(side - round, side - round)
-            close()
-        }
-        drawPath(steps, Colors.White)
-        drawPath(steps, Colors.White, style = Stroke(round * 2, join = StrokeJoin.Round))
-        drawCircle(Scene.Sunset.accent, side * 0.155f, Offset(side * 0.22f, side * 0.22f))
+    Canvas(Modifier.size(size)) { logo(this.size.width) }
+}
+
+internal fun DrawScope.logo(side: Float) {
+    val round = side * 0.05f
+    // Drawn slightly small and then outlined with round joins, which is what softens the corners.
+    val steps = Path().apply {
+        moveTo(round, side - round)
+        lineTo(round, side * 0.70f)
+        lineTo(side * 0.37f, side * 0.70f)
+        lineTo(side * 0.37f, side * 0.40f)
+        lineTo(side * 0.69f, side * 0.40f)
+        lineTo(side * 0.69f, side * 0.10f)
+        lineTo(side - round, side * 0.10f)
+        lineTo(side - round, side - round)
+        close()
     }
+    drawPath(steps, Colors.White)
+    drawPath(steps, Colors.White, style = Stroke(round * 2, join = StrokeJoin.Round))
+    drawCircle(Scene.Sunset.accent, side * 0.155f, Offset(side * 0.22f, side * 0.22f))
 }
 
 @Composable

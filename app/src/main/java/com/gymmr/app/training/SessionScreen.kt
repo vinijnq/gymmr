@@ -326,7 +326,7 @@ private fun Naming(exercise: Exercise, block: Block, resting: Boolean, cue: Bool
 }
 
 private val Figures = Type.Display.copy(fontSize = 42.sp, lineHeight = 46.sp, textAlign = TextAlign.Center)
-private val PanelHeight
+internal val PanelHeight
     @Composable get() = LocalDensity.current.fontScale.coerceAtLeast(1f).let { maxOf(90.dp + 68.dp * it, 60.dp + 88.dp * it) }
 
 @Composable
@@ -451,9 +451,9 @@ private fun Planned(plan: String, accent: Color, onBack: () -> Unit, modifier: M
  * @param plan what it was going to be, or null if that is what it is.
  */
 @Composable
-private fun Dial(
+internal fun Dial(
     value: String, unit: String, what: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier,
-    accent: Color, plan: String?, onPlan: () -> Unit,
+    accent: Color, plan: String? = null, onPlan: () -> Unit = {},
 ) {
     Column(modifier.fillMaxHeight().clip(CardShape).background(Colors.Card).border(1.dp, Colors.Border, CardShape)) {
         Column(Modifier.fillMaxWidth().weight(1f).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -471,13 +471,14 @@ private fun Dial(
 }
 
 @Composable
-private fun Hold(icon: ImageVector, label: String, onTick: () -> Unit, modifier: Modifier) {
+internal fun Hold(icon: ImageVector, label: String, onTick: () -> Unit, modifier: Modifier) {
     val tick by rememberUpdatedState(onTick)
     val haptics = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
     Box(
         modifier.fillMaxHeight().background(if (down) Colors.Border else Color.Transparent)
-            .semantics { contentDescription = label; role = Role.Button; onClick { tick(); true } }
+            // A button of its own even inside a sheet, which would otherwise swallow it for screen readers and tests.
+            .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button; onClick { tick(); true } }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()

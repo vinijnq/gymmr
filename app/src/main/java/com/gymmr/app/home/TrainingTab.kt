@@ -44,6 +44,7 @@ import com.gymmr.app.notify.ReminderCard
 import com.gymmr.app.training.Catalog
 import com.gymmr.app.training.Credit
 import com.gymmr.app.training.Evolution
+import com.gymmr.app.training.HistoryCard
 import com.gymmr.app.training.Item
 import com.gymmr.app.training.Month
 import com.gymmr.app.training.ProgressCard
@@ -71,7 +72,7 @@ import kotlin.math.roundToInt
 
 /** The whole month, a week at a time and one card per day. Tap a day to see its exercises. */
 @Composable
-fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}) {
+fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}, onHistory: () -> Unit = {}) {
     val month = today.month
     var number by rememberSaveable(month.id, today.week.number) { mutableIntStateOf(today.week.number) }
     val week = month.calendar.find { it.number == number } ?: today.week
@@ -103,6 +104,7 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
                 }
             }
             WeekWords(week)
+            HistoryCard(today.book, today.day, onHistory)
             ProgressCard(today.book, catalog, onProgress)
             if (week.number == 0 && thisWeek) {
                 Text(month.adaptationWords(), style = Type.Muted)

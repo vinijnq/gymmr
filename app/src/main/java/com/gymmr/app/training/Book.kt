@@ -36,14 +36,24 @@ data class Book(
     fun best(exercise: String): Double? = logs.filter { log -> log.entries.any { it.id == exercise && it.sets.isNotEmpty() } }.takeLast(3)
         .flatMap { it.entries }.filter { it.id == exercise }.flatMap { it.sets }.maxOfOrNull { it.kg }
 
-    fun with(log: Log) = copy(logs = (logs.filter { it.id != log.id } + log).sortedBy { it.day }, unsent = unsent.filter { it.id != log.id } + log)
-
-    /** Takes what the server has. What it has not got yet stays. */
-    fun with(kept: Kept) = copy(
-        months = kept.months,
-        logs = (kept.logs.filter { log -> unsent.none { it.id == log.id } } + unsent).sortedBy { it.day },
-        muscles = kept.muscles,
+    /** One that was here already keeps its place, or putting an old one right would make it the last one done that day. */
+    fun with(log: Log) = copy(
+        logs = (if (logs.any { it.id == log.id }) logs.map { if (it.id == log.id) log else it } else logs + log).sortedBy { it.day },
+        unsent = unsent.filter { it.id != log.id } + log,
     )
+
+    /** Takes what the server has. What it has not got yet stays, and so does what is too old for it to send back. */
+    fun with(kept: Kept): Book {
+        val waiting = unsent.associateBy { it.id }
+        val there = kept.logs.map { it.id }.toSet()
+        val oldest = kept.logs.minOfOrNull { it.day }
+        val older = logs.filter { oldest != null && it.day < oldest && it.id !in there && it.id !in waiting }
+        return copy(
+            months = kept.months,
+            logs = (older + kept.logs.map { waiting[it.id] ?: it } + unsent.filter { it.id !in there }).sortedBy { it.day },
+            muscles = kept.muscles,
+        )
+    }
 }
 
 /** The workout going on. Null is not something that can be stored by itself. */
