@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -40,8 +41,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.gymmr.app.social.FeedScene
 import com.gymmr.app.ui.Colors
 import com.gymmr.app.ui.Divider
+import com.gymmr.app.ui.FitText
 import com.gymmr.app.ui.IconButton
 import com.gymmr.app.ui.Icons
 import com.gymmr.app.ui.LocalGround
@@ -51,23 +54,26 @@ import com.gymmr.app.ui.Text
 import com.gymmr.app.ui.Type
 import com.gymmr.app.ui.pressable
 
-enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Dieta") }
+enum class Tab(val label: String) { Today("Hoje"), Training("Treino"), Food("Dieta"), Feed("Feed") }
 
 /**
  * @param scene what Today and Training are painted with.
  * @param food what the diet shows.
+ * @param feed what other people did, which says what landscape it is in. Without a server there is none.
  * @param training what the other two show, which depends on whether there is a plan yet. It gets a way to the diet.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     scene: Scene, food: @Composable (bubble: @Composable () -> Unit) -> Unit, onCoach: (() -> Unit)? = null,
+    feed: (@Composable (onScene: (Scene) -> Unit) -> Unit)? = null,
     training: @Composable (tab: Tab, onFood: () -> Unit) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    var seen by remember { mutableStateOf(FeedScene) }
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
-    val ground by animateColorAsState(Color((if (tab == Tab.Food) Scene.Valley else scene).front), tween(400), label = "ground")
+    val ground by animateColorAsState(Color((if (tab == Tab.Food) Scene.Valley else if (tab == Tab.Feed) seen else scene).front), tween(400), label = "ground")
     CompositionLocalProvider(LocalGround provides ground) {
         Column(Modifier.fillMaxSize().background(ground)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -75,24 +81,24 @@ fun HomeScreen(
                     if (onCoach != null && !WindowInsets.isImeVisible) CoachBubble(if (tab == Tab.Food) Scene.Valley else scene, onCoach)
                 }
                 rememberSaveableStateHolder().SaveableStateProvider(tab) {
-                    if (tab == Tab.Food) food(bubble) else {
+                    if (tab == Tab.Food) food(bubble) else if (tab == Tab.Feed && feed != null) feed { seen = it } else {
                         training(tab) { tab = Tab.Food }
                         bubble()
                     }
                 }
             }
             // Whoever is typing needs the room more.
-            if (!WindowInsets.isImeVisible) TabBar(tab, onSelect = { tab = it })
+            if (!WindowInsets.isImeVisible) TabBar(tab, Tab.entries.filter { it != Tab.Feed || feed != null }, onSelect = { tab = it })
         }
     }
 }
 
 @Composable
-private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun TabBar(selected: Tab, tabs: List<Tab>, onSelect: (Tab) -> Unit) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Divider()
         Row(Modifier.widthIn(max = Space.MaxWidth).fillMaxWidth().padding(horizontal = Space.Margin, vertical = 8.dp).selectableGroup()) {
-            Tab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 val on = tab == selected
                 Box(
                     Modifier
@@ -103,7 +109,7 @@ private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit) {
                         .defaultMinSize(minHeight = 48.dp).padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(tab.label, style = Type.Strong.copy(color = if (on) Colors.White else Colors.Gray))
+                    FitText(tab.label, Type.Strong.copy(color = if (on) Colors.White else Colors.Gray))
                 }
             }
         }

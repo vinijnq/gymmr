@@ -114,7 +114,7 @@ fun Workout.scene(catalog: Catalog): Scene = sceneOf(items.map { it.id to it.set
 fun Log.scene(catalog: Catalog): Scene = sceneOf(entries.map { it.id to it.sets.size }, catalog)
 
 /** @param work every exercise with how many sets of it there are. */
-private fun sceneOf(work: List<Pair<String, Int>>, catalog: Catalog): Scene {
+internal fun sceneOf(work: List<Pair<String, Int>>, catalog: Catalog): Scene {
     val sets = work.flatMap { (id, count) -> catalog[id]?.takeUnless { it.cardio }?.main.orEmpty().map { it to count } }
     val push = sets.sumOf { (muscle, count) -> if (muscle in Pushing) count else 0 }
     val pull = sets.sumOf { (muscle, count) -> if (muscle in Pulling) count else 0 }

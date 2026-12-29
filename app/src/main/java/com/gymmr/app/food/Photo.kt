@@ -32,9 +32,10 @@ class Photos(val take: () -> Unit, val choose: () -> Unit)
 /**
  * @param onPhoto gets a JPEG in base64, made small and without where and when it was taken.
  * @param onFail when what came back is not a picture that can be read.
+ * @param longest how many pixels its longer side may have.
  */
 @Composable
-fun rememberPhotos(onPhoto: (String) -> Unit, onFail: () -> Unit): Photos {
+fun rememberPhotos(onPhoto: (String) -> Unit, longest: Int = LONGEST, onFail: () -> Unit): Photos {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val got by rememberUpdatedState(onPhoto)
@@ -43,7 +44,7 @@ fun rememberPhotos(onPhoto: (String) -> Unit, onFail: () -> Unit): Photos {
         scope.launch {
             val photo = withContext(Dispatchers.IO) {
                 try {
-                    shrink(context, uri)
+                    shrink(context, uri, longest)
                 } catch (e: IOException) {
                     Log.w("Photos", "Could not read the photo", e)
                     null
@@ -75,15 +76,15 @@ fun rememberPhotos(onPhoto: (String) -> Unit, onFail: () -> Unit): Photos {
 
 /** Drawn again as a small JPEG, which also leaves behind everything a camera writes into the file. */
 @Throws(IOException::class)
-internal fun shrink(context: Context, uri: Uri): String {
+internal fun shrink(context: Context, uri: Uri, longest: Int = LONGEST): String {
     val picture = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val scale = LONGEST.toFloat() / maxOf(info.size.width, info.size.height)
+            val scale = longest.toFloat() / maxOf(info.size.width, info.size.height)
             if (scale < 1) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
         }
     } else {
-        decodeOld(context, uri)
+        decodeOld(context, uri, longest)
     }
     val bytes = ByteArrayOutputStream()
     picture.compress(Bitmap.CompressFormat.JPEG, 80, bytes)
@@ -91,12 +92,12 @@ internal fun shrink(context: Context, uri: Uri): String {
 }
 
 /** Before Android 9. A photo may come lying on its side, which does not keep the AI from seeing what is in it. */
-private fun decodeOld(context: Context, uri: Uri): Bitmap {
+private fun decodeOld(context: Context, uri: Uri, longest: Int): Bitmap {
     fun <T> open(read: (InputStream) -> T): T = (context.contentResolver.openInputStream(uri) ?: throw IOException("Nothing to read")).use(read)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open { BitmapFactory.decodeStream(it, null, bounds) }
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= LONGEST) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longest) sample *= 2
     return open { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: throw IOException("Not a picture")
 }
 
