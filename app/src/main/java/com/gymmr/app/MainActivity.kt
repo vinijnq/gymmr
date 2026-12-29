@@ -71,7 +71,9 @@ import com.gymmr.app.onboarding.VoiceStep
 import com.gymmr.app.training.Catalog
 import com.gymmr.app.training.Changer
 import com.gymmr.app.training.Connection
+import com.gymmr.app.training.Doing
 import com.gymmr.app.training.Going
+import com.gymmr.app.training.HistoryScreen
 import com.gymmr.app.training.LocalSprites
 import com.gymmr.app.training.MakeScreen
 import com.gymmr.app.training.ProgressScreen
@@ -200,7 +202,7 @@ private fun erase(context: Context, kitchen: Kitchen, trainer: Trainer, ai: Ai) 
     ai.voice?.forget()
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Workout, Voice, Weight, Health, Build, Review, Progress }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Workout, Voice, Weight, Health, Build, Review, Progress, History }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
@@ -213,6 +215,9 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
     val day = rememberDay()
     val today = Today.of(store.book, day)
     var weighing by rememberSaveable { mutableStateOf(false) }
+    // The workout to open in the history, and what for.
+    var shown by rememberSaveable { mutableStateOf<String?>(null) }
+    var doing by rememberSaveable { mutableStateOf(Doing.See) }
     // Where the health questions go on to once they are answered.
     var after by rememberSaveable { mutableStateOf(Page.Home) }
     // Nobody who turned the numbers off is asked for one.
@@ -268,11 +273,12 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
                     tab == Tab.Today -> TodayTab(
                         today, store.going.session, catalog, account,
                         onTrain = { train(it, today.week) }, onMake = actions.onMake, onSignOut = onSignOut, onErase = actions.onErase, onVoice = actions.onVoice,
+                        onLog = { log, what -> shown = log.id; doing = what; page = Page.History },
                     ) {
                         TrainingInvitation(store.profile, today.book, day)
                         rest(onFood)
                     }
-                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress })
+                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress }, onHistory = { shown = null; page = Page.History })
                 }
             }
         }
@@ -285,6 +291,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home, onWeight = { page = Page.Weight }.takeIf { store.pantry.weights.isNotEmpty() })
         }
         Page.Progress -> ProgressScreen(store.book, catalog, day, home)
+        Page.History -> HistoryScreen(store.book, catalog, day, trainer::correct, home, shown, doing)
         Page.Weight -> WeightScreen(store, kitchen, day, home)
         Page.Health -> HealthScreen(store, onBack = home) { page = if (store.off == null) after else Page.Home }
         Page.Build, Page.Review -> DietScreen(store, kitchen, ai.voice, page == Page.Build, day, home)

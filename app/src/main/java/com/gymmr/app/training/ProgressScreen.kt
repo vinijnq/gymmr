@@ -184,7 +184,7 @@ private fun Closer(one: Progress, today: LocalDate) {
     if (one.marks.size > shown) TextButton("Ver mais", { shown += ROWS * 4 })
 }
 
-private fun YearMonth.named(today: LocalDate) =
+internal fun YearMonth.named(today: LocalDate) =
     month.getDisplayName(TextStyle.FULL_STANDALONE, Portuguese).replaceFirstChar(Char::uppercase) + if (year == today.year) "" else " de $year"
 
 /** A dot for every workout, from the first one until today. Any of them can be read by touching it. */

@@ -44,6 +44,9 @@ object Icons {
     val Bowl = lines("M3 11 H21 Q20 18 14 19 H10 Q4 18 3 11 Z M9 20 H15 M8 8 Q7 7 8 5 M12 7 Q11 5 12 3 M16 8 Q15 7 16 5")
     val List = lines("M9 6 H20 M9 12 H20 M9 18 H20 M4.5 6 V6.1 M4.5 12 V12.1 M4.5 18 V18.1")
 
+    val Edit = lines("M4 20 L5 15.5 L16 4.5 L19.5 8 L8.5 19 Z M13.5 7 L17 10.5")
+    val Share = lines("M12 15 V3.5 M7.5 8 L12 3.5 L16.5 8 M5 12.5 V20 H19 V12.5")
+
     private fun lines(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

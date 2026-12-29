@@ -45,6 +45,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.gymmr.app.auth.Account
 import com.gymmr.app.training.Catalog
+import com.gymmr.app.training.Doing
 import com.gymmr.app.training.Exercise
 import com.gymmr.app.training.Load
 import com.gymmr.app.training.Log
@@ -94,6 +95,7 @@ fun TodayTab(
     onSignOut: () -> Unit,
     onErase: () -> Unit,
     onVoice: (() -> Unit)? = null,
+    onLog: (Log, Doing) -> Unit = { _, _ -> },
     more: @Composable () -> Unit = {},
 ) {
     val workout = going?.let { session -> today.week.workouts.find { it.id == session.workout } } ?: today.workout
@@ -128,7 +130,7 @@ fun TodayTab(
                     Text(today.month.adaptationWords(), style = Type.Muted)
                     if (workout != null) Spacer(Modifier.height(24.dp))
                 }
-                if (workout != null) TodayBlock(today, workout, log, going, catalog, scene.accent, onTrain, onMake)
+                if (workout != null) TodayBlock(today, workout, log, going, catalog, scene.accent, onTrain, onMake, onLog)
             }
             Column(
                 Modifier.align(Alignment.CenterHorizontally).column().padding(vertical = 32.dp),
@@ -158,7 +160,7 @@ private fun Today.say(workout: Workout): String {
 
 /** Everything needed before leaving for the gym: what, when, why, and how much to load. */
 @Composable
-private fun TodayBlock(today: Today, workout: Workout, log: Log?, going: Session?, catalog: Catalog, accent: Color, onTrain: (Workout) -> Unit, onMake: () -> Unit) {
+private fun TodayBlock(today: Today, workout: Workout, log: Log?, going: Session?, catalog: Catalog, accent: Color, onTrain: (Workout) -> Unit, onMake: () -> Unit, onLog: (Log, Doing) -> Unit) {
     Text(going?.title ?: workout.title, Modifier.semantics { heading() }, Type.Display)
     Spacer(Modifier.height(4.dp))
     Text(
@@ -186,6 +188,11 @@ private fun TodayBlock(today: Today, workout: Workout, log: Log?, going: Session
     }
     if (log == null) {
         Button(if (today.isToday(workout.day) || today.missed(workout)) "Começar treino" else "Fazer hoje mesmo", { onTrain(workout) }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Space.Section))
+    } else {
+        Button("Compartilhar nos stories", { onLog(log, Doing.Share) }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Button("Ver ou editar o treino", { onLog(log, Doing.See) }, Modifier.fillMaxWidth(), outlined = true)
         Spacer(Modifier.height(Space.Section))
     }
     CoachBlock(today, workout, log, catalog, accent)
