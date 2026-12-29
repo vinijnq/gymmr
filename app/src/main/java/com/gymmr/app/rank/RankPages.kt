@@ -53,7 +53,7 @@ fun RankPages(store: AthleteStore, trainer: Trainer, catalog: Catalog, onProfile
         )
         Place.Climb -> ClimbScreen(rank, back)
         Place.Board -> BoardScreen(
-            board?.people, among, gym = board?.gym == true, shown = rank.shown, ranked = rank.overall != null, profile = profile, trouble = trouble,
+            board?.people, among, gym = board?.gym == true, shown = rank.shown, ranked = rank.overall != null, profile = profile, trouble = trouble, ready = onProfile != null,
             onAmong = { among = it; board = board?.copy(people = emptyList()) },
             onShow = { shown -> if (!profile) onProfile?.invoke() else scope.launch { if (trainer.showOnBoard(shown)) turn++ else trouble = true } },
             onBack = { among = Among.Everyone; back() },

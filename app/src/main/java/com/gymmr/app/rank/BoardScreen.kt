@@ -58,12 +58,13 @@ private val Sky = Color(0xFF110D22)
  *
  * @param people in order, or null while they are on the way.
  * @param gym whether they show a gym, which is the one to look at.
+ * @param ready whether this app has where to make the profile.
  * @param profile whether others can see their profile. Without it there is nothing to see here either, as in the feed.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardScreen(
-    people: List<Climber>?, among: Among, gym: Boolean, shown: Boolean, ranked: Boolean, profile: Boolean, trouble: Boolean = false,
+    people: List<Climber>?, among: Among, gym: Boolean, shown: Boolean, ranked: Boolean, profile: Boolean, trouble: Boolean = false, ready: Boolean = true,
     onAmong: (Among) -> Unit, onShow: (Boolean) -> Unit, onBack: () -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -84,7 +85,7 @@ fun BoardScreen(
                         if (profile) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                             Among.entries.filter { gym || it != Among.Gym }.forEach { Chip(it.label, { onAmong(it) }, selected = it == among) }
                         }
-                        if (!shown) Invitation(ranked, profile) { onShow(true) }
+                        if (!shown) Invitation(ranked, profile, ready) { onShow(true) }
                         if (trouble) Text("Não consegui buscar o placar. Verifique a internet e tente de novo.", Modifier.padding(top = 20.dp), Type.Muted)
                         else if (people?.isEmpty() == true) Text(
                             when (among) {
@@ -116,7 +117,7 @@ fun BoardScreen(
 
 /** Nobody is on the board without having asked for it, knowing what others see. */
 @Composable
-private fun Invitation(ranked: Boolean, profile: Boolean, onShow: () -> Unit) {
+private fun Invitation(ranked: Boolean, profile: Boolean, ready: Boolean, onShow: () -> Unit) {
     Spacer(Modifier.height(20.dp))
     Card {
         Column(Modifier.padding(18.dp)) {
@@ -124,7 +125,8 @@ private fun Invitation(ranked: Boolean, profile: Boolean, onShow: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text("Se entrar, os outros veem seu nome, sua foto e sua divisão. Peso, cargas, a divisão de cada músculo e o que dói ficam só com você.", style = Type.Small)
             Spacer(Modifier.height(14.dp))
-            Button(if (!profile) "Criar perfil e entrar" else if (ranked) "Aparecer no placar" else "Aparecer quando tiver divisão", onShow, Modifier.fillMaxWidth())
+            if (!profile && !ready) Text("O placar usa o perfil do feed, que chega numa próxima versão do app. Sua divisão já funciona sem ele.", style = Type.Small.copy(color = Colors.White))
+            else Button(if (!profile) "Criar perfil e entrar" else if (ranked) "Aparecer no placar" else "Aparecer quando tiver divisão", onShow, Modifier.fillMaxWidth())
         }
     }
 }
