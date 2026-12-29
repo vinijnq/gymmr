@@ -113,13 +113,13 @@ class RankScreensTest {
 
     @Test
     fun theBoardFromOutside() {
-        show { BoardScreen(null, Among.Everyone, gym = false, shown = false, ranked = true, profile = false, onAmong = {}, onShow = {}, onBack = {}) }
+        show { BoardScreen(null, Among.Everyone, gym = false, shown = false, ranked = true, seen = Seen.Missing, onAmong = {}, onShow = {}, onPerson = {}, onBack = {}) }
         snap("rank-board-invite")
     }
 
     @Test
     fun theBoard() {
-        show { BoardScreen(SampleRank.Board, Among.Everyone, gym = true, shown = true, ranked = true, profile = true, onAmong = {}, onShow = {}, onBack = {}) }
+        show { BoardScreen(SampleRank.Board, Among.Everyone, gym = true, shown = true, ranked = true, seen = Seen.On, onAmong = {}, onShow = {}, onPerson = {}, onBack = {}) }
         snap("rank-board")
     }
 }
@@ -175,8 +175,8 @@ object SampleRank {
     )
 
     val Board = listOf(
-        Climber(1, "Rafa Moura", Division.Legend, 3), Climber(2, "Bia Lopes", Division.Diamond, 1), Climber(3, "Caio", Division.Diamond, 3),
-        Climber(4, "Vinícius", Division.Platinum, 2, me = true), Climber(5, "Duda Reis", Division.Platinum, 3),
-        Climber(6, "Léo", Division.Gold, 1), Climber(7, "Nanda", Division.Gold, 2), Climber(8, "Téo", Division.Silver, 2), Climber(9, "Igor", Division.Bronze, 1),
+        Climber(1, "id1", "Rafa Moura", "rafa.moura", Division.Legend, 3), Climber(2, "id2", "Bia Lopes", "bia.lopes", Division.Diamond, 1), Climber(3, "id3", "Caio", "caio", Division.Diamond, 3),
+        Climber(4, "id4", "Vinícius", "vinicius", Division.Platinum, 2, me = true), Climber(5, "id5", "Duda Reis", "duda.reis", Division.Platinum, 3),
+        Climber(6, "id6", "Léo", "leo", Division.Gold, 1), Climber(7, "id7", "Nanda", "nanda", Division.Gold, 2), Climber(8, "id8", "Téo", "teo", Division.Silver, 2), Climber(9, "id9", "Igor", "igor", Division.Bronze, 1),
     )
 }

@@ -46,6 +46,9 @@ object Icons {
 
     val Edit = lines("M4 20 L5 15.5 L16 4.5 L19.5 8 L8.5 19 Z M13.5 7 L17 10.5")
     val Up = lines("M3 19 L9.5 8 L13 13.5 L15.5 10 L21 19 Z M9.5 8 V3.5 L13.5 5 L9.5 6.5")
+    val Bell = lines("M6 16.5 V11 A6 6 0 0 1 18 11 V16.5 L19.5 18.5 H4.5 Z M10 21 H14")
+    val More = lines("M5.5 12 H5.6 M12 12 H12.1 M18.5 12 H18.6")
+    val Person = lines("M12 4 A4 4 0 0 1 12 12 A4 4 0 0 1 12 4 M4.5 20.5 C5.5 16.5 8.5 15 12 15 C15.5 15 18.5 16.5 19.5 20.5")
     val Share = lines("M12 15 V3.5 M7.5 8 L12 3.5 L16.5 8 M5 12.5 V20 H19 V12.5")
 
     private fun lines(path: String) = ImageVector.Builder(

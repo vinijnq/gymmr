@@ -70,6 +70,10 @@ import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.onboarding.VoiceStep
 import com.gymmr.app.rank.RankPages
 import com.gymmr.app.rank.RiseScreen
+import com.gymmr.app.social.FeedTab
+import com.gymmr.app.social.Place
+import com.gymmr.app.social.Social
+import com.gymmr.app.social.SocialScreens
 import com.gymmr.app.training.Catalog
 import com.gymmr.app.training.Changer
 import com.gymmr.app.training.Connection
@@ -90,6 +94,7 @@ import com.gymmr.app.training.WorkoutService
 import com.gymmr.app.training.scene
 import com.gymmr.app.ui.Scene
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -122,6 +127,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
         val trainer = remember(store, ai) { Trainer(store, ai.server, Sprites(File(context.noBackupFilesDir, "exercises"), ai.server), scope, ai.food) }
         val online = remember { Connection.watch(context) }
         val kitchen = remember(trainer) { Kitchen(store, ai.food, trainer.line, scope) }
+        val social = remember(trainer) { ai.social?.let { Social(it, scope) { trainer.sync() } } }
         val gate = session.gate
         // They start over when the gate opens, since all they had to tell or to ask was turned down until then.
         LaunchedEffect(trainer, gate) { trainer.run(online) }
@@ -150,7 +156,7 @@ fun GymmrApp(session: SessionStore, auth: GoogleAuth = remember { GoogleAuth() }
                 ChangedNotice(onAccept = { store.noticed = NOTICE }, onDecline = store::withoutAi)
             } else if (store.stage == Stage.Done) {
                 val connected by online.collectAsState(true)
-                SignedIn(store, trainer, kitchen, account, ai, connected, signOut)
+                SignedIn(store, trainer, kitchen, social, account, ai, connected, signOut)
             } else {
                 Onboarding(store, ai, account.name.substringBefore(' '))
             }
@@ -208,7 +214,7 @@ private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Worko
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
-private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
+private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, social: Social?, account: Account, ai: Ai, online: Boolean, onSignOut: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     val voice = ai.voice?.takeIf { it.speaks }
     AskForPush()
@@ -267,9 +273,14 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
         FoodCard(store, day, onFood)
     }
     val homeState = rememberSaveableStateHolder()
+    // Somebody or something of the feed is open, over whatever page it was opened from.
+    if (social != null && social.trail.isNotEmpty()) {
+        SocialScreens(social, store.book, catalog, account.name, rememberNow())
+        return
+    }
     when (page) {
         Page.Home -> homeState.SaveableStateProvider(Page.Home) {
-            HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food, it) }, onCoach = ai.door?.let { { page = Page.Coach } }) { tab, onFood ->
+            HomeScreen(scene, food = { FoodTab(store, kitchen, ai.voice, day, food, it) }, onCoach = ai.door?.let { { page = Page.Coach } }, feed = social?.let { { onScene -> FeedTab(it, catalog, rememberNow(), onScene) } }) { tab, onFood ->
                 when {
                     today == null -> ReadyTab(tab, store.profile, store.gym, account, actions) { rest(onFood) }
                     tab == Tab.Today -> TodayTab(
@@ -292,9 +303,9 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, ac
             BackHandler(onBack = home)
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home, onWeight = { page = Page.Weight }.takeIf { store.pantry.weights.isNotEmpty() })
         }
-        Page.Rank -> RankPages(store, trainer, catalog, onProfile = null, onBack = home)
+        Page.Rank -> homeState.SaveableStateProvider(Page.Rank) { RankPages(store, trainer, social, catalog, onBack = home) }
         Page.Progress -> ProgressScreen(store.book, catalog, day, home)
-        Page.History -> HistoryScreen(store.book, catalog, day, trainer::correct, home, shown, doing)
+        Page.History -> HistoryScreen(store.book, catalog, day, trainer::correct, home, shown, doing, onPost = social?.let { { log -> it.open(Place.Write(log.id)) } })
         Page.Weight -> WeightScreen(store, kitchen, day, home)
         Page.Health -> HealthScreen(store, onBack = home) { page = if (store.off == null) after else Page.Home }
         Page.Build, Page.Review -> DietScreen(store, kitchen, ai.voice, page == Page.Build, day, home)
@@ -348,6 +359,19 @@ private fun rememberDay(): LocalDate {
         onPauseOrDispose {}
     }
     return day
+}
+
+/** What time it is, for saying how long ago something was. */
+@Composable
+private fun rememberNow(): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = Instant.now()
+        }
+    }
+    return now
 }
 
 /** Push shows nothing without the permission, so a build that has push asks for it at home. */

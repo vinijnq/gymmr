@@ -331,6 +331,20 @@ Num celular novo, entrar com a mesma conta traz tudo de volta.
 
 O app funciona com um servidor mais antigo: o que já existe continua, e montar o treino avisa que o servidor ainda vai ser atualizado.
 
+### Feed
+
+A aba Feed mostra os treinos que as pessoas postaram (`social/` no app; `profile.ts`, `social.ts` e `feed.ts` no servidor, em `/v1/social`).
+
+- **Ninguém aparece sem ligar.** O perfil nasce quando a pessoa cria um e aceita as regras. Sem perfil não dá pra ver nem ser visto. "Esconder meu perfil" tira tudo de vista e guarda; "Apagar tudo do feed" apaga e deixa os treinos.
+- **Um post é um treino feito**, e só vai quando a pessoa manda. Quem monta é o servidor, a partir do treino guardado (`shown` em `social.ts`): título, dia, duração, cargas, repetições e recordes. Dor, peso do corpo, como a série foi e o que o treinador falou nunca entram. Se o título do treino tiver qualquer palavra que não seja de músculo ou treino, ele é trocado pelos músculos, porque pode falar de saúde. Corrigir o treino corrige o post.
+- **Quem vê:** `FEED_AUDIENCE=everyone` (padrão) mostra pra todo mundo que tem perfil, e `mutual` só pra duas pessoas que se seguem. Trocar não mexe em dado nenhum.
+- **O que não pode ser visto responde igual ao que não existe** (`gone`). O código da conta nunca sai do servidor: o app só conhece o `id` do perfil.
+- **Fotos** são refeitas pixel a pixel no celular e de novo no servidor, então não levam local nem data, ficam no mesmo SQLite e só abrem com login pra quem pode ver o post.
+- **Denúncia e bloqueio** valem pra post, comentário e perfil. Com 3 denúncias o post ou comentário some até o admin decidir, em Novidades > Denúncias, no app. O admin também apaga qualquer post pelo menu dele.
+- **As regras** ficam em `server/src/legal/comunidade.md` e abrem em `/comunidade`. Elas têm versão própria: mudar o texto pede um novo aceite só de quem está no feed, sem fechar o app de ninguém.
+
+Outra parte do servidor que mostre pessoas umas pras outras usa `profiles.cards(quemOlha, pessoas)`, que já tira quem não ligou, se escondeu, foi bloqueado ou tirado do feed.
+
 ### Animações
 
 Os desenhos são do [RepDB](https://repdb.co): **Exercise data by RepDB (repdb.co)**. Esse crédito, com o link, também aparece no app e no rodapé do site.

@@ -2,6 +2,7 @@ package com.gymmr.app.rank
 
 import androidx.compose.ui.graphics.Color
 import com.gymmr.app.athlete.Muscle
+import com.gymmr.app.social.Card
 import kotlinx.serialization.Serializable
 
 /**
@@ -85,8 +86,18 @@ data class Mark(val division: Division, val bench: Double, val squat: Double, va
 
 /** Somebody on the board. There is nothing about loads, muscles or weight in here on purpose. */
 @Serializable
-data class Climber(val place: Int, val name: String, val division: Division, val step: Int, val me: Boolean = false) {
+data class Climber(val place: Int, val id: String, val name: String, val handle: String, val division: Division, val step: Int, val me: Boolean = false, val photo: String? = null) {
     val label get() = Standing(division, step).label
+    val card get() = Card(id, name, handle, photo, me)
+}
+
+/** Whether others can see somebody's profile, which the board takes. @param enter the way in from here, or null if there is none. */
+enum class Seen(val enter: String?) {
+    On("Aparecer no placar"), Missing("Criar perfil e entrar"), Hidden("Mostrar meu perfil e entrar"),
+    /** Taken out of the feed for breaking its rules. */
+    Barred(null),
+    /** Nobody knows yet, or the server has no profiles. */
+    Unknown(null),
 }
 
 /** @param count how many there are, since only the first ones come. @param gym whether there is a gym to look at. */

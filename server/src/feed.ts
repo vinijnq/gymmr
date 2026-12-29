@@ -3,11 +3,11 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Who } from "./accounts";
 import { Id } from "./data";
-import { rules, rulesVersion } from "./legal";
+import { rulesVersion } from "./legal";
 import { redrawn } from "./preview";
 import { About, type Card, line, PublicId } from "./profile";
 import { Quota } from "./quota";
-import { CHEERS, REASONS, SCENES } from "./social";
+import { CHEERS, REASONS, SCENES, shown } from "./social";
 import type { Store } from "./store";
 
 type Env = { Variables: { person: string; who: Who } };
@@ -65,7 +65,7 @@ export function feed(store: Store, admin: (who: Who) => boolean, now: () => Date
     const own = profiles.of(person);
     return {
       audience: store.audience,
-      rules: { version: rulesVersion, text: rules },
+      rules: rulesVersion,
       gyms: gyms.memberships(who.email).filter(({ joined }) => joined).map(({ gym, name }) => ({ id: gym, name })),
       barred: profiles.barred(person),
       me: own && { ...profiles.profile(person, person)!, shown: own.shown !== 0, gymId: own.gym, agreed: own.rules === rulesVersion },
@@ -195,6 +195,13 @@ export function feed(store: Store, admin: (who: Who) => boolean, now: () => Date
   });
 
   // --- Posts ---
+
+  /** What a workout would say to the others, for whoever did it to see before anybody else does. */
+  app.get("/drafts/:workout", (c) => {
+    const log = store.log(c.var.person, c.req.param("workout"));
+    const workout = log && shown(log, store.logs(c.var.person));
+    return workout ? c.json({ workout }) : refused(c, log ? "empty" : "no_workout");
+  });
 
   /** A workout goes up only when its owner sends it, by its id: what it says comes from what is kept here. */
   app.post("/posts", async (c) => {

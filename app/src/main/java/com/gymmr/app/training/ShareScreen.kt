@@ -74,9 +74,10 @@ private val Scene.label get() = when (this) {
  *
  * @param own the scene of the workout, which it starts with.
  * @param name of the file, which some apps show.
+ * @param onPost takes the workout to our own feed instead.
  */
 @Composable
-fun ShareScreen(story: Story, own: Scene, name: String, onBack: () -> Unit) {
+fun ShareScreen(story: Story, own: Scene, name: String, onBack: () -> Unit, onPost: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val painter = remember(context) { StoryPainter(context.applicationContext) }
@@ -130,7 +131,10 @@ fun ShareScreen(story: Story, own: Scene, name: String, onBack: () -> Unit) {
                 }
                 if (failed) Text("Não consegui abrir o compartilhamento. Tente de novo.", Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, Type.Small)
                 Spacer(Modifier.height(14.dp))
-                Button("Compartilhar", { picture?.let(::send) }, Modifier.fillMaxWidth(), enabled = picture != null)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                    if (onPost != null) Button("Postar no feed", onPost, Modifier.weight(1f), outlined = true)
+                    Button(if (onPost != null) "Nos stories" else "Compartilhar", { picture?.let(::send) }, Modifier.weight(1f), enabled = picture != null)
+                }
             }
         }
     }

@@ -190,7 +190,7 @@ private fun TodayBlock(today: Today, workout: Workout, log: Log?, going: Session
         Button(if (today.isToday(workout.day) || today.missed(workout)) "Começar treino" else "Fazer hoje mesmo", { onTrain(workout) }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(Space.Section))
     } else {
-        Button("Compartilhar nos stories", { onLog(log, Doing.Share) }, Modifier.fillMaxWidth())
+        Button("Compartilhar", { onLog(log, Doing.Share) }, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         Button("Ver ou editar o treino", { onLog(log, Doing.See) }, Modifier.fillMaxWidth(), outlined = true)
         Spacer(Modifier.height(Space.Section))

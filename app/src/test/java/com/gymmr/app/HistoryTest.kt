@@ -58,7 +58,7 @@ class HistoryTest {
         Sample.drawStandIns(compose.activity)
         compose.setContent {
             CompositionLocalProvider(LocalSprites provides Sprites(File(compose.activity.noBackupFilesDir, "exercises"), null)) {
-                HistoryScreen(book, catalog, Sample.Day, { book = book.with(it) }, {}, start, doing)
+                HistoryScreen(book, catalog, Sample.Day, { book = book.with(it) }, {}, start, doing, onPost = {})
             }
         }
         compose.waitForIdle()

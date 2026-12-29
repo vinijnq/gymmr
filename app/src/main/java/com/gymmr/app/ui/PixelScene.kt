@@ -418,9 +418,9 @@ internal fun mix(a: Int, b: Int, t: Float): Int {
 }
 
 /** One that never moves, for a picture that is drawn many times over. */
-fun paintScene(scene: Scene, w: Int, h: Int, actor: Actor, sun: Float = 0.6f): ImageBitmap {
+fun paintScene(scene: Scene, w: Int, h: Int, actor: Actor, sun: Float = 0.6f, ceiling: Int = 0, pose: Float = 0f): ImageBitmap {
     val pixels = IntArray(w * h)
-    PixelPainter(scene, w, h, actor, ceiling = 0).paint(pixels, 0, sun)
+    PixelPainter(scene, w, h, actor, ceiling).paint(pixels, 0, sun, pose)
     return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 

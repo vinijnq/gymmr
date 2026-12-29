@@ -15,7 +15,7 @@ Estas regras completam os [Termos de Uso](/termos) e a [Política de Privacidade
 
 ## 2. Quem vê
 
-Só quem tem conta no gymmr e ligou o próprio perfil. O feed não abre fora do app. Dependendo de como o feed estiver configurado, seus posts aparecem para todas essas pessoas ou só para quem você segue e segue você de volta, e o app mostra qual dos dois está valendo. Quem administra a sua academia só vê os seus posts se também usar o feed como qualquer pessoa. Os donos do gymmr podem ver o que foi denunciado.
+Só quem tem conta no gymmr e ligou o próprio perfil. O feed não abre fora do app. Dependendo de como o feed estiver configurado, seus posts aparecem para todas essas pessoas ou só para quem você segue e segue você de volta, e o app mostra qual dos dois está valendo. Quem administra a sua academia só vê os seus posts se também usar o feed como qualquer pessoa. Quem opera o gymmr pode ver o que foi denunciado.
 
 ## 3. O que não pode
 
