@@ -16,6 +16,7 @@ import { Mouth } from "./live";
 import { panel } from "./panel";
 import { Push } from "./push";
 import { Quota } from "./quota";
+import { ranking, rerank } from "./rank";
 import { Sessions } from "./session";
 import { secondsOf, transcribe } from "./speech";
 import { Store } from "./store";
@@ -191,9 +192,11 @@ export function createApp(
 
   app.route("/v1/training", training(store, coach, new Quota(config.DAILY_PLANS), {
     changed: (person, athlete) => dietitian.learned(person, athlete),
+    recorded: (person) => rerank(store, person, now()),
     erase,
   }));
   app.route("/v1/food", food(store, dietitian, new Quota(config.DAILY_MEALS), new Quota(config.DAILY_DIETS)));
+  app.route("/v1/rank", ranking(store, now));
   app.route("/v1/social", feed(store, access.admin, now));
   app.route("/v1/exercises", sprites(config.SPRITES));
 

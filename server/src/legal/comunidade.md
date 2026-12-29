@@ -8,6 +8,7 @@ Estas regras completam os [Termos de Uso](/termos) e a [Política de Privacidade
 
 - **Seu perfil.** Nome, @ e, se você quiser, foto, texto curto e academia. O e-mail e o nome da conta Google nunca aparecem.
 - **Os treinos que você postar.** Um por um, só quando você toca em postar: nome do treino, dia, duração, exercícios, séries, repetições, cargas levantadas e recordes, mais a legenda e a foto que você escolher.
+- **Sua divisão no ranking.** Só se você entrar no placar, que é uma escolha separada: aparecem a divisão geral e a posição, sem cargas, pontos nem a divisão de cada músculo. Dá para sair do placar quando quiser.
 - **O que você faz no feed.** Reações, comentários e quem você segue.
 
 **Peso do corpo, comida, dieta, dores, remédios, respostas de saúde e conversas com o treinador nunca vão para o feed.** Os treinos que você já fez continuam só seus até você postar. O que você mesmo escreve ou mostra numa foto aparece como está, então pense antes de contar algo sobre a sua saúde.
