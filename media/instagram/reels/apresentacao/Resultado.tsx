@@ -1,0 +1,198 @@
+import { AbsoluteFill } from 'remotion'
+import { Brand, Device, Screen, Head, Touch, move, slide, color, abs, useSeconds } from './Palco'
+
+export function Meal() {
+  const t = useSeconds() - 0.25
+  const near = move(t, -0.16, 1.18)
+  const sheet = slide(t, 1.23, 1.91)
+  const settle = move(t, 1.6, 3.75)
+  return (
+    <>
+      <Device
+        w={634 + 226 * near + 35 * settle}
+        top={500 - 530 * near + 140 * settle}
+        yaw={12 - 21 * near + 13 * settle}
+        pitch={3 - 6 * near}
+        z={6 - 9 * near + 4 * settle}
+      >
+        <Screen name="food" />
+        <Touch x={120} y={2075} t={t - 0.93} />
+        {sheet > 0 && (
+          <>
+            <Screen name="food-meal" style={{ clipPath: 'inset(0 0 1710px 0)', opacity: sheet }} />
+            <Screen
+              name="food-meal"
+              style={{
+                clipPath: 'inset(626px 0 0 0)',
+                translate: '0 ' + (1 - sheet) * 1712 + 'px',
+              }}
+            />
+          </>
+        )}
+      </Device>
+      <AbsoluteFill
+        style={{
+          background: 'linear-gradient(#071f27 3%,#0e3031f7 20%,transparent 32%)',
+          opacity: near,
+        }}
+      />
+      <Head
+        t={t + 0.18}
+        a="Registre a refeição"
+        b="com uma foto."
+        size={94}
+        accent={color.valley}
+      />
+    </>
+  )
+}
+export function Progress() {
+  const t = useSeconds() - 0.25
+  const p = move(t, 0.47, 2.18)
+  const drift = move(t, 1.9, 4.15)
+  const trace = slide(t, 0.54, 1.8)
+  return (
+    <>
+      <Device
+        w={700 + 185 * p + 24 * drift}
+        top={564 - 503 * p - 120 * drift}
+        z={-6 + 6 * p + 2 * drift}
+        yaw={-16 + 20 * p + 3 * drift}
+        pitch={4 - 6 * p}
+      >
+        <Screen name="training-review" />
+        <div
+          style={{
+            ...abs,
+            left: 63,
+            top: 1380,
+            width: 950,
+            height: 103,
+            borderRadius: 24,
+            background: '#81ffc429',
+            border: '3px solid #81ffc485',
+            opacity: slide(t, 2.17, 2.66),
+          }}
+        />
+        <Screen
+          name="training-review"
+          style={{
+            filter: 'saturate(0)',
+            opacity: 1 - trace,
+            maskImage:
+              'linear-gradient(transparent 490px,black 600px,black 1200px,transparent 1348px)',
+          }}
+        />
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const up = slide(t, 0.87 + i * 0.105, 1.27 + i * 0.105)
+          return (
+            <div
+              key={i}
+              style={{
+                ...abs,
+                left: 60,
+                width: 950,
+                top: 1370 + i * 110,
+                height: 110,
+                background: '#081a1b',
+                opacity: 0.96 * (1 - up),
+              }}
+            />
+          )
+        })}
+      </Device>
+      <AbsoluteFill
+        style={{
+          background: 'linear-gradient(#082328 11%,#0b282d 23%,transparent 31%)',
+          opacity: slide(t, 0.55, 1.16),
+        }}
+      />
+      <Head t={t + 0.2} a="Veja onde" b="ganhou força." accent={color.valley} />
+    </>
+  )
+}
+export function Story() {
+  const t = useSeconds() - 0.25
+  const tilt = move(t, -0.3, 1.1)
+  const p = move(t, 1.11, 1.61)
+  const hero = move(t, 1.86, 2.74)
+  const out = move(t, 4, 4.48)
+  const w = 669 + 94 * tilt + 119 * hero
+  return (
+    <>
+      <Device
+        w={w}
+        top={533 - 62 * tilt - 92 * hero}
+        z={5 - 6 * tilt - 3 * hero}
+        yaw={15 - 20 * tilt + 5 * hero}
+      >
+        {p < 1 && (
+          <>
+            <Screen name="history" />
+            <Touch t={t - 0.79} x={529} y={1305} />
+          </>
+        )}
+        {p > 0 && (
+          <div style={{ ...abs, inset: 0, translate: (1 - p) * 1078 + 'px' }}>
+            <Screen name="history-share" />
+          </div>
+        )}
+      </Device>
+      <AbsoluteFill style={{ background: '#160d28', opacity: hero * 0.84 }} />
+      {hero > 0 && (
+        <div
+          style={{
+            ...abs,
+            top: 593 - 116 * hero,
+            left: 540 - w * 0.42,
+            width: w * 0.84,
+            height: w * 1.49,
+            borderRadius: 38,
+            overflow: 'hidden',
+            opacity: slide(hero, 0, 0.2),
+            boxShadow: '0px 40px 90px #0b062d8f',
+            transform: `rotate(${-2 + 6 * hero}deg) scale(${1 + hero * 0.056}) translateY(${-1800 * out}px)`,
+          }}
+        >
+          <div
+            style={{
+              ...abs,
+              top: -w * 0.176,
+              left: -w * 0.081,
+              scale: w / 1078,
+              transformOrigin: '0 0',
+            }}
+          >
+            <Screen name="history-share" />
+          </div>
+        </div>
+      )}
+      <Head t={t + 0.2} a="Bateu recorde?" b="Posta nos stories." size={97} accent={color.dusk} />
+    </>
+  )
+}
+export function End() {
+  const t = useSeconds() - 0.25
+  const p = slide(t, -0.14, 0.46),
+    q = slide(t, 0.09, 0.76)
+  return (
+    <>
+      <Brand top={246 + 111 * (1 - p)} width={675 + 61 * p} alpha={p} />
+      <div
+        style={{
+          ...abs,
+          top: 499 + 62 * (1 - q),
+          width: 1080,
+          textAlign: 'center',
+          fontSize: 57,
+          fontWeight: 620,
+          letterSpacing: '-.045em',
+          opacity: q,
+          textShadow: '0 3px 11px #41132099',
+        }}
+      >
+        Baixe no Android
+      </div>
+    </>
+  )
+}
