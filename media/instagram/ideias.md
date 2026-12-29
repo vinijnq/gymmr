@@ -1,8 +1,51 @@
 # gymmr • Histórias de academia
 
-Onze ideias aprovadas para Reels de 30 segundos. O mascote preto de tênis laranja vive situações de academia que dão vontade de mandar para o parceiro de treino. A ação dele mostra o que o Gymmr faz.
+## O universo do mascote
 
-**Favorita para mandar no direct ou marcar o amigo** — 04 • O divórcio do parceiro de treino.
+**Direção aprovada para os próximos Reels de humor.** Fazer da academia do Gymmr um lugar que o público queira revisitar. A pessoa chega porque reconhece o amigo numa situação e volta pra descobrir o que aconteceu com a turma.
+
+Cada história precisa funcionar pra quem acabou de chegar. Quem já acompanha ganha uma segunda piada, às vezes só por reconhecer alguém no fundo da cena.
+
+### Quem já apareceu
+
+- **O mascote** usa luvas brancas e tênis laranja. Quer ficar gigante e leva a parceria de treino tão a sério que sofre um divórcio quando o amigo troca de horário. A voz é do Enzo. O olhar e a pausa antes de responder também contam a piada.
+- **Léo**, de boné vermelho e regata verde, foi parceiro do mascote por dois anos. Conheceu alguém que treina no horário dele e propôs a guarda compartilhada do pré-treino. O mascote reivindicou terça e quinta. O pote “EU + LÉO” pode reaparecer sem explicação.
+- **O dono do supino** vive no celular. Quando diz “Só mais duas, chefe”, está contando os vídeos que faltam. A plateia pode reconhecê-lo pelo banco, pela postura e pelo celular antes de ele abrir a boca.
+
+Léo e o dono do supino são personagens diferentes. Se dividirem uma cena, testar vozes bem distintas. Depois de cada episódio, registrar aqui o que mudou nas relações, as falas que voltaram e os detalhes visuais que vale preservar.
+
+### Como escrever a próxima história
+
+1. **Pra quem você mandaria esse vídeo?** Começar com uma fala ou imagem que faça esse amigo vir à cabeça nos primeiros dois segundos.
+2. Dar ao mascote um problema pequeno que ele trate como um acontecimento enorme. Deixar os personagens reagirem e reservar tempo pra pausa que faz a piada funcionar.
+3. Quando o app entrar, mostrar o que o personagem faz com ele. Uma troca de exercício pode resolver a espera e ainda deixar o dono do supino lá atrás.
+4. Colocar uma chamada específica dentro do vídeo, em texto ou na fala. “Manda pro seu ex. De treino.” funciona como abertura. “Envia pro amigo que jurou que ia ficar gigante contigo e sumiu” funciona como fecho. Escolher a que encaixar sem entregar a surpresa.
+
+**Duração flexível.** Começar com 35 a 45 segundos para histórias com diálogo. Uma piada rápida pode fechar em 15 a 30. Chegar a 60 quando houver outra virada ou uma cena que faça a relação entre os personagens avançar.
+
+### Ideias de continuidade para testar
+
+**Fevereiro, na ideia 06.** A academia está deserta. O mascote comemora que finalmente vai fazer supino. Do outro lado do salão vazio, ouve uma voz familiar.
+
+> — Só mais duas, chefe.
+
+**A visita de sábado.** Léo toca a campainha. O mascote abre a porta já segurando o pote.
+
+> — Vim buscar o pré-treino.
+>
+> — Mas hoje é sábado.
+>
+> — E daí?
+>
+> — É que eu nunca te vi de sábado.
+
+O mascote abre espaço pra ele entrar. Os dois vão treinar juntos pela primeira vez desde o divórcio. Essa reconciliação ainda é uma possibilidade de roteiro.
+
+**O que observar depois de postar.** Comparar envios por alcance e retenção até a piada. Guardar também os comentários espontâneos em que alguém chama um amigo de Léo, repete um bordão ou pergunta por um personagem. Essas pistas ajudam a escolher quem volta.
+
+## Banco de roteiros
+
+Onze ideias aprovadas. A favorita para mandar no direct ou marcar o amigo é a 04, “O divórcio do parceiro de treino”.
 
 ## 01 • O cara que mora no aparelho
 
