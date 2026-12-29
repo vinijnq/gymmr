@@ -1,5 +1,17 @@
 import { AbsoluteFill } from 'remotion'
-import { Brand, Device, Screen, Head, Touch, move, slide, color, abs, useSeconds } from './Palco'
+import {
+  Brand,
+  Device,
+  Detail,
+  Screen,
+  Head,
+  Touch,
+  move,
+  slide,
+  color,
+  abs,
+  useSeconds,
+} from './Palco'
 
 export function Intro({ cover = false }: { cover?: boolean }) {
   const t = useSeconds()
@@ -20,10 +32,10 @@ export function Intro({ cover = false }: { cover?: boolean }) {
       {[-1, 1].map((side) => (
         <Device
           key={side}
-          w={cover ? 511 : 473 + open * 24}
-          top={780 - 126 * open + 38 * drift}
-          x={540 + side * (125 + 305 * open)}
-          z={side * (3 + 9 * open)}
+          w={312 + open * 38}
+          center={1120 - 10 * open + 27 * drift}
+          x={540 + side * (85 + 195 * open)}
+          z={side * (3 + 4 * open)}
           yaw={-side * 18}
           pitch={-4}
         >
@@ -32,9 +44,9 @@ export function Intro({ cover = false }: { cover?: boolean }) {
         </Device>
       ))}
       <Device
-        top={cover ? 614 : 548 + 188 * (1 - rise) + 54 * open - 72 * drift}
+        center={cover ? 1120 : 1090 + 30 * (1 - rise) + 15 * open - 23 * drift}
         x={540 - 100 * (1 - rise)}
-        w={cover ? 655 : 780 + 195 * (1 - rise) - 192 * open + 120 * drift}
+        w={cover ? 496 : 511 - 35 * open + 40 * drift - 49 * (1 - rise)}
         z={-14 * (1 - rise) + 2 * drift}
         pitch={4 - 4 * rise}
         yaw={24 * (1 - rise) - 8 * drift}
@@ -53,22 +65,13 @@ export function Focus() {
   return (
     <>
       <Device
-        w={664 + 208 * zoom - 80 * pan}
-        top={538 - 467 * zoom - 18 * pan}
+        w={464 + 86 * zoom - 45 * pan}
+        center={1070 - 20 * zoom + 12 * pan}
         z={-5 + 6 * zoom + 4 * pan}
         yaw={-18 + 22 * zoom + 10 * pan}
         pitch={6 - 6 * zoom}
       >
         <Screen name="onboarding-focus" />
-        <div
-          style={{
-            ...abs,
-            inset: 0,
-            background: '#180d26',
-            opacity: 0.95 * zoom,
-            clipPath: 'inset(0 0 74% 0)',
-          }}
-        />
         <Screen
           name="onboarding-focus"
           style={{
@@ -91,12 +94,6 @@ export function Focus() {
         <Touch x={750} y={1200} t={t - 0.91} />
         <Touch x={267} y={1460} t={t - 1.4} />
       </Device>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(#160c26 10%,#160c26f7 18%,transparent 35%)',
-          opacity: zoom,
-        }}
-      />
       <Head t={t + 0.22} a="Escolha o que" b="quer fortalecer." size={107} accent={color.dusk} />
     </>
   )
@@ -112,8 +109,8 @@ export function Session() {
   return (
     <>
       <Device
-        top={552 - 316 * p + 321 * q - 86 * focus}
-        w={738 + 267 * p - 305 * q + 120 * focus}
+        center={1070 - 15 * p + 9 * q - 14 * focus}
+        w={482 + 52 * p - 51 * q + 67 * focus}
         yaw={16 - 19 * p - 10 * q + 14 * focus}
         z={4 - 6 * p - 3 * q + 5 * focus}
         pitch={-4 + 7 * p - 3 * q}
@@ -137,12 +134,6 @@ export function Session() {
           </div>
         )}
       </Device>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(#2d1729 9%,#33172af9 19%,transparent 33%)',
-          opacity: p * (1 - q) + 0.6 * focus,
-        }}
-      />
       <Head t={t + 0.23} a="Seu treino," b="série por série." size={109} accent={color.sunset} />
     </>
   )
@@ -158,8 +149,30 @@ export function Chat() {
   return (
     <>
       <Device
-        w={800 + 174 * close + 18 * lift}
-        top={540 - 307 * close - 137 * lift}
+        w={478 + 59 * close + 10 * lift}
+        detail={
+          <Detail
+            name="week-changed"
+            top={607}
+            height={412}
+            amount={move(t, 1.88, 2.4) * (1 - move(t, 3.72, 4.22))}
+            accent={color.night}
+          >
+            <div style={{ ...abs, bottom: 0, width: '100%', height: 33, background: '#0a0c20' }} />
+            <div
+              style={{
+                ...abs,
+                left: 340,
+                top: 367,
+                height: 6,
+                width: 264 * slide(t, 2.05, 2.48),
+                background: color.night,
+                borderRadius: 6,
+              }}
+            />
+          </Detail>
+        }
+        center={1076 - 16 * close - 10 * lift}
         yaw={-12 + 14 * close}
         z={-4 + 4 * close}
         pitch={4 - 4 * close}
@@ -226,12 +239,6 @@ export function Chat() {
             />
           ))}
       </Device>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(#0b0e2c 10%,#0b0e2ce6 19%,transparent 33%)',
-          opacity: close,
-        }}
-      />
       <Head t={t + 0.2} a="Pouco tempo?" b="A IA adapta." size={113} accent={color.night} />
     </>
   )

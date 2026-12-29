@@ -30,11 +30,13 @@ function Shot({
   const t = useSeconds()
   const enter = opening ? 1 : move(t, 0, 0.5)
   const exit = final ? 0 : move(t, duration - 0.5, duration)
-  const vertical = place === 'valley'
-  const turn = place === 'night'
-  const x = final ? 0 : (vertical ? 0 : 1140 * (1 - enter)) - (turn || vertical ? 0 : 1140 * exit)
-  const y = final ? 0 : (vertical ? 1630 * (1 - enter) : 0) - (turn || vertical ? 1630 * exit : 0)
-  const zoom = final ? 1 : 1 - 0.12 * (1 - enter) - 0.13 * exit
+  // Shrink toward the center during the handoff. Keep both devices inside the frame.
+  const entering = 1 - enter
+  // Match on the beat instead of dissolving two sets of type over each other.
+  const { fps } = useVideoConfig()
+  const change = Math.round(0.25 * fps) / fps
+  const visible = (opening || t >= change) && (final || t < duration - 0.5 + change)
+  const zoom = final ? 1 : 1 - 0.18 * entering - 0.17 * exit
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ opacity: enter }}>
@@ -42,8 +44,9 @@ function Shot({
       </AbsoluteFill>
       <AbsoluteFill
         style={{
-          transform: `translate(${x}px,${y}px) scale(${zoom})`,
-          opacity: final ? enter : (1 - exit ** 3) * (1 - (1 - enter) ** 3),
+          transform: `scale(${zoom})`,
+          opacity: visible ? 1 : 0,
+          zIndex: 1,
         }}
       >
         {children}

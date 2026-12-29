@@ -173,16 +173,17 @@ export const Screen = ({ name, style }: { name: string; style?: CSSProperties })
     style={{ ...abs, left: 0, top: 0, width: 1078, height: 2338, ...style }}
   />
 )
-type Camera = { x?: number; top: number; w: number; z?: number; yaw?: number; pitch?: number }
+type Camera = { x?: number; center?: number; w: number; z?: number; yaw?: number; pitch?: number }
 export function Device({
   x = 540,
-  top,
+  center = 1050,
+  detail,
   w,
   z = 0,
   yaw = 0,
   pitch = 0,
   children,
-}: { children: ReactNode } & Camera) {
+}: { children: ReactNode; detail?: ReactNode } & Camera) {
   const sheen = 22 + yaw * 1.15
   const side = yaw * 1.45
   return (
@@ -190,7 +191,7 @@ export function Device({
       style={{
         ...abs,
         left: x - 539,
-        top: top + (w * 1169) / 1078 - 1169,
+        top: center - 1169,
         width: 1078,
         height: 2338,
         transform: `perspective(3300px) scale3d(${w / 1078},${w / 1078},${w / 1078}) rotateZ(${z}deg) rotateY(${yaw}deg) rotateX(${pitch}deg)`,
@@ -264,6 +265,45 @@ export function Device({
           }}
         />
       </div>
+      {detail}
+    </div>
+  )
+}
+
+// Pull the selected rows forward without moving the phone or its bottom navigation.
+export function Detail({
+  name,
+  top,
+  height,
+  amount,
+  accent,
+  children,
+}: {
+  name: string
+  top: number
+  height: number
+  amount: number
+  accent: string
+  children?: ReactNode
+}) {
+  if (amount <= 0) return null
+  return (
+    <div
+      style={{
+        ...abs,
+        top,
+        left: 40,
+        width: 998,
+        height,
+        overflow: 'hidden',
+        borderRadius: 46,
+        transform: `scale(${1 + 0.59 * amount})`,
+        boxShadow: `0 0 0 3px ${accent}99, 0 24px 58px #0009`,
+        opacity: slide(amount, 0, 0.28),
+      }}
+    >
+      <Screen name={name} style={{ left: -40, top: -top }} />
+      {children}
     </div>
   )
 }

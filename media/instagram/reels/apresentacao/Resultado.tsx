@@ -1,5 +1,17 @@
 import { AbsoluteFill } from 'remotion'
-import { Brand, Device, Screen, Head, Touch, move, slide, color, abs, useSeconds } from './Palco'
+import {
+  Brand,
+  Device,
+  Detail,
+  Screen,
+  Head,
+  Touch,
+  move,
+  slide,
+  color,
+  abs,
+  useSeconds,
+} from './Palco'
 
 export function Meal() {
   const t = useSeconds() - 0.25
@@ -9,8 +21,17 @@ export function Meal() {
   return (
     <>
       <Device
-        w={634 + 226 * near + 35 * settle}
-        top={500 - 530 * near + 140 * settle}
+        w={468 + 42 * near + 33 * settle}
+        detail={
+          <Detail
+            name="food-meal"
+            top={650}
+            height={370}
+            amount={move(t, 1.93, 2.46) * (1 - move(t, 3.25, 3.83))}
+            accent={color.valley}
+          />
+        }
+        center={1074 - 30 * near + 12 * settle}
         yaw={12 - 21 * near + 13 * settle}
         pitch={3 - 6 * near}
         z={6 - 9 * near + 4 * settle}
@@ -30,12 +51,6 @@ export function Meal() {
           </>
         )}
       </Device>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(#071f27 3%,#0e3031f7 20%,transparent 32%)',
-          opacity: near,
-        }}
-      />
       <Head
         t={t + 0.18}
         a="Registre a refeição"
@@ -54,8 +69,31 @@ export function Progress() {
   return (
     <>
       <Device
-        w={700 + 185 * p + 24 * drift}
-        top={564 - 503 * p - 120 * drift}
+        w={461 + 77 * p + 3 * drift}
+        detail={
+          <Detail
+            name="training-review"
+            top={1374}
+            height={330}
+            amount={move(t, 1.86, 2.37) * (1 - move(t, 3.38, 3.91))}
+            accent={color.valley}
+          >
+            <div
+              style={{
+                ...abs,
+                left: 23,
+                top: 6,
+                width: 950,
+                height: 103,
+                borderRadius: 24,
+                background: '#81ffc429',
+                border: '3px solid #81ffc485',
+                opacity: slide(t, 2.17, 2.66),
+              }}
+            />
+          </Detail>
+        }
+        center={1075 - 30 * p + 10 * drift}
         z={-6 + 6 * p + 2 * drift}
         yaw={-16 + 20 * p + 3 * drift}
         pitch={4 - 6 * p}
@@ -101,12 +139,6 @@ export function Progress() {
           )
         })}
       </Device>
-      <AbsoluteFill
-        style={{
-          background: 'linear-gradient(#082328 11%,#0b282d 23%,transparent 31%)',
-          opacity: slide(t, 0.55, 1.16),
-        }}
-      />
       <Head t={t + 0.2} a="Veja onde" b="ganhou força." accent={color.valley} />
     </>
   )
@@ -116,13 +148,13 @@ export function Story() {
   const tilt = move(t, -0.3, 1.1)
   const p = move(t, 1.11, 1.61)
   const hero = move(t, 1.86, 2.74)
-  const out = move(t, 4, 4.48)
-  const w = 669 + 94 * tilt + 119 * hero
+  const out = move(t, 3.86, 4.4)
+  const w = 474 + 61 * tilt + 81 * hero
   return (
     <>
       <Device
-        w={w}
-        top={533 - 62 * tilt - 92 * hero}
+        w={474 + 61 * tilt - 7 * hero}
+        center={1073 - 18 * tilt}
         z={5 - 6 * tilt - 3 * hero}
         yaw={15 - 20 * tilt + 5 * hero}
       >
@@ -138,20 +170,20 @@ export function Story() {
           </div>
         )}
       </Device>
-      <AbsoluteFill style={{ background: '#160d28', opacity: hero * 0.84 }} />
+      <AbsoluteFill style={{ background: '#160d28', opacity: hero * 0.4 }} />
       {hero > 0 && (
         <div
           style={{
             ...abs,
-            top: 593 - 116 * hero,
+            top: 1055 - w * 0.745,
             left: 540 - w * 0.42,
             width: w * 0.84,
             height: w * 1.49,
             borderRadius: 38,
             overflow: 'hidden',
-            opacity: slide(hero, 0, 0.2),
+            opacity: slide(hero, 0, 0.2) * (1 - out),
             boxShadow: '0px 40px 90px #0b062d8f',
-            transform: `rotate(${-2 + 6 * hero}deg) scale(${1 + hero * 0.056}) translateY(${-1800 * out}px)`,
+            transform: `rotate(${-2 + 6 * hero}deg) scale(${1 - 0.35 * out})`,
           }}
         >
           <div

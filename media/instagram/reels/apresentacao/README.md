@@ -13,6 +13,10 @@ A animação usa capturas do aplicativo Android com dados de demonstração. Os 
 - [Treino.tsx](Treino.tsx) apresenta o app, a escolha dos músculos, o supino e o treinador. [Resultado.tsx](Resultado.tsx) mostra o diário, a evolução de força e o compartilhamento.
 - [preparar.py](preparar.py) reúne as telas e edita a [trilha original do Sound](pulso.wav) a 120 bpm. O último acorde entra com a marca aos 28 segundos.
 
+### Enquadramento
+
+A posição do celular é definida pelo centro do aparelho. Preserve pelo menos 200 px entre a base da moldura e a borda inferior do vídeo, inclusive nos quadros de transição. Para mostrar texto pequeno, use `Detail` em [Palco.tsx](Palco.tsx). Ele amplia um trecho da tela sem deslocar o celular.
+
 ## Reprodução
 
 Execute em `media/instagram/reels`. Use Node.js, Bun para as dependências do site, Python com NumPy, SciPy e Pillow, Chromium, FFmpeg e o ambiente Android do projeto. Os arquivos temporários devem ficar fora do checkout.
