@@ -8,11 +8,12 @@ import { Gyms } from "./gyms";
 import type { Diet } from "./health";
 import type { MuscleWeek } from "./numbers";
 import { Previews } from "./preview";
+import { Ranks } from "./rank";
 import type { Audience } from "./profile";
 import { Social } from "./social";
 
 /** Where the things of a person are. Erasing goes through all of them. */
-const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet", "month_before"] as const;
+const OWN = ["athlete", "month", "workout", "muscle_week", "weight", "meal", "diet", "month_before", "rank"] as const;
 
 /** How many changes to a plan can be taken back. */
 const MOST_BEFORE = 40;
@@ -28,6 +29,7 @@ export class Store {
   readonly gyms: Gyms;
   readonly previews: Previews;
   readonly social: Social;
+  readonly ranks: Ranks;
   /** Set by the app out of its configuration. */
   audience: Audience = "everyone";
 
@@ -59,6 +61,7 @@ export class Store {
     this.accounts = new Accounts(this.db);
     this.gyms = new Gyms(this.db);
     this.previews = new Previews(this.db);
+    this.ranks = new Ranks(this.db);
     this.social = new Social(this.db, () => this.audience);
   }
 
@@ -235,7 +238,10 @@ export class Store {
 
   /** Everything of theirs that others could see, and nothing of what they trained. */
   eraseSocial(person: string) {
-    this.db.transaction(() => this.social.erase(person))();
+    this.db.transaction(() => {
+      this.social.erase(person);
+      this.ranks.show(person, false);
+    })();
     this.fold();
   }
 

@@ -2,10 +2,10 @@ package com.gymmr.app.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +41,8 @@ import com.gymmr.app.body.BodyMap
 import com.gymmr.app.food.short
 import com.gymmr.app.gym.Gym
 import com.gymmr.app.notify.ReminderCard
+import com.gymmr.app.rank.Rank
+import com.gymmr.app.rank.RankCard
 import com.gymmr.app.training.Catalog
 import com.gymmr.app.training.Credit
 import com.gymmr.app.training.Evolution
@@ -72,7 +74,7 @@ import kotlin.math.roundToInt
 
 /** The whole month, a week at a time and one card per day. Tap a day to see its exercises. */
 @Composable
-fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}, onHistory: () -> Unit = {}) {
+fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, actions: ReadyActions, onTrain: (Workout) -> Unit, onProgress: () -> Unit = {}, onHistory: () -> Unit = {}, rank: Rank? = null, onRank: (() -> Unit)? = null) {
     val month = today.month
     var number by rememberSaveable(month.id, today.week.number) { mutableIntStateOf(today.week.number) }
     val week = month.calendar.find { it.number == number } ?: today.week
@@ -104,6 +106,7 @@ fun TrainingTab(today: Today, catalog: Catalog, profile: Profile, gym: Gym, acti
                 }
             }
             WeekWords(week)
+            if (onRank != null) RankCard(rank, onRank)
             HistoryCard(today.book, today.day, onHistory)
             ProgressCard(today.book, catalog, onProgress)
             if (week.number == 0 && thisWeek) {

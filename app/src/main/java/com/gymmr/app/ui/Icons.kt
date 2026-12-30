@@ -45,6 +45,7 @@ object Icons {
     val List = lines("M9 6 H20 M9 12 H20 M9 18 H20 M4.5 6 V6.1 M4.5 12 V12.1 M4.5 18 V18.1")
 
     val Edit = lines("M4 20 L5 15.5 L16 4.5 L19.5 8 L8.5 19 Z M13.5 7 L17 10.5")
+    val Up = lines("M3 19 L9.5 8 L13 13.5 L15.5 10 L21 19 Z M9.5 8 V3.5 L13.5 5 L9.5 6.5")
     val Bell = lines("M6 16.5 V11 A6 6 0 0 1 18 11 V16.5 L19.5 18.5 H4.5 Z M10 21 H14")
     val More = lines("M5.5 12 H5.6 M12 12 H12.1 M18.5 12 H18.6")
     val Person = lines("M12 4 A4 4 0 0 1 12 12 A4 4 0 0 1 12 4 M4.5 20.5 C5.5 16.5 8.5 15 12 15 C15.5 15 18.5 16.5 19.5 20.5")

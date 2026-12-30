@@ -170,12 +170,15 @@ export class Profiles {
     };
   }
 
-  /** The name of the gym they show, for as long as it is theirs. */
-  private gymOf(person: string): string | null {
-    return this.db.query<{ name: string }, [string]>(`SELECT gym.name FROM profile JOIN account ON account.person = profile.person
+  /** The gym they show, for as long as it is theirs. */
+  private shownGym(person: string): { id: string; name: string } | null {
+    return this.db.query<{ id: string; name: string }, [string]>(`SELECT gym.id, gym.name FROM profile JOIN account ON account.person = profile.person
       JOIN member ON member.gym = profile.gym AND member.email = account.email AND member.joined IS NOT NULL
-      JOIN gym ON gym.id = profile.gym WHERE profile.person = ?`).get(person)?.name ?? null;
+      JOIN gym ON gym.id = profile.gym WHERE profile.person = ?`).get(person);
   }
+
+  private gymOf = (person: string) => this.shownGym(person)?.name ?? null;
+  gymId = (person: string) => this.shownGym(person)?.id ?? null;
 
   tie(me: string, person: string): Tie {
     const follows = (from: string, to: string) => this.db.query("SELECT 1 FROM follow WHERE person = ? AND followed = ?").get(from, to) !== null;

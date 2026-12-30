@@ -68,6 +68,8 @@ import com.gymmr.app.onboarding.Onboarding
 import com.gymmr.app.onboarding.ProfileScreen
 import com.gymmr.app.onboarding.Stage
 import com.gymmr.app.onboarding.VoiceStep
+import com.gymmr.app.rank.RankPages
+import com.gymmr.app.rank.RiseScreen
 import com.gymmr.app.social.FeedTab
 import com.gymmr.app.social.Place
 import com.gymmr.app.social.Social
@@ -208,7 +210,7 @@ private fun erase(context: Context, kitchen: Kitchen, trainer: Trainer, ai: Ai) 
     ai.voice?.forget()
 }
 
-private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Workout, Voice, Weight, Health, Build, Review, Progress, History }
+private enum class Page { Home, Gym, CheckGym, Profile, Chat, Coach, Make, Workout, Voice, Weight, Health, Build, Review, Progress, History, Rank }
 
 /** The home, and what opens on top of it to change what the onboarding found out. */
 @Composable
@@ -289,7 +291,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, so
                         TrainingInvitation(store.profile, today.book, day)
                         rest(onFood)
                     }
-                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress }, onHistory = { shown = null; page = Page.History })
+                    else -> TrainingTab(today, catalog, store.profile, store.gym, actions, onTrain = { train(it, today.week) }, onProgress = { page = Page.Progress }, onHistory = { shown = null; page = Page.History }, rank = store.climb.rank, onRank = { page = Page.Rank }.takeIf { store.book.agreed && ai.server != null })
                 }
             }
         }
@@ -301,6 +303,7 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, so
             BackHandler(onBack = home)
             ProfileScreen(store, onBack = home, doneText = "Fechar", onDone = home, onWeight = { page = Page.Weight }.takeIf { store.pantry.weights.isNotEmpty() })
         }
+        Page.Rank -> homeState.SaveableStateProvider(Page.Rank) { RankPages(store, trainer, social, catalog, onBack = home) }
         Page.Progress -> ProgressScreen(store.book, catalog, day, home)
         Page.History -> HistoryScreen(store.book, catalog, day, trainer::correct, home, shown, doing, onPost = social?.let { { log -> it.open(Place.Write(log.id)) } })
         Page.Weight -> WeightScreen(store, kitchen, day, home)
@@ -328,6 +331,10 @@ private fun SignedIn(store: AthleteStore, trainer: Trainer, kitchen: Kitchen, so
                 coaching = page == Page.Coach,
             )
         }
+    }
+    // Never in the middle of anything: it waits for them to be back here.
+    if (page == Page.Home && !weighing && store.going.session == null && store.climb.rises.isNotEmpty()) {
+        RiseScreen(store.climb.rises, onSee = { store.climb = store.climb.copy(rises = emptyList()); page = Page.Rank }) { store.climb = store.climb.copy(rises = emptyList()) }
     }
     if (weighing && !withoutNumbers) {
         WeighSheet(store, day, day, onClose = { weighing = false }) { at, kg ->

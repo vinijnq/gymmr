@@ -101,9 +101,10 @@ internal fun EditProfile(social: Social, account: String) {
             social.hitch?.let { HitchCard(it, Modifier.padding(bottom = 10.dp)) }
             val done = {
                 social.save(About(name.trim(), handle, bio.trim(), gym, photo)) {
+                    val visiting = social.visiting
                     social.back()
                     // On to somebody to follow, unless there is a workout waiting to be posted.
-                    if (me == null && social.trail.isEmpty()) social.open(Place.Search)
+                    if (me == null && social.trail.isEmpty() && !visiting) social.open(Place.Search)
                 }
             }
             Button(if (social.busy) "Salvando..." else if (!agreed) "Aceitar as regras e ligar perfil" else "Salvar", done, Modifier.fillMaxWidth(), enabled = !social.busy && name.isNotBlank() && handle.length >= 3)

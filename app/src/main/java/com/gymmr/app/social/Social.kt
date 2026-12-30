@@ -63,8 +63,19 @@ class Social(private val server: SocialServer?, private val scope: CoroutineScop
     private var searching: Job? = null
     private val read = mutableMapOf<String, Long>()
 
+    /** Whether they came from another part of the app, which is where they go back to. */
+    var visiting = false
+        private set
+
+    /** The same as [open], from outside of the feed. */
+    fun visit(place: Place) {
+        open(place)
+        visiting = true
+    }
+
     fun open(place: Place) {
         hitch = null
+        if (trail.isEmpty()) visiting = false
         if (trail.lastOrNull() != place) trail += place
     }
 
