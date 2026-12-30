@@ -58,17 +58,21 @@ export class Previews {
   }
 }
 
-/** The picture made again from its pixels, so that nothing else that came in the file is kept. Nothing if it is not one. */
-async function redrawn(file: File, which: keyof Pictures): Promise<Uint8Array | null> {
+/**
+ * The picture made again from its pixels, so that nothing else that came in the file is kept, like where a photo was
+ * taken. Nothing if it is not one.
+ *
+ * @param side the longest it may be.
+ */
+export async function redrawn(bytes: Uint8Array, side: number, largest: number): Promise<Uint8Array | null> {
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
     const { width, height, format } = await new Bun.Image(bytes).metadata();
     if (!["png", "jpeg", "webp"].includes(format) || width * height > MOST_PIXELS || width < 1 || height < 1) return null;
-    const scale = Math.min(1, SIDES[which] / Math.max(width, height));
+    const scale = Math.min(1, side / Math.max(width, height));
     const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
     for (const quality of [84, 70, 50, 30]) {
       const made = await new Bun.Image(bytes).resize(w, h).webp({ quality }).bytes();
-      if (made.length <= LARGEST[which]) return made;
+      if (made.length <= largest) return made;
     }
   } catch {
     /* Not a picture, or a broken one. */
@@ -98,7 +102,9 @@ export function previews(kept: Previews) {
     // The last address is the one our own proxy saw. It is only counted, in memory, until the end of the day.
     const from = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
     if (!each.take(from, 1) || !all.take("site", 1)) return c.json({ error: "quota" }, 429);
-    const [logo, photo] = [files[0] instanceof File ? await redrawn(files[0], "logo") : null, files[1] instanceof File ? await redrawn(files[1], "photo") : null];
+    const again = async (file: unknown, which: keyof Pictures) =>
+      file instanceof File ? redrawn(new Uint8Array(await file.arrayBuffer()), SIDES[which], LARGEST[which]) : null;
+    const [logo, photo] = [await again(files[0], "logo"), await again(files[1], "photo")];
     if ((files[0] instanceof File && !logo) || (files[1] instanceof File && !photo)) return c.json({ error: "bad_picture" }, 400);
     const id = kept.save(look, { logo, photo });
     return id ? c.json({ id }) : c.json({ error: "quota" }, 429);

@@ -3,6 +3,7 @@ package com.gymmr.app.coach
 import android.content.Context
 import com.gymmr.app.auth.SessionStore
 import com.gymmr.app.food.FoodServer
+import com.gymmr.app.social.SocialServer
 import com.gymmr.app.training.ChatGymBrain
 import com.gymmr.app.training.GymBrain
 import com.gymmr.app.training.TrainingServer
@@ -32,6 +33,7 @@ const val NOTICE = 4
 class Ai(val brain: Brain? = null, val voice: Voice? = null, val trainer: GymBrain? = null, val server: TrainingServer? = null, val door: Door? = null) {
     /** The food goes to the same server. */
     val food = server?.let { FoodServer(it.backend) }
+    val social = server?.let { SocialServer(it.backend) }
 
     companion object {
         fun connect(context: Context, session: SessionStore): Ai {

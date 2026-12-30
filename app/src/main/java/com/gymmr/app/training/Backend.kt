@@ -28,6 +28,8 @@ class Refused(val why: String, val say: String = "") : IOException("Refused: $wh
 
 /** How to talk to our server, for the classes that know what to say. Whose data it is comes from the session. */
 class Backend(private val door: Door, private val http: OkHttpClient = AiApi.Http) {
+    /** Where the pages about it are too. */
+    val site get() = door.url
 
     /** What any plan starts from, be it of workouts or of food. */
     suspend fun tell(athlete: Athlete) = text(request("/v1/training/athlete") { put(json(Athlete.serializer(), athlete)) })

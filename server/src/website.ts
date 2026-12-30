@@ -1,4 +1,4 @@
-import { documents, version } from "./legal";
+import { documents, rules, rulesVersion, version } from "./legal";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
@@ -30,14 +30,18 @@ const PRIVATE = "default-src 'none'; script-src 'self'; style-src 'self'; font-s
 /** @param drawings the folder that `art/animate.py` filled. */
 export function website(store: Store, drawings = "sprites") {
   const site = new Hono();
-  for (const [slug, source] of Object.entries(documents)) {
+  for (const [slug, title, source, stamp] of [
+    ["termos", "Termos de Uso", documents.termos, version],
+    ["privacidade", "Política de Privacidade", documents.privacidade, version],
+    ["comunidade", "Regras do feed", rules, rulesVersion],
+  ] as const) {
     site.get("/" + slug, (c) => {
       c.header("Cache-Control", "no-store");
       c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
       return c.html(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>${slug === "termos" ? "Termos de Uso" : "Política de Privacidade"} | gymmr</title>
+        <title>${title} | gymmr</title>
         <style>body{font:17px/1.6 system-ui;color:#182920;margin:3rem auto;padding:0 5%;max-width:44rem}h1,h2{line-height:1.2}h2{margin-top:2em}a{color:#146346}</style>
-        <main>${Bun.markdown.html(source)}<hr><small>Versão digital ${version.slice(0,12)}</small></main></html>`);
+        <main>${Bun.markdown.html(source)}<hr><small>Versão digital ${stamp.slice(0,12)}</small></main></html>`);
     });
   }
   site.route("/", previews(store.previews));

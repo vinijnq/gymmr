@@ -3,12 +3,13 @@ import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
-import { Access, type State } from "./accounts";
+import { Access, type State, type Who } from "./accounts";
 import { Ai, AiError, forPhone, nameOf, troubleOf } from "./ai";
 import { Bank } from "./bank";
 import { Coach } from "./coach";
 import type { Config } from "./config";
 import { Dietitian } from "./diet";
+import { feed } from "./feed";
 import { food } from "./food";
 import { LINES, PICKS } from "./lines";
 import { Mouth } from "./live";
@@ -111,6 +112,7 @@ export function createApp(
   const turns = new Quota(config.DAILY_TURNS);
   const speech = new Quota(config.DAILY_SPEECH_CHARS);
   const listening = new Quota(config.DAILY_LISTEN_SECONDS);
+  store.audience = config.FEED_AUDIENCE;
   const push = new Push(config);
   const access = new Access(config, store.accounts, store.gyms);
   const coach = new Coach(ai, store, (person, title, body) => push.send(title, body, person), now, access.app);
@@ -124,7 +126,7 @@ export function createApp(
     coach.erase(person);
   }
 
-  const app = new Hono<{ Variables: { person: string } }>();
+  const app = new Hono<{ Variables: { person: string; who: Who } }>();
 
   app.use(async (c, next) => {
     const start = performance.now();
@@ -172,6 +174,7 @@ export function createApp(
     }
     store.knownAs(who.person, who.email);
     c.set("person", who.person);
+    c.set("who", who);
     await next();
   });
 
@@ -191,6 +194,7 @@ export function createApp(
     erase,
   }));
   app.route("/v1/food", food(store, dietitian, new Quota(config.DAILY_MEALS), new Quota(config.DAILY_DIETS)));
+  app.route("/v1/social", feed(store, access.admin, now));
   app.route("/v1/exercises", sprites(config.SPRITES));
 
   /** Tells the phone which kind of trouble it was. OpenRouter's message may quote the request, so it stays here. */

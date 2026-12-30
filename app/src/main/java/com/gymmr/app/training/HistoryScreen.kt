@@ -109,9 +109,10 @@ fun HistoryCard(book: Book, today: LocalDate, onOpen: () -> Unit) {
  *
  * @param start the id of a workout to open right away, or null for the list. Going back from it closes everything.
  * @param doing what to do with that one.
+ * @param onPost takes one to the feed, or null without one.
  */
 @Composable
-fun HistoryScreen(book: Book, catalog: Catalog, today: LocalDate, onCorrect: (Log) -> Unit, onBack: () -> Unit, start: String? = null, doing: Doing = Doing.See) {
+fun HistoryScreen(book: Book, catalog: Catalog, today: LocalDate, onCorrect: (Log) -> Unit, onBack: () -> Unit, start: String? = null, doing: Doing = Doing.See, onPost: ((Log) -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(start) }
     var now by rememberSaveable { mutableStateOf(doing) }
     val records = remember(book.logs, catalog) { book.records(catalog) }
@@ -136,7 +137,7 @@ fun HistoryScreen(book: Book, catalog: Catalog, today: LocalDate, onCorrect: (Lo
         Doing.Share -> {
             val back = { if (doing == Doing.Share) close() else now = Doing.See }
             BackHandler(onBack = back)
-            ShareScreen(remember(log, best) { Story.of(log, best, catalog) }, scene, "gymmr-${log.day}", back)
+            ShareScreen(remember(log, best) { Story.of(log, best, catalog) }, scene, "gymmr-${log.day}", back, onPost?.let { { it(log) } })
         }
     }
 }
@@ -228,7 +229,7 @@ private fun One(log: Log, records: Map<String, Double>, scene: Scene, catalog: C
             Spacer(Modifier.weight(1f))
             IconButton(Icons.Edit, "Editar treino", onEdit, color = veil())
         },
-        footer = if (done.isEmpty()) null else ({ Button("Compartilhar nos stories", onShare, Modifier.fillMaxWidth()) }),
+        footer = if (done.isEmpty()) null else ({ Button("Compartilhar", onShare, Modifier.fillMaxWidth()) }),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             Figure(if (log.doneSets == 1) "Série" else "Séries", log.doneSets.toString(), Modifier.weight(1f))

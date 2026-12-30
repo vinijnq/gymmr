@@ -19,3 +19,10 @@ export const legal = { version, choices };
 export const acceptance = z.object({
   version: z.literal(version), terms: z.literal(true), health: z.literal(true), ai: z.literal(true),
 });
+
+/**
+ * What whoever turns on their profile says yes to, on top of the rest. It has a version of its own, so that changing it
+ * asks again only those who are in the feed and closes the app for nobody.
+ */
+export const rules = readFileSync(import.meta.dir + "/legal/comunidade.md", "utf8");
+export const rulesVersion = createHash("sha256").update(rules).digest("hex").slice(0, 16);
