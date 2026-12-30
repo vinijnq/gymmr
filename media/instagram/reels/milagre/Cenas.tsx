@@ -145,7 +145,7 @@ export const Academia = Lente
 function Painel({ t }: { t: number }) {
   const replay = t >= 14
   const share = t >= 11.58 && t < 14
-  const u = replay ? Math.max(0.15, 2.15 - 3.1 * (t - 14.55)) : t - 8.78
+  const u = replay ? 2.65 - 1.24 * ease(ramp(t, 14.56, 15.41)) : t - 8.78
   const progress = share ? ramp(t, 11.58, 13.41) : ramp(u, 0, 2.87)
   return (
     <g>
@@ -213,14 +213,14 @@ export function Stories({ t }: { t: number }) {
   const replay = t >= 14
   const show = ease(ramp(t, 8.67, 8.99))
   const q = ease(ramp(t, 11.58, 12.01))
-  const size = replay ? 0.67 : 0.678 + 0.033 * wave((t - 9.24) * 0.17)
+  const size = replay ? 0.67 : 0.718 - 0.046 * q
   return (
     <>
       <rect width="540" height="960" fill="url(#violeta)" />
       <Impact t={t * 0.3} />
       <circle cx="240" cy="507" r="500" fill="url(#brilho)" opacity=".48" />
       <g
-        transform={`translate(270 ${(replay ? 424 : 456) + (1 - show) * 446}) rotate(${replay ? -4 : 3.4 * wave(0.19 * t)}) scale(${size}) translate(-270 -480)`}
+        transform={`translate(270 ${(replay ? 424 : 456) + (1 - show) * 446}) rotate(${replay ? -2 : -1.8 + 4.0 * q}) scale(${size}) translate(-270 -480)`}
       >
         <rect
           x="-20"
@@ -269,7 +269,7 @@ export function Stories({ t }: { t: number }) {
         </g>
       )}
       {replay && (
-        <g transform="translate(277 399)" fill={milk}>
+        <g transform="translate(285 154) scale(.54)" fill={milk}>
           <circle r="63" fill={ink} opacity=".59" />
           <path d="M-46 0L-5-29V29ZM-6 0L35-29V29Z" />
         </g>

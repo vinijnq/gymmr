@@ -20,7 +20,7 @@ falas = [
     ("story", 6.03, 1),
     ("volta", 13.48, 0),
     ("novo", 15.49, 1),
-    ("jesus", 17.47, 0),
+    ("convenio", 17.47, 0),
     ("porque", 21.62, 1),
     ("cura", 23.02, 0),
     ("sentar", 28.41, 0),
@@ -48,7 +48,7 @@ for nome, tempo, ator in falas:
     x = filtrar(ler(nome), 75, 13000)
     x = nivel(
         np.tanh(nivel(x, 0.125)),
-        {"cura": 0.147, "sentar": 0.104, "jesus": 0.134, "duas": 0.117}.get(
+        {"cura": 0.147, "sentar": 0.104, "convenio": 0.134, "duas": 0.117}.get(
             nome, 0.122
         ),
     )

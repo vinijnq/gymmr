@@ -1,5 +1,6 @@
-import { ink, red, gold, milk, wave, ease, ramp, star } from '../desenho'
-import { line, seq, Impact, small } from './Sala'
+import { Agachamento } from './Agachamento'
+import { ink, red, gold, wave, ease, ramp } from '../desenho'
+import { line, seq, small } from './Sala'
 export function Leo({ t, smile = false }: { t: number; smile?: boolean }) {
   const voice = 0
   const glance = -5 + 3 * wave(t * 0.56)
@@ -65,7 +66,7 @@ export function Leo({ t, smile = false }: { t: number; smile?: boolean }) {
     </g>
   )
 }
-export function Parceiro({ t }: { t: number }) {
+export function Parceiro({ t, medico = false }: { t: number; medico?: boolean }) {
   const bob = 4 * wave(t * 0.85)
   const point = wave(t * 0.77)
   return (
@@ -83,6 +84,7 @@ export function Parceiro({ t }: { t: number }) {
         strokeWidth="5"
       />
       <path d="M11 125H66V75H43V90H27V108H11Z" fill="#3c2961" stroke="none" />
+      {medico && <Jaleco />}
       <g transform={`translate(0 ${bob}) rotate(${7 + point * 4})`}>
         <path d="M-78-84L-62-10Q-34 40-6 42Q42 41 72-24L68-94Z" fill="#b66842" />
         <path d="M53-64Q95-94 87-46Q80-21 62-24" fill="#bd7042" />
@@ -106,7 +108,10 @@ export function Parceiro({ t }: { t: number }) {
       </g>
       <g transform={`rotate(${6 * point} 86 139)`}>
         <path d="M88 79Q133 81 119 132Q105 155 71 139" fill="#b96740" />
-        <path d="M75 139Q56 71 86 33L120 36Q147 139 111 152Q87 159 75 139Z" fill="#b16441" />
+        <path
+          d="M75 139Q56 71 86 33L120 36Q147 139 111 152Q87 159 75 139Z"
+          fill={medico ? '#e1ebf6' : '#b16441'}
+        />
         <path d="M68 86L129 82L127 62L70 64Z" fill="#27182b" />
         <path
           d="M77 57Q60 38 70 13L87-15Q99-26 103-13L99 12L123 19Q141 26 125 44Q130 66 77 57Z"
@@ -118,138 +123,83 @@ export function Parceiro({ t }: { t: number }) {
   )
 }
 
-function Bar() {
+function Jaleco() {
   return (
     <g {...line}>
-      <rect x="-245" y="-8" width="490" height="16" rx="6" fill="#afb7ca" />
-      <path d="M-240-4H240" stroke="#ffe9b7" strokeWidth="3" />
-      {[-1, 1].map((i) => (
-        <g key={i} transform={`scale(${i} 1)`}>
-          {[0, 1].map((j) => (
-            <g key={j} transform={`translate(${171 + j * 32} 0)`}>
-              <rect x="0" y="-75" width="32" height="150" rx="8" fill="#27243c" />
-              <path d="M10-63V55" stroke="#5b5078" strokeWidth="5" />
-              <path d="M2 34H29M2 51H29" stroke="#df5449" strokeWidth="9" />
-            </g>
-          ))}
-          <rect x="153" y="-20" width="17" height="40" rx="5" fill="#ffad32" />
-        </g>
-      ))}
+      <path d="M-52 39Q-122 47-125 112L-135 240H-70L-43 81Z" fill="#b4cedf" />
+      <path d="M46 40Q112 45 111 110L115 230H74L39 84Z" fill="#b4cedf" />
+      <path d="M-57 39L-89 57L-109 250H-3L-12 159Z" fill="#fbfffb" />
+      <path d="M52 40L88 58L97 251H-22L-18 171Z" fill="#fbfffb" />
+      <path
+        d="M-54 37L-91 79L-69 83L-77 103L-12 167Z M47 37L72 77L50 82L56 103L-17 171Z"
+        fill="#deecf6"
+        strokeWidth="3"
+      />
+      <path
+        d="M-49 45Q-92 42-90 107M-104 148Q-115 104-90 107Q-63 108-76 150M47 44Q60 74 41 133"
+        fill="none"
+        stroke="#16394f"
+        strokeWidth="7"
+      />
+      <circle cx="41" cy="138" r="15" fill="#82b9cc" />
+      <circle cx="41" cy="138" r="8" fill="#fbfffb" strokeWidth="2" />
+      <path d="M67 94Q54 117 58 163Q90 196 130 153L132 91Z" fill="#f4f8fb" />
+      <path d="M64 90L132 86L130 111L62 116Z" fill="#cce3fa" />
     </g>
   )
 }
-
-export function Squat({ t }: { t: number }) {
-  const down = 0.5 - 0.5 * Math.cos((2 * Math.PI * (t - 0.24)) / 2.34)
-  const hip = 491 + 171 * down,
-    knee = 644 - 24 * down
-  const shoulder = hip - 140 + 15 * down
-  return (
-    <g transform="translate(250 0)">
-      <ellipse rx="225" ry="24" cy="832" fill="#151429" opacity=".6" />
-      {[-1, 1].map((side) => (
-        <g key={side} transform={`scale(${side} 1)`} {...line}>
-          <path
-            d={`M${70 + 39 * down} ${knee}Q109 704 91 801H40L${39 + 32 * down} ${knee}Z`}
-            fill="#b35733"
-          />
-          <path d={`M48 794L46 725L99 735L91 802Z`} fill="white" />
-          <path d="M49 744L96 750" stroke="#e7552f" strokeWidth="8" />
-          <path d="M42 784L84 780Q126 805 144 805Q164 810 158 834H38Z" fill="#ef5e29" />
-          <path
-            d="M41 821H158M91 796L100 786M107 802L115 793"
-            fill="none"
-            stroke="white"
-            strokeWidth="7"
-          />
-          <path
-            d={`M7 ${hip - 30}Q${65 + 58 * down} ${hip - 77} ${96 + 38 * down} ${knee}Q${82 + 47 * down} ${knee + 42} ${30 + 30 * down} ${knee + 27}L-8 ${hip + 26}Z`}
-            fill="#dc7b46"
-          />
-          <path
-            d={`M-4 ${hip - 55}H61L${92 + 36 * down} ${knee - 49}L${23 + 9 * down} ${knee - 21}L-5 ${hip + 22}Z`}
-            fill="#1c2244"
-          />
-          <path
-            d={`M56 ${hip - 37}L${76 + 33 * down} ${knee - 41}`}
-            stroke="#4ec2af"
-            strokeWidth="7"
-          />
-          <path d={`M${33 + 28 * down} ${knee - 8}l68 -12l6 39l-71 14Z`} fill="#20172e" />
-        </g>
-      ))}
-      <g transform={`translate(0 ${shoulder})`}>
-        <Bar />
-        <g transform="translate(0 -44) scale(.735)">
-          <Leo t={t} smile={down < 0.1} />
-        </g>
-        <g {...line}>
-          <path d="M-74 104Q0 123 75 105L80 137Q-4 159-79 133Z" fill="#493142" />
-          <rect x="-20" y="116" width="44" height="26" rx="6" fill="#ffb346" />
-        </g>
-        {[-1, 1].map((side) => (
-          <g key={side} transform={`scale(${side} 1)`} {...line}>
-            <path d="M65 9Q110 0 111 41L101 54L85 69Q59 64 65 9Z" fill="#aa5034" />
-            <path d="M86 49Q93 18 116 2L144 8Q144 59 118 78Q78 93 86 49Z" fill="#dd7542" />
-            <path d="M97 18L139 32L146 14L103 0Z" fill="#261f35" />
-            <path
-              d="M101 4L99-12Q102-24 114-18Q124-27 131-18Q146-24 148-10L146 10Q125 25 101 4Z"
-              fill="#e99053"
-            />
-            <path d="M115-15V-4M130-13V-2M104 1L128 5" strokeWidth="3" fill="none" />
-          </g>
-        ))}
-      </g>
-    </g>
-  )
-}
-
-export function Milagre({ t }: { t: number }) {
-  const p = ease(ramp(t, 18.92, 19.63))
+export function Consulta({ t }: { t: number }) {
+  const entra = ease(ramp(t, 19, 19.55))
   return (
     <>
-      <rect width="540" height="960" fill="url(#ceu)" />
-      <g transform="translate(0 -62)">
-        <Impact t={t * 0.37} c="#fff9bf" />
-      </g>
-      <circle cx="270" cy="325" r="450" fill="url(#brilho)" />
-      <g transform={`translate(268 ${454 + 8 * wave(t * 0.5)}) scale(${1.55 + 0.14 * p})`}>
-        <ellipse
-          cy={-222 + 5 * wave(t * 0.55)}
-          rx={104 * p}
-          ry="19"
-          stroke="#ffbb26"
-          strokeWidth="18"
-          fill="none"
-        />
-        <ellipse
-          cy={-222 + 5 * wave(t * 0.55)}
-          rx={104 * p}
-          ry="19"
-          stroke="white"
-          strokeWidth="7"
-          fill="none"
-        />
-        <Parceiro t={t} />
-      </g>
-      {seq(10).map((i) => (
-        <circle
-          key={i}
-          cx={i * 75 - 56}
-          cy={714 + 47 * wave(0.017 * t + i * 0.22)}
-          r={82 + 12 * wave(i * 0.22)}
-          fill="#fff2cf"
-        />
-      ))}
-      <rect y="730" width="540" height="230" fill="#fff2cf" />
-      {seq(13).map((i) => (
+      <rect width="540" height="960" fill="#84c1cf" />
+      <path d="M0 174H540V111H0Z" fill="#51879e" />
+      <path d="M0 626H540V911H0Z" fill="#44758a" />
+      <g transform="translate(270 123)" {...line}>
+        <rect x="-205" y="-49" width="410" height="98" rx="15" fill="#effcef" />
         <path
-          key={i}
-          d={star}
-          transform={`translate(${i % 2 ? 40 : 489} ${99 + i * 47}) scale(${0.35 + 0.28 * wave(t * 1.25 + i * 0.37)})`}
-          fill={milk}
+          d="M-178-9H-158V-28H-139V-9H-120V10H-139V29H-158V10H-178Z"
+          fill="#188a91"
+          stroke="none"
         />
-      ))}
+        <text x="-105" y="19" fontSize="53" fill="#113348" stroke="none">
+          ORTOPEDIA
+        </text>
+      </g>
+      <g transform={`translate(${-53 + 85 * entra} 239)`} {...line}>
+        <rect width="165" height="253" rx="8" fill="#edf8ff" />
+        <rect x="12" y="12" width="141" height="229" rx="6" fill="#223759" strokeWidth="3" />
+        <g fill="#9dd4ea" stroke="#eafcff" strokeWidth="4">
+          <path d="M54 13L57 80Q18 143 80 121Q145 132 106 83L102 13" />
+          <path d="M52 238L61 172Q24 127 79 137Q140 125 106 166L99 238" />
+          <path d="M121 241L119 178Q140 150 142 181L131 241" />
+        </g>
+        <path
+          d="M68 79L83 94L73 106M105 166L82 182L87 204"
+          fill="none"
+          stroke="#426a90"
+          strokeWidth="4"
+        />
+        <path
+          d="M123 91C73 59-2 104 28 161C45 192 153 187 150 128Q149 96 92 86"
+          stroke="#fc694d"
+          fill="none"
+          strokeWidth="8"
+          strokeDasharray={`${530 * ease(ramp(t, 19.46, 20.4))} 600`}
+        />
+      </g>
+      <g transform={`translate(333 ${427 + 21 * (1 - entra)}) scale(1.25)`}>
+        <Parceiro t={t} medico />
+      </g>
+      <g {...line}>
+        <path d="M0 643H540V960H0Z" fill="#bd614c" />
+        <path d="M0 627H540V664H0Z" fill="#ffa260" />
+        <path d="M29 632L49 563H212L237 632Z" fill="#ffd067" />
+        <rect x="28" y="571" width="183" height="65" fill="#60303a" rx="5" />
+        <text x="119" y="616" textAnchor="middle" fill="#ffe7bb" fontSize="36" stroke="none">
+          DR. LEG
+        </text>
+      </g>
     </>
   )
 }
@@ -285,14 +235,14 @@ export function AcademiaStory({ t }: { t: number }) {
       >
         gymmr
       </text>
-      <g {...line}>
+      <g transform="translate(40 -80)" {...line}>
         <path d="M315 466H470L450 709H411L395 531L376 710H328Z" fill="#322751" />
         <path d="M406 700H447L485 723H406ZM377 700H338L300 723H377Z" fill="#b7db53" />
       </g>
-      <g transform="translate(398 280) scale(.79)">
+      <g transform="translate(436 246) scale(.635)">
         <Parceiro t={t} />
       </g>
-      <Squat t={t} />
+      <Agachamento t={t} />
     </>
   )
 }

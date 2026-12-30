@@ -11,11 +11,11 @@ import {
 import { Audio } from '@remotion/media'
 import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource-variable/mona-sans/index.css'
-import { ink, red, milk, gold, wave, ramp, ease, star, pen } from '../desenho'
+import { ink, red, milk, gold, wave, ramp, ease, pen } from '../desenho'
 import { Logo } from '../Art'
 import { Mascote } from './Mascote'
 import { Impact, Paint } from './Sala'
-import { Leo, Parceiro, Milagre } from './Dupla'
+import { Leo, Parceiro, Consulta } from './Dupla'
 import { Academia, Stories, Amigo, Memoria } from './Cenas'
 import texto from './falas.json'
 
@@ -57,13 +57,13 @@ function Fim({ t }: { t: number }) {
       <rect width="540" height="960" fill="#090810" />
       <circle cx="270" cy="447" r="353" fill="url(#luz)" opacity={0.09 * ease(k)} />
       <g transform={`translate(266 387) rotate(${-5 + ease(k) * 2})`} textAnchor="middle">
-        {['ENVIA PRO AMIGO', 'QUE PRECISA DESSE', 'MILAGRE', 'TAMBÉM!'].map((s, i) => {
-          const p = ease(ramp(k, [0, 0.66, 1.65, 2.22][i], [0.23, 0.9, 1.85, 2.43][i]))
+        {texto[texto.length - 1].linhas.map((s, i) => {
+          const p = ease(ramp(k, [0, 1.12, 1.76, 2.38][i], [0.21, 1.31, 1.94, 2.6][i]))
           return (
             <text
               key={s}
-              y={[-83, -22, 91, 187][i]}
-              fontSize={[52, 48, 108, 97][i]}
+              y={[-69, 3, 116, 195][i]}
+              fontSize={[54, 61, 102, 56][i]}
               fill={i < 2 ? milk : gold}
               letterSpacing="-1.7"
               transform={`scale(${0.85 + 0.15 * p})`}
@@ -77,16 +77,13 @@ function Fim({ t }: { t: number }) {
       <g
         transform={`translate(262 ${168 + 7 * wave(k * 0.78)}) scale(${ease(k / 0.4)}) rotate(-8)`}
       >
-        <ellipse rx="88" ry="19" fill="none" stroke={gold} strokeWidth="12" />
-        <ellipse rx="88" ry="19" fill="none" stroke={milk} strokeWidth="5" />
-        {[-1, 1].map((i) => (
-          <path
-            key={i}
-            d={star}
-            transform={`translate(${92 * i} ${i * 13}) scale(.56)`}
-            fill="white"
-          />
-        ))}
+        <rect x="-65" y="-51" width="130" height="106" rx="14" fill={milk} />
+        <path d="M-65-29Q-65-51-51-51H50Q65-51 65-29V-20H-65Z" fill={red} />
+        <path d="M-35-64V-38M35-64V-38" strokeWidth="12" strokeLinecap="round" stroke="#d0c9d0" />
+        <text y="30" textAnchor="middle" fontSize="38" fill={ink}>
+          PERNA
+        </text>
+        <path d="M-59 38L58-9" strokeWidth="9" stroke={red} strokeLinecap="round" />
       </g>
       <g opacity={ease(ramp(k, 2.54, 3.06))} transform="translate(173 719) scale(.94)">
         <Logo color="white" />
@@ -143,8 +140,8 @@ function Filme() {
       <Sequence name="Parceiro?" from={523} durationInFrames={47}>
         <Cena start={523 / 30} Action={Academia} />
       </Sequence>
-      <Sequence name="A auréola" from={570} durationInFrames={75}>
-        <Cena start={19} Action={Milagre} />
+      <Sequence name="O convênio" from={570} durationInFrames={75}>
+        <Cena start={19} Action={Consulta} />
       </Sequence>
       <Sequence name="Por quê?" from={645} durationInFrames={90}>
         <Cena start={21.5} Action={Academia} />

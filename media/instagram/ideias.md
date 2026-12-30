@@ -16,7 +16,7 @@ Na versão do vídeo, o cara explica que está contando vídeos. O mascote toca 
 
 No [Reel 04, A traição do dia de perna](reels/milagre/README.md), ele já conhece a história do mascote com o Léo. Até tenta poupar o amigo de ver o próximo story. Quando o mascote só quer sentar pra se recuperar do choque, ele responde com o mesmo “Só mais duas, chefe” do primeiro episódio.
 
-O Léo aparece de boné vermelho e regata verde, agachando com 100 kg. O parceiro novo usa regata roxa e faixa verde-limão. Sorri e levanta um dedo. A auréola só aparece quando o mascote imagina o “milagre” do joelho. O parceiro ainda não tem nome nem fala. O mascote diz que já superou o divórcio, mas pede pra voltar o vídeo.
+O Léo aparece de boné vermelho e regata verde, agachando com 100 kg. O parceiro novo usa regata roxa e faixa verde-limão. Sorri e levanta um dedo. O mascote imagina o parceiro num consultório de ortopedia, de jaleco por cima da regata e com a plaquinha “Dr. Leg”. O apelido vem dessa cena. O parceiro ainda não tem fala. O mascote diz que já superou o divórcio, mas pede pra voltar o vídeo.
 
 ## 02 • O treino que veio do futuro
 

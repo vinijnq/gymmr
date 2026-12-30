@@ -10,11 +10,12 @@ No GitHub, abra o MP4 ou o ZIP e selecione **Download raw file**. O ZIP contém 
 
 O mascote jura que superou o fim da parceria com o Léo. O dono do supino avisa que é melhor pular o próximo story. O Léo, que sempre reclamava do joelho, está agachando com 100 kg ao lado de outro parceiro. Até o recorde foi parar no story do Gymmr.
 
-O mascote pede pra voltar o vídeo. O novo parceiro ganha uma auréola. Em dois treinos, ele curou um joelho que doía havia dois anos. O mascote só quer se sentar um pouquinho, mas o dono do supino ainda tem “só mais duas”.
+O mascote pede pra voltar o vídeo. Ele quer saber se o novo parceiro aceita convênio. Afinal, em dois treinos, o cara curou um joelho que doía havia dois anos. Na imaginação do mascote, ele já tem consultório de ortopedia e uma placa de “Dr. Leg”. O mascote só quer se sentar um pouquinho, mas o dono do supino ainda tem “só mais duas”.
 
 ## Arte e som
 
 - A capa diz “A traição do leg day”. As cenas de academia, o agachamento, a foto antiga do Léo e o novo parceiro são ilustrações animadas em SVG. O dono do supino, a luva com o celular e os tênis vêm do primeiro episódio.
+- [Agachamento.tsx](Agachamento.tsx) calcula a posição dos tornozelos, joelhos, quadris e ombros do Léo a cada quadro. A câmera mostra a repetição em três quartos. Os pés ficam no chão e a barra segue uma linha vertical sobre o meio dos pés. O replay usa a mesma trajetória em sentido inverso até a posição mais baixa.
 - A arte do segundo story em [recorde.png](../public/recorde.png) foi gerada no Android pelo `StoryPainter` do Gymmr com `Look.Number` e `Scene.Dusk`. O treino do Léo é fictício. Quatro séries de oito repetições com 100 kg somam 3.200 kg. O destaque rosa de recorde e a interface dos stories são parte da animação. Nenhum arquivo do RepDB é necessário.
 - A dublagem usa o Inworld TTS-2 Realtime com Enzo no mascote e Leandro no dono do supino. O bordão e o ambiente de academia vêm de [duas.wav](../audio/duas.wav) e [academia.wav](../audio/academia.wav). A trilha original em [trama.wav](audio/trama.wav) foi gerada com o Sound.
 - As cenas e a capa ficam em [Filme.tsx](Filme.tsx). As falas na tela ficam em [falas.json](falas.json). A mixagem gera [bocas.json](bocas.json) com o movimento de cada boca a 30 fps.

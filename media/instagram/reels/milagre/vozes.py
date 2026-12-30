@@ -31,9 +31,9 @@ inworld.FALAS = [
         "[say in a casual, conversational tone, speaking quickly] Esse aí deve ser o novo parceiro dele.",
     ),
     (
-        "jesus",
+        "convenio",
         M,
-        "[say incredulously and with sarcasm] Parceiro?! [say with indignation] Esse aí é Jesus Cristo, porra!",
+        "[say incredulously and with sarcasm] Parceiro?! [say with indignation] Pergunta se esse cara aceita convênio, porra!",
     ),
     ("porque", D, "[say genuinely confused] Ué, por quê?"),
     (
@@ -49,7 +49,7 @@ inworld.FALAS = [
     (
         "envia",
         M,
-        "[say with a mischievous friendly smile] Envia pro amigo que precisa desse milagre também!",
+        "[say with a mischievous friendly smile] Manda pro amigo que só sente o joelho no dia de perna!",
     ),
 ]
 if __name__ == "__main__":
