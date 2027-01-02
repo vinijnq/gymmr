@@ -2,7 +2,7 @@
 
 **Reel 05 do Gymmr** · 37 segundos · 1080 × 1920 · 30 fps · português do Brasil
 
-[Capa](Capa-05.png) · [Texto do post](Legenda-05.txt) · [Legendas](Gymmr-05.srt) · [Ouvir o áudio](../public/virada.mp3)
+[**Baixar o vídeo em MP4**](Gymmr-05.mp4?raw=true) · [Capa](Capa-05.png) · [Texto do post](Legenda-05.txt) · [Legendas](Gymmr-05.srt) · [Ouvir o áudio](../public/virada.mp3)
 
 O mascote abraça o Léo, chorando de alegria no meio de uma contagem regressiva. A festa é na noite de 31 de **janeiro**. Quando chega fevereiro, a academia esvazia e ele já se imagina treinando peito. Mas ainda tem alguém no banco.
 
@@ -50,4 +50,4 @@ ffmpeg -i "$OUT/silent.mp4" -i "$OUT/som.wav" -map 0:v -map 1:a -c:v copy \
 
 Pra gravar uma fala alternativa, rode `python virada/vozes.py "$OUT/teste" peito`. O script pede a chave no terminal e preserva as tomadas existentes. Confira a duração antes de substituir uma tomada. Ao regravar a contagem, ajuste os cortes de cada número em [mix.py](mix.py).
 
-Os vídeos, os ZIPs e as tomadas individuais ficam fora do Git.
+O MP4 final está nesta pasta para download. Os ZIPs e as tomadas individuais ficam fora do Git.
