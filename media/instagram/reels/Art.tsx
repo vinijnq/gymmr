@@ -300,6 +300,14 @@ export function Bro({ t, talk = 0 }: { t: number; talk?: number }) {
     tilt = 10 - 18 * glance - 5 * talk + 1.5 * wave(t * 0.6),
     swipe = wave(t * 1.3),
     mouth = 2.7 + 10.2 * talk
+  const headX = -6 - 6 * glance
+  const headY = nod * 0.7 - 7 * glance
+  // Keep the nape tucked behind the ear at (51, -117) as the head turns around (-5, -84).
+  const angle = (tilt * Math.PI) / 180
+  const napeX = headX - 5 + 56 * Math.cos(angle) + 33 * Math.sin(angle)
+  const napeY = headY - 84 + 56 * Math.sin(angle) - 33 * Math.cos(angle)
+  const nape = `Q36 -96 ${napeX} ${napeY}`
+  const neck = `M-30 -115 Q-27 -94 -28 -80 Q-100 -73 -98 -12 L-55 36 L61 27 L95 -26 Q94 -72 39 -78 ${nape} Z`
   return (
     <g {...pen}>
       {/* Bench and bar */}
@@ -336,11 +344,9 @@ export function Bro({ t, talk = 0 }: { t: number; talk?: number }) {
       <path d="M-69 41Q-102 52 -110 85L-43 125L-5 114L39 127L104 74L62 35Z" fill="#373243" />
       <path d="M-102 76l63 37M41 114L96 69" fill="none" stroke="#756780" strokeWidth="5" />
       <g transform={`translate(0 ${nod})`}>
-        <path
-          fill={skin}
-          d="M-30 -115L-28 -80Q-100 -73 -98 -12L-55 36L61 27L95 -26Q94 -72 39 -78L39 -116Z"
-        />
-        <path d="M-28 -94L39 -95L39 -74 Q18 -50 -26 -65" fill={shade} stroke="none" />
+        <path d={neck} fill={skin} stroke="none" />
+        <path d={`M-28 -76 Q6 -51 39 -78 ${nape} L-28 -109 Z`} stroke="none" fill={shade} />
+        <path d={neck} fill="none" />
         <path
           d="M-41 -75Q-20 2 39 -75L61 -70Q41 -23 78 -11L66 69Q5 87 -67 66L-74 -14Q-43 -25 -61 -69Z"
           fill={gold}
@@ -351,7 +357,7 @@ export function Bro({ t, talk = 0 }: { t: number; talk?: number }) {
           fill={skin}
         />
         <path d="M-103 -13Q-78 -29 -65 -7" fill="none" />
-        <g transform={`translate(${-6 - 6 * glance} ${nod * 0.7 - 7 * glance}) rotate(${tilt} -5 -84)`}>
+        <g transform={`translate(${headX} ${headY}) rotate(${tilt} -5 -84)`}>
           <path
             d="M-66 -151Q-59 -205 18 -184L51 -156L44 -100Q40 -68 -11 -70Q-51 -64 -53 -94Z"
             fill={skin}
