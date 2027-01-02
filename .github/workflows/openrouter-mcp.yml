@@ -1,0 +1,43 @@
+name: OpenRouter MCP
+
+on:
+  pull_request:
+    paths: ["openrouter-mcp/**", ".github/workflows/openrouter-mcp.yml"]
+  push:
+    branches: [main]
+    paths: ["openrouter-mcp/**", ".github/workflows/openrouter-mcp.yml"]
+
+concurrency:
+  group: openrouter-mcp-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: openrouter-mcp
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun test
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t mcp openrouter-mcp
+      - name: Start it, and get turned away without a login
+        run: |
+          docker run -d --name mcp -p 8787:8787 -e OPENROUTER_API_KEY=none -e SESSION_SECRET="$(openssl rand -hex 32)" -v data:/app/data mcp
+          curl --retry 10 --retry-delay 1 --retry-all-errors -fsS localhost:8787/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST localhost:8787/mcp)" = 401
