@@ -1,0 +1,175 @@
+{
+  "modelo": "fish-audio/s3-pro:free",
+  "vozes": {
+    "mascote": "225d877aa7c3485eaea3d4ca1fac2a6d",
+    "dono": "817dc801f3054b669e522774e8699d26",
+    "renan": ""
+  },
+  "passos": [
+    { "cena": "porta", "id": "chute", "dur": 0.35 },
+    {
+      "id": "esquece", "quem": "renan", "dur": 1.5,
+      "tom": "[shouting like a wrestling announcer, absurdly confident]",
+      "texto": "Esquece o Renan antigo!",
+      "legenda": [["ESQUECE", "O RENAN ANTIGO!"]]
+    },
+    { "id": "suspense", "dur": 0.3 },
+    {
+      "id": "morreu", "quem": "renan", "dur": 1.15,
+      "tom": "[dropping to a low, dramatic movie trailer voice]",
+      "texto": "Ele <emphasis>morreu</emphasis>.",
+      "legenda": [["ELE MORREU."]]
+    },
+    { "id": "eco", "dur": 0.35 },
+
+    { "cena": "pesames", "id": "encara", "dur": 0.75 },
+    { "id": "chapeu", "dur": 0.6 },
+    {
+      "id": "pesames", "quem": "mascote", "dur": 1.15,
+      "tom": "[deadpan, quiet and respectful, like at a funeral]",
+      "texto": "Meus pêsames.",
+      "legenda": [["MEUS PÊSAMES."]]
+    },
+    { "id": "luto", "dur": 0.45 },
+
+    { "cena": "promessas", "id": "virada", "dur": 0.15 },
+    {
+      "id": "todo-dia", "quem": "renan", "dur": 1.5,
+      "tom": "[hyped up, fast, like an infomercial]",
+      "texto": "Agora é treino <emphasis>todo</emphasis> dia!",
+      "legenda": [["AGORA É TREINO", "TODO DIA!"]]
+    },
+    { "id": "respira-1", "dur": 0.15 },
+    {
+      "id": "cinco-litros", "quem": "renan", "dur": 1.5,
+      "tom": "[even more hyped, out of breath]",
+      "texto": "Cinco litros de água!",
+      "legenda": [["CINCO LITROS", "DE ÁGUA!"]]
+    },
+    { "id": "respira-2", "dur": 0.2 },
+    {
+      "id": "coxinha", "quem": "renan", "dur": 1.9,
+      "tom": "[voice cracking, saying goodbye to someone he loves, then suddenly forceful]",
+      "texto": "E coxinha... <emphasis>nunca mais</emphasis>!",
+      "legenda": [["E COXINHA..."], ["NUNCA MAIS!"]]
+    },
+    { "id": "rasgo", "dur": 0.6 },
+
+    { "cena": "bolao", "id": "quadro", "dur": 0.55 },
+    {
+      "id": "semana", "quem": "dono", "dur": 1.45,
+      "tom": "[bored, low, not looking up from his phone]",
+      "texto": "Dou uma semana, chefe.",
+      "legenda": [["DOU UMA SEMANA,", "CHEFE."]]
+    },
+    { "id": "escreve", "dur": 0.75 },
+    {
+      "id": "otimista", "quem": "mascote", "dur": 0.95,
+      "tom": "[dry, amused, under his breath]",
+      "texto": "Otimista.",
+      "legenda": [["OTIMISTA."]]
+    },
+    { "id": "palpite", "dur": 1.8 },
+
+    { "cena": "dia2", "id": "sofa", "dur": 0.75 },
+    {
+      "id": "descanso", "quem": "renan", "dur": 1.6,
+      "tom": "[lazy but pretending to be an expert]",
+      "texto": "Hoje é descanso ativo.",
+      "legenda": [["HOJE É", "DESCANSO ATIVO."]]
+    },
+    { "id": "controle", "dur": 0.45 },
+
+    { "cena": "dia3", "id": "gota", "dur": 0.95 },
+    {
+      "id": "garoando", "quem": "renan", "dur": 1.15,
+      "tom": "[sighing, as if nothing could be done]",
+      "texto": "Ih... tá garoando.",
+      "legenda": [["IH... TÁ GAROANDO."]]
+    },
+    { "id": "sol", "dur": 0.5 },
+
+    { "cena": "dia4", "id": "coberta", "dur": 0.5 },
+    {
+      "id": "segunda", "quem": "renan", "dur": 1.3,
+      "tom": "[sleepy, face buried in a pillow]",
+      "texto": "Segunda eu volto.",
+      "legenda": [["SEGUNDA", "EU VOLTO."]]
+    },
+    { "id": "fe", "dur": 0.3 },
+
+    { "cena": "ligacao", "id": "calendario", "dur": 0.4 },
+    {
+      "id": "hoje-segunda", "quem": "mascote", "dur": 1.8,
+      "tom": "[patient, deadpan, on the phone]",
+      "texto": "Renan... hoje é segunda.",
+      "legenda": [["RENAN..."], ["HOJE É SEGUNDA."]]
+    },
+    { "id": "silencio", "dur": 0.55 },
+
+    { "cena": "outra", "id": "pego", "dur": 0.8 },
+    {
+      "id": "a-outra", "quem": "renan", "dur": 0.9,
+      "tom": "[very small voice, caught]",
+      "texto": "A outra.",
+      "legenda": [["A OUTRA."]]
+    },
+    { "id": "some", "dur": 0.55 },
+
+    { "cena": "fevereiro", "id": "folhas", "dur": 1.9 },
+    { "id": "virou-vaso", "dur": 1.8 },
+
+    { "cena": "padaria", "id": "sininho", "dur": 1.2 },
+    {
+      "id": "renan", "quem": "mascote", "dur": 0.8,
+      "tom": "[shocked]",
+      "texto": "Renan?!",
+      "legenda": [["RENAN?!"]]
+    },
+    { "id": "vira", "dur": 1.35 },
+    {
+      "id": "novo-morreu", "quem": "renan", "dur": 1.5,
+      "tom": "[with his mouth full of food, mumbling, solemn]",
+      "texto": "O novo... morreu.",
+      "legenda": [["O NOVO MORREU."]]
+    },
+    { "id": "engole", "dur": 0.75 },
+    {
+      "id": "antigo", "quem": "renan", "dur": 1.6,
+      "tom": "[proud and relieved, still chewing]",
+      "texto": "Esse aqui é o <emphasis>antigo</emphasis>.",
+      "legenda": [["ESSE AQUI", "É O ANTIGO."]]
+    },
+    { "id": "chapeu-2", "dur": 0.85 },
+    {
+      "id": "outra-pessoa", "quem": "mascote", "dur": 2.1,
+      "tom": "[warm, like a good friend]",
+      "texto": "Não precisa virar outra pessoa, mano.",
+      "legenda": [["NÃO PRECISA VIRAR", "OUTRA PESSOA, MANO."]]
+    },
+    { "id": "respiro", "dur": 0.2 },
+    {
+      "id": "amanha", "quem": "mascote", "dur": 1.4,
+      "tom": "[warm and simple, smiling]",
+      "texto": "Só aparece amanhã.",
+      "legenda": [["SÓ APARECE", "AMANHÃ."]]
+    },
+    { "id": "pensa", "dur": 0.5 },
+    {
+      "id": "fechado", "quem": "renan", "dur": 1.5,
+      "tom": "[cheerful, completely missing the point]",
+      "texto": "Fechado! Segunda.",
+      "legenda": [["FECHADO!"], ["SEGUNDA."]]
+    },
+    { "id": "camera", "dur": 1.0 },
+
+    { "cena": "fim", "id": "cartao", "dur": 0.2 },
+    {
+      "id": "manda", "quem": "mascote", "dur": 1.6,
+      "tom": "[mischievous, talking to the camera]",
+      "texto": "Manda pro teu Renan.",
+      "legenda": []
+    },
+    { "id": "assina", "dur": 1.7 }
+  ]
+}

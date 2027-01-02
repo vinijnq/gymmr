@@ -1,6 +1,6 @@
 # O cara que mora no aparelho
 
-[Episódio 2 · O divórcio do parceiro de treino](divorcio/README.md)
+[Episódio 2 · O divórcio do parceiro de treino](divorcio/README.md) · [Reel 05 · O Renan novo](renan/README.md)
 
 Episódio 1 dos [Reels do gymmr](../ideias.md). O título de capa é “O dono do supino”. O vídeo dura 30 segundos em 1080 × 1920, 30 fps. As legendas ficam no próprio vídeo. O SRT é opcional.
 

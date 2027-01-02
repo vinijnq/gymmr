@@ -12,6 +12,8 @@ Cada história precisa funcionar pra quem acabou de chegar. Quem já acompanha g
 - **Léo**, de boné vermelho e regata verde, foi parceiro do mascote por dois anos. Conheceu alguém que treina no horário dele e propôs a guarda compartilhada do pré-treino. O mascote reivindicou terça e quinta. O pote “EU + LÉO” pode reaparecer sem explicação.
 - **O dono do supino** vive no celular. Quando diz “Só mais duas, chefe”, está contando os vídeos que faltam. A plateia pode reconhecê-lo pelo banco, pela postura e pelo celular antes de ele abrir a boca.
 
+- **Renan**, ruivo, sardento e de óculos redondos, troca de personalidade todo dia 1º. O Renan novo usa regata rosa “NOVO EU” ainda com a etiqueta de preço e faixa “2027” na cabeça. O antigo usa a camiseta “FÉRIAS 2019” e chinelo com meia. Ele ama coxinha e tem uma foto com ela, “EU + ELA”. Toda promessa dele termina em “segunda”.
+
 Léo e o dono do supino são personagens diferentes. Se dividirem uma cena, testar vozes bem distintas. Depois de cada episódio, registrar aqui o que mudou nas relações, as falas que voltaram e os detalhes visuais que vale preservar.
 
 ### Como escrever a próxima história
@@ -45,7 +47,7 @@ O mascote abre espaço pra ele entrar. Os dois vão treinar juntos pela primeira
 
 ## Banco de roteiros
 
-Onze ideias aprovadas. A favorita para mandar no direct ou marcar o amigo é a 04, “O divórcio do parceiro de treino”.
+Doze ideias aprovadas. A favorita para mandar no direct ou marcar o amigo é a 04, “O divórcio do parceiro de treino”.
 
 ## 01 • O cara que mora no aparelho
 
@@ -166,3 +168,11 @@ O mascote salva 47 vídeos de exercícios diferentes. Chega à academia, abre os
 Ele abre o treino do dia no Gymmr. “Caralho… hoje era perna.”
 
 **Fecho** — Salvar vídeo não é montar treino. Deixa com o Gymmr.
+
+## 12 • O Renan novo
+
+No [Reel 05](reels/renan/README.md), o Renan enterra o Renan antigo no dia 1º e treina uma vez só. O mascote tira o chapéu, e o quadrado laranja do símbolo vira luto. O dono do supino aposta uma semana no bolão. O mascote aposta um dia e ganha. Em fevereiro, na padaria, o Renan volta a ser o antigo.
+
+Dá pra repetir o bolão, o galão de 5 litros que virou vaso de girassol e o “Fechado! Segunda.”
+
+**Fecho** — Não precisa virar outra pessoa. Só aparece amanhã.
