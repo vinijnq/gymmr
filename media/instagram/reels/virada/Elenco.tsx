@@ -102,7 +102,7 @@ export function Heroi({
         const x = j * (fly ? 79 : 40) + a * 51 - (run ? 13 : 0)
         const fy = 122 - heel - (run ? 12 * Math.abs(a) : 0)
         return (
-          <g key={j} opacity={run && j === -1 ? 0.86 : 1}>
+          <g key={j}>
             <path
               d={`M${23 * j} ${44 + y}Q${34 * j + (run ? 36 : 0)} ${85 + y - heel * 0.85} ${x} ${fy}`}
               stroke={night}

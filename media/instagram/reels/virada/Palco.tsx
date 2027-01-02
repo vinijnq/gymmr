@@ -318,10 +318,22 @@ export function Academia({
   return (
     <>
       <rect x="-1300" y="-650" width="3100" height="1910" fill="#151335" />
-      <rect x="-1300" y="425" width="3100" height="801" fill="url(#floor)" />
       <g transform={`translate(${side ? -scroll * 0.11 : 0} -104)`}>
         <Noite t={t} quiet={t > 22} />
       </g>
+      <rect x="-1300" y="425" width="3100" height="801" fill="url(#floor)" />
+      {seq(19).map((i) => (
+        <path
+          key={i}
+          d={`M270 467L${(i - 9) * 217 + 270 - (scroll % 217)} 1110`}
+          fill="none"
+          stroke="#170e29"
+          strokeWidth="3"
+        />
+      ))}
+      {[545, 574, 626, 715, 868, 1092].map((i) => (
+        <path key={i} d={`M-1130 ${i}H1770`} stroke="#170e29" strokeWidth="3" />
+      ))}
       <rect y="421" x="-1250" width="3200" height="117" fill="#281a40" />
       <path d="M-1222 430H1820" stroke="#ed6976" strokeWidth="7" />
       <path d="M-1222 519H1820" stroke={ice} strokeWidth="5" />
@@ -339,18 +351,6 @@ export function Academia({
         ))}
       </g>
       <rect x="-1100" width="2800" y="-400" height="536" fill="#17132b" />
-      {seq(19).map((i) => (
-        <path
-          key={i}
-          d={`M270 467L${(i - 9) * 217 + 270 - (scroll % 217)} 1110`}
-          fill="none"
-          stroke="#170e29"
-          strokeWidth="3"
-        />
-      ))}
-      {[545, 574, 626, 715, 868, 1092].map((i) => (
-        <path key={i} d={`M-1130 ${i}H1770`} stroke="#170e29" strokeWidth="3" />
-      ))}
       {seq(6).map((i) => (
         <g key={i} transform={`translate(${i * 300 - 546 - ((scroll * 0.28) % 300)} 0)`}>
           <path d="M30 37H269L254 50H17Z" fill="#899fc5" />

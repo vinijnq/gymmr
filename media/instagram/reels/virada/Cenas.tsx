@@ -98,9 +98,29 @@ function Espumante({ t, x, s }: { t: number; x: number; s: number }) {
   )
 }
 
+function ChamadaInicial({ t }: Tempo) {
+  const entrada = ease(ramp(t, 0, 0.28))
+  const envio = ramp(t, 2.38, 2.93) ** 2
+  const pulso = 1 + 0.018 * wave(t * 0.93)
+  return (
+    <g transform={`translate(258 150) rotate(-4) scale(${pulso})`}>
+      <Dourado s="MANDA PRO AMIGO" size={46} x={27} y={0} cor={milk} />
+      <Dourado s="QUE TREINA ÀS 18H!" size={48} x={0} y={54} />
+      <g
+        transform={`translate(${-202 - 105 * (1 - entrada) + 270 * envio ** 2} ${-20 + 28 * (1 - entrada) + 3 * wave(t) - 206 * envio}) rotate(${6 * wave(t * 0.9) - 12 * envio}) scale(0.91)`}
+        {...line}
+        strokeWidth="4.5"
+      >
+        <path d="M-25 -9L25 -22L9 23L-5 10L-13 17L-13 3Z" fill={ice} />
+        <path d="M-13 3L25 -22L-5 10" fill="#2696ae" strokeWidth="3" />
+        <path d="M-25 -9L25 -22L-13 3Z" fill={milk} />
+      </g>
+    </g>
+  )
+}
+
 export function Festa({ t }: Tempo) {
   const hug = t >= 3.03 && t < 8.86
-  const pull = 1 + 0.045 * wave(t * 0.34)
   const k = ease(ramp(t, 3.03, 7.64))
   return (
     <>
@@ -113,10 +133,6 @@ export function Festa({ t }: Tempo) {
       <Luzes t={t} />
       {t < 3.03 && (
         <>
-          <g transform={`translate(270 142) rotate(-5) scale(${pull})`}>
-            <Dourado s="O RÉVEILLON" x={0} y={0} size={65} cor={milk} />
-            <Dourado s="DE QUEM TREINA" x={0} y={60} size={57} />
-          </g>
           <Torcida t={t} baixo={70} />
           <Numero t={t} />
           <g transform={`translate(261 ${682 + 13 * wave(t * 1.1)}) scale(1.21)`}>
@@ -151,6 +167,7 @@ export function Festa({ t }: Tempo) {
         </>
       )}
       <Fitinhas t={t} quant={hug ? 12 : 32} />
+      {t < 3.03 && <ChamadaInicial t={t} />}
     </>
   )
 }

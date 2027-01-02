@@ -4,6 +4,8 @@
 
 [**Baixar o vídeo em MP4**](Gymmr-05.mp4?raw=true) · [Capa](Capa-05.png) · [Texto do post](Legenda-05.txt) · [Legendas](Gymmr-05.srt) · [Ouvir o áudio](../public/virada.mp3)
 
+Durante os três primeiros segundos, a tela já convida a compartilhar o vídeo com quem treina às 18h. A contagem continua em voz alta. No fim, o mascote pede pra mandar o vídeo pro amigo que está contando os dias pra fevereiro chegar.
+
 O mascote abraça o Léo, chorando de alegria no meio de uma contagem regressiva. A festa é na noite de 31 de **janeiro**. Quando chega fevereiro, a academia esvazia e ele já se imagina treinando peito. Mas ainda tem alguém no banco.
 
 ## Onde editar
