@@ -1,0 +1,27 @@
+[
+  { "inicio": 0, "fim": 1.75, "linhas": ["UÉ, ESSE AÍ", "NÃO É AQUELE"] },
+  { "inicio": 1.75, "fim": 3.6, "linhas": ["TEU ANTIGO", "PARCEIRO DE TREINO?"] },
+  { "inicio": 3.65, "fim": 4.68, "linhas": ["É, MANO."] },
+  { "inicio": 4.68, "fim": 5.99, "linhas": ["MAS JÁ SUPEREI."] },
+  { "inicio": 6.02, "fim": 7.41, "linhas": ["ENTÃO NÃO VÊ"] },
+  { "inicio": 7.41, "fim": 8.67, "linhas": ["O PRÓXIMO STORY..."] },
+  { "inicio": 13.46, "fim": 14.27, "linhas": ["PERA, PERA..."] },
+  { "inicio": 14.27, "fim": 15.46, "linhas": ["VOLTA ESSE VÍDEO!"] },
+  { "inicio": 15.47, "fim": 16.43, "linhas": ["ESSE AÍ DEVE SER"] },
+  { "inicio": 16.43, "fim": 17.42, "linhas": ["O NOVO", "PARCEIRO DELE."] },
+  { "inicio": 17.44, "fim": 18.68, "linhas": ["PARCEIRO?!"] },
+  { "inicio": 18.68, "fim": 19.62, "linhas": ["PERGUNTA SE", "ESSE CARA"] },
+  { "inicio": 19.62, "fim": 21.41, "linhas": ["ACEITA CONVÊNIO,", "PORRA!"] },
+  { "inicio": 21.59, "fim": 22.99, "linhas": ["UÉ, POR QUÊ?"] },
+  { "inicio": 23.01, "fim": 24.5, "linhas": ["EM DOIS", "TREINOS"] },
+  { "inicio": 24.5, "fim": 26.12, "linhas": ["CUROU O JOELHO", "QUE DOÍA"] },
+  { "inicio": 26.12, "fim": 27.68, "linhas": ["HÁ DOIS", "ANOS!"] },
+  { "inicio": 28.41, "fim": 29.7, "linhas": ["MANO..."] },
+  { "inicio": 29.7, "fim": 31.65, "linhas": ["DEIXA EU SENTAR", "UM POUQUINHO?"] },
+  { "inicio": 32.05, "fim": 33.75, "linhas": ["SÓ MAIS DUAS,", "CHEFE."] },
+  {
+    "inicio": 34.4,
+    "fim": 39,
+    "linhas": ["MANDA PRO AMIGO", "QUE SÓ SENTE", "O JOELHO", "NO DIA DE PERNA!"]
+  }
+]
