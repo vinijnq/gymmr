@@ -8,7 +8,7 @@ Cada história precisa funcionar pra quem acabou de chegar. Quem já acompanha g
 
 ### Quem já apareceu
 
-- **O mascote** usa luvas brancas e tênis laranja. Quer ficar gigante e leva a parceria de treino tão a sério que sofre um divórcio quando o amigo troca de horário. A voz é do Enzo. O olhar e a pausa antes de responder também contam a piada.
+- **O mascote** usa luvas brancas e tênis laranja. Quer ficar gigante e leva a parceria de treino tão a sério que sofre um divórcio quando o amigo troca de horário. Nos Reels 01, 02 e 04, a voz é do Enzo. No quinto, o mascote usa a voz masculina correspondente do catálogo Fish S3 Pro do Gymmr. O olhar e a pausa antes de responder também contam a piada.
 - **Léo**, de boné vermelho e regata verde, foi parceiro do mascote por dois anos. Conheceu alguém que treina no horário dele e propôs a guarda compartilhada do pré-treino. O mascote reivindicou terça e quinta. O pote “EU + LÉO” pode reaparecer sem explicação.
 - **O dono do supino** vive no celular. Quando diz “Só mais duas, chefe”, está contando os vídeos que faltam. A plateia pode reconhecê-lo pelo banco, pela postura e pelo celular antes de ele abrir a boca.
 
@@ -23,11 +23,15 @@ Léo e o dono do supino são personagens diferentes. Se dividirem uma cena, test
 
 **Duração flexível.** Começar com 35 a 45 segundos para histórias com diálogo. Uma piada rápida pode fechar em 15 a 30. Chegar a 60 quando houver outra virada ou uma cena que faça a relação entre os personagens avançar.
 
-### Ideias de continuidade para testar
+### O que aconteceu no Reel 05
 
-**Fevereiro, na ideia 06.** A academia está deserta. O mascote comemora que finalmente vai fazer supino. Do outro lado do salão vazio, ouve uma voz familiar.
+Em [O Réveillon dos Marombas](reels/virada/README.md), o mascote e o Léo se abraçam na contagem regressiva. É a virada de janeiro pra fevereiro. A multidão some, o mascote corre pra treinar peito e o dono do supino continua no celular.
 
 > — Só mais duas, chefe.
+
+A festa é a primeira vez que o Léo e o mascote aparecem juntos de novo depois da história do joelho. Ainda não sabemos se voltaram a treinar juntos. A ideia 06 abaixo guarda a versão alternativa com a fila do bebedouro.
+
+### Ideias de continuidade para testar
 
 **A visita de sábado.** Léo toca a campainha. O mascote abre a porta já segurando o pote.
 
