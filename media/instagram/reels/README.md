@@ -1,5 +1,7 @@
 # O cara que mora no aparelho
 
+[Episódio 2 · O divórcio do parceiro de treino](divorcio/README.md)
+
 Episódio 1 dos [Reels do gymmr](../ideias.md). O título de capa é “O dono do supino”. O vídeo dura 30 segundos em 1080 × 1920, 30 fps. As legendas ficam no próprio vídeo. O SRT é opcional.
 
 O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. A dublagem usa Inworld TTS-2 Realtime em português do Brasil, com Enzo como mascote e Leandro como dono do supino. O som ambiente de academia e o violão foram gerados no Sound. Não é preciso usar uma chave para renderizar.

@@ -19,7 +19,7 @@ export function Logo({ color = ink }: { color?: string }) {
     </g>
   )
 }
-function Foot({ x, y, angle = 0 }: { x: number; y: number; angle?: number }) {
+export function Foot({ x, y, angle = 0 }: { x: number; y: number; angle?: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${angle})`} {...pen}>
       <path fill="white" d="M-27 -9 Q-33 19 -19 23 Q0 28 37 23 Q53 21 46 5Z" />
@@ -32,7 +32,7 @@ function Foot({ x, y, angle = 0 }: { x: number; y: number; angle?: number }) {
   )
 }
 // Local wrist positions follow the forearm. Keep the fingers in front of each prop.
-function RestingGlove({ x, y, mirror = false }: { x: number; y: number; mirror?: boolean }) {
+export function RestingGlove({ x, y, mirror = false }: { x: number; y: number; mirror?: boolean }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${mirror ? -1 : 1} 1) rotate(-15)`} fill="white" {...pen}>
       <rect x="-14" y="-20" width="27" height="10" rx="5" />
@@ -72,7 +72,7 @@ function CaneGlove() {
   )
 }
 
-function PhoneGlove() {
+export function PhoneGlove() {
   return (
     <g {...pen} fill="white" transform="rotate(-12)">
       <rect x="-23" y="9" width="28" height="11" rx="5" transform="rotate(33 -9 14)" />
@@ -87,7 +87,7 @@ function PhoneGlove() {
   )
 }
 
-function HoldWeight({ x, y, side }: { x: number; y: number; side: number }) {
+export function HoldWeight({ x, y, side }: { x: number; y: number; side: number }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${side * 9}) scale(${side} 1)`} {...pen} fill="white">
       <rect x="-14" y="13" width="28" height="11" rx="5" />
