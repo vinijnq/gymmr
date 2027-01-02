@@ -6,11 +6,11 @@ Episódio 1 dos [Reels do gymmr](../ideias.md). O título de capa é “O dono d
 
 O projeto usa Remotion, React, Lilita One e Mona Sans. O áudio em `public/som.mp3` já está mixado. A dublagem usa Inworld TTS-2 Realtime em português do Brasil, com Enzo como mascote e Leandro como dono do supino. O som ambiente de academia e o violão foram gerados no Sound. Não é preciso usar uma chave para renderizar.
 
-## Downloads
+## Arquivos
 
-[Vídeo em MP4](Gymmr-01.mp4) · [Ouvir a mixagem](public/som.mp3) · [Pacote em ZIP](Gymmr-Reel-01.zip) · [Capa](Capa-01.png) · [Texto do post](Legenda-01.txt) · [Legendas](episodio-01.srt)
+[Ouvir a mixagem](public/som.mp3) · [Capa](Capa-01.png) · [Texto do post](Legenda-01.txt) · [Legendas](episodio-01.srt)
 
-No GitHub, abra o MP4 e use **Download raw file**. O ZIP reúne o vídeo, a capa, o texto do post, as legendas e as três ideias da série.
+O vídeo renderizado não fica no repositório. Para gerar o MP4, siga a [renderização](#renderização).
 
 ## Captura do aplicativo
 

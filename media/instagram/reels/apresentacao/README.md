@@ -1,6 +1,8 @@
 # Gymmr · Treino e dieta no seu ritmo
 
-[Vídeo](Gymmr-03.mp4) · [Capa](Capa-03.png) · [Texto para o Instagram](Legenda-03.txt) · [Títulos em SRT](Gymmr-03.srt) · [ZIP para postar](Gymmr-Reel-03.zip)
+[Capa](Capa-03.png) · [Texto para o Instagram](Legenda-03.txt) · [Títulos em SRT](Gymmr-03.srt)
+
+O vídeo renderizado não fica no repositório. Para gerar o MP4 e o ZIP para postar, siga a [reprodução](#reprodução).
 
 O Reel tem 30 segundos em 1080 × 1920 a 30 fps. O áudio é instrumental. Os títulos já aparecem no vídeo. O SRT é uma cópia para edição.
 

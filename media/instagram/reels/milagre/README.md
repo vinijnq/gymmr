@@ -2,9 +2,9 @@
 
 **Reel 04 do Gymmr** · 39 segundos · 1080 × 1920 · 30 fps · áudio em português do Brasil
 
-[Vídeo](Gymmr-04.mp4) · [Pacote para publicar](Gymmr-Reel-04.zip) · [Capa](Capa-04.png) · [Texto do post](Legenda-04.txt) · [Legendas em SRT](Gymmr-04.srt) · [Mixagem](../public/milagre.mp3)
+[Capa](Capa-04.png) · [Texto do post](Legenda-04.txt) · [Legendas em SRT](Gymmr-04.srt) · [Mixagem](../public/milagre.mp3)
 
-No GitHub, abra o MP4 ou o ZIP e selecione **Download raw file**. O ZIP contém o vídeo, a capa, o texto do post e o SRT. As falas já aparecem no próprio vídeo. Evite ativar uma segunda camada de legendas por cima delas.
+O vídeo renderizado não fica no repositório. Para gerar o MP4, siga [edição e exportação](#edição-e-exportação). As falas já aparecem no próprio vídeo. Evite ativar uma segunda camada de legendas por cima delas.
 
 ## A história
 

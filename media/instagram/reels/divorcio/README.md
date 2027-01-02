@@ -2,7 +2,9 @@
 
 Episódio 2 dos Reels do Gymmr. Léo conheceu outra pessoa que treina no horário dele. Depois de dois anos de parceria, o que vai ser do pote de pré-treino?
 
-[Vídeo](Gymmr-02.mp4) · [Capa](Capa-02.png) · [Texto do post](Legenda-02.txt) · [Legendas](Gymmr-02.srt) · [Pacote para postar](Gymmr-Reel-02.zip) · [Áudio](../public/divorcio.mp3)
+[Capa](Capa-02.png) · [Texto do post](Legenda-02.txt) · [Legendas](Gymmr-02.srt) · [Áudio](../public/divorcio.mp3)
+
+O vídeo renderizado não fica no repositório. Para gerar o MP4 e o pacote para postar, siga [como renderizar](#como-renderizar).
 
 O vídeo tem 30 segundos, 1080 × 1920, 30 fps e legendas incorporadas. O SRT no pacote serve para edição. Sobrepor o SRT ao vídeo duplicaria as legendas.
 
